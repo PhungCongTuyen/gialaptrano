@@ -149,5 +149,36 @@ def tham_trai():
     Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, "tham_trai.png"))
 
 
-san_go(); van_go_oc(); tranh_son_thuy(); bang_ten(); bang_khen(); tham_trai()
+def tranh_truu_tuong():
+    """tranh sơn dầu trừu tượng: các mảng màu đất, vàng đồng, xanh rêu; vệt cọ, vân canvas"""
+    Wt, Ht = 1600, 800
+    r2 = np.random.default_rng(31)
+    yy, xx = np.mgrid[0:Ht, 0:Wt] / np.array([Ht, Wt])[:, None, None]
+    # nền chuyển màu: trời ấm phía trên, đất sẫm phía dưới
+    top = np.array([0.86, 0.76, 0.6]); mid = np.array([0.72, 0.5, 0.3]); bot = np.array([0.22, 0.2, 0.17])
+    t = yy[..., None]
+    img = np.where(t < 0.55, top + (mid - top) * (t / 0.55), mid + (bot - mid) * ((t - 0.55) / 0.45))
+    # các dải "đồi" mềm
+    for k, (yb, col, a) in enumerate(((0.5, (0.33, 0.37, 0.3), 0.75), (0.62, (0.5, 0.3, 0.17), 0.8), (0.75, (0.16, 0.2, 0.18), 0.85))):
+        prof = yb + 0.06 * np.sin(xx[0] * (3 + k) * math.pi + r2.uniform(0, 6)) + 0.03 * np.sin(xx[0] * 11 + k)
+        m = 1 / (1 + np.exp(-(yy - prof[None, :]) * 90))
+        img = img * (1 - m[..., None] * a) + np.array(col) * m[..., None] * a
+    # mặt trời đồng
+    d = np.sqrt(((xx - 0.68) * 2.0) ** 2 + (yy - 0.3) ** 2)
+    sun = np.clip(1 - d / 0.11, 0, 1) ** 0.6
+    img = img * (1 - sun[..., None] * 0.8) + np.array([0.93, 0.66, 0.3]) * sun[..., None] * 0.8
+    # vệt cọ ngang
+    strokes = gaussian_filter(r2.normal(0, 1, (Ht, Wt)), (1.2, 18))
+    img *= (0.93 + 0.12 * strokes[..., None])
+    # vân canvas
+    canv = (np.sin(np.arange(Wt) * 1.9)[None, :] * np.sin(np.arange(Ht) * 1.9)[:, None]) * 0.025
+    img *= (1 + canv[..., None])
+    im = Image.fromarray((img.clip(0, 1) * 255).astype(np.uint8))
+    im.save(os.path.join(OUT, "tranh_truu_tuong.png"))
+
+
+if __name__ == "__main__" and os.environ.get("CHI") == "tranh_truu_tuong":
+    tranh_truu_tuong()
+else:
+    san_go(); van_go_oc(); tranh_son_thuy(); bang_ten(); bang_khen(); tham_trai(); tranh_truu_tuong()
 print("xong", sorted(os.listdir(OUT)))

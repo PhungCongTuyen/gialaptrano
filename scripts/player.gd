@@ -90,48 +90,64 @@ func _make_arm(side: float, watch: bool) -> Node3D:
 	grip.position = GRIP_POS
 	mir.add_child(grip)
 	if watch:
-		# mặt đồng hồ tròn trên cổ tay (kiểu Green Hell), dây đeo quấn quanh cổ tay
-		var strap: MeshInstance3D = MeshInstance3D.new()
-		var sb: BoxMesh = BoxMesh.new()
-		sb.size = Vector3(0.066, 0.046, 0.022)
-		strap.mesh = sb
-		strap.position = Vector3(0, 0.0, 0.04)
+		# dây đồng hồ: vòng elip dẹt ôm quanh cổ tay (cổ tay rộng 6,8 cm, dày 4,6 cm ở z = 0.04..0.08)
 		var smat: StandardMaterial3D = StandardMaterial3D.new()
-		smat.albedo_color = Color(0.1, 0.09, 0.08)
-		smat.roughness = 0.8
+		smat.albedo_color = Color(0.09, 0.08, 0.075)
+		smat.roughness = 0.55
+		smat.metallic_specular = 0.3
+		smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var strap: MeshInstance3D = MeshInstance3D.new()
+		strap.mesh = _band_mesh(0.0372, 0.0262, 0.0032, 0.02)
+		strap.position = Vector3(0, -0.001, WATCH_Z)
 		strap.material_override = smat
+		strap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		arm.add_child(strap)
+		# khóa dây ở mặt dưới
+		var buckle: MeshInstance3D = MeshInstance3D.new()
+		var bb: BoxMesh = BoxMesh.new()
+		bb.size = Vector3(0.016, 0.003, 0.022)
+		buckle.mesh = bb
+		buckle.position = Vector3(0, -0.0305, WATCH_Z)
+		var bmat: StandardMaterial3D = StandardMaterial3D.new()
+		bmat.albedo_color = Color(0.7, 0.7, 0.72)
+		bmat.metallic = 1.0
+		bmat.roughness = 0.3
+		buckle.material_override = bmat
+		arm.add_child(buckle)
+		# vỏ đồng hồ nằm trên dây, mặt kính sẫm
 		var case_mi: MeshInstance3D = MeshInstance3D.new()
 		var cm: CylinderMesh = CylinderMesh.new()
-		cm.top_radius = 0.026
-		cm.bottom_radius = 0.027
-		cm.height = 0.012
-		cm.radial_segments = 28
+		cm.top_radius = 0.0205
+		cm.bottom_radius = 0.0215
+		cm.height = 0.009
+		cm.radial_segments = 32
 		case_mi.mesh = cm
-		case_mi.position = Vector3(0, 0.026, 0.04)
+		case_mi.position = Vector3(0, 0.0295, WATCH_Z)
 		var cmat: StandardMaterial3D = StandardMaterial3D.new()
-		cmat.albedo_color = Color(0.55, 0.22, 0.08)  # vỏ cam đậm
-		cmat.roughness = 0.5
+		cmat.albedo_color = Color(0.2, 0.2, 0.22)
+		cmat.metallic = 0.85
+		cmat.roughness = 0.35
 		case_mi.material_override = cmat
 		arm.add_child(case_mi)
 		var face_mi: MeshInstance3D = MeshInstance3D.new()
 		var fm: CylinderMesh = CylinderMesh.new()
-		fm.top_radius = 0.021
-		fm.bottom_radius = 0.021
-		fm.height = 0.002
-		fm.radial_segments = 28
+		fm.top_radius = 0.0172
+		fm.bottom_radius = 0.0172
+		fm.height = 0.0015
+		fm.radial_segments = 32
 		face_mi.mesh = fm
-		face_mi.position = Vector3(0, 0.0325, 0.04)
+		face_mi.position = Vector3(0, 0.0343, WATCH_Z)
 		var fmat: StandardMaterial3D = StandardMaterial3D.new()
-		fmat.albedo_color = Color(0.05, 0.06, 0.08)
-		fmat.roughness = 0.15
+		fmat.albedo_color = Color(0.03, 0.035, 0.045)
+		fmat.roughness = 0.08
+		fmat.metallic_specular = 0.8
 		face_mi.material_override = fmat
 		arm.add_child(face_mi)
 		watch_label = Label3D.new()
-		watch_label.position = Vector3(0, 0.0345, 0.04)
+		watch_label.position = Vector3(0, 0.0352, WATCH_Z)
 		# nằm trên mặt đồng hồ; chữ đứng thẳng khi giơ tay xem (đầu chữ hướng về phía khuỷu... xoay 90°)
 		watch_label.rotation = Vector3(-PI / 2.0, PI / 2.0, 0)
-		watch_label.pixel_size = 0.000125
+		watch_label.pixel_size = 0.0001
 		watch_label.font_size = 64
 		watch_label.outline_size = 0
 		watch_label.modulate = Color(0.55, 1.0, 0.65)
@@ -140,6 +156,38 @@ func _make_arm(side: float, watch: bool) -> Node3D:
 		watch_label.text = "07:00"
 		arm.add_child(watch_label)
 	return arm
+
+
+const WATCH_Z: float = 0.05
+
+
+## Dải vòng elip dẹt (dây đồng hồ) quanh trục Z: bán trục trong rx, ry; dày th; rộng w.
+func _band_mesh(rx: float, ry: float, th: float, w: float) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = 40
+	for i in n:
+		var a0: float = TAU * i / n
+		var a1: float = TAU * (i + 1) / n
+		var quads: Array = []
+		for e in [[a0, a1]]:
+			var c0: Vector2 = Vector2(cos(e[0]), sin(e[0]))
+			var c1: Vector2 = Vector2(cos(e[1]), sin(e[1]))
+			var i0: Vector3 = Vector3(c0.x * rx, c0.y * ry, 0)
+			var i1: Vector3 = Vector3(c1.x * rx, c1.y * ry, 0)
+			var o0: Vector3 = Vector3(c0.x * (rx + th), c0.y * (ry + th), 0)
+			var o1: Vector3 = Vector3(c1.x * (rx + th), c1.y * (ry + th), 0)
+			var h: Vector3 = Vector3(0, 0, w / 2.0)
+			# mặt ngoài, mặt trong, hai mép
+			quads.append([o0 - h, o1 - h, o1 + h, o0 + h])
+			quads.append([i0 + h, i1 + h, i1 - h, i0 - h])
+			quads.append([i0 - h, i1 - h, o1 - h, o0 - h])
+			quads.append([o0 + h, o1 + h, i1 + h, i0 + h])
+		for q in quads:
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(q[idx])
+	st.generate_normals()
+	return st.commit()
 
 
 const HAND_POSES: Array = ["tha_long", "cao", "nam", "kep"]
@@ -184,7 +232,7 @@ func _hand_mats() -> void:
 	_mat_skin.albedo_color = Color(0.8, 0.62, 0.53)
 	_mat_skin.vertex_color_use_as_albedo = true      # đầu ngón, khớp hồng hơn; lòng bàn tay sáng; cẳng tay rám
 	_mat_skin.roughness = 0.62
-	_mat_skin.specular = 0.35
+	_mat_skin.metallic_specular = 0.35
 	_mat_skin.rim_enabled = true                      # viền sáng mềm như da thật
 	_mat_skin.rim = 0.15
 	_mat_skin.rim_tint = 0.4
@@ -196,7 +244,7 @@ func _hand_mats() -> void:
 	if ResourceLoader.exists("res://textures/tay/tay_vr_mau_da.png"):
 		_mat_skin_vr.albedo_texture = load("res://textures/tay/tay_vr_mau_da.png")
 	_mat_skin_vr.roughness = 0.6
-	_mat_skin_vr.specular = 0.35
+	_mat_skin_vr.metallic_specular = 0.35
 	_mat_skin_vr.rim_enabled = true
 	_mat_skin_vr.rim = 0.15
 	_mat_skin_vr.rim_tint = 0.4
@@ -214,7 +262,7 @@ func _hand_mats() -> void:
 	_mat_cloth = StandardMaterial3D.new()
 	_mat_cloth.albedo_color = Color(0.17, 0.22, 0.34)
 	_mat_cloth.roughness = 0.95
-	_mat_cloth.specular = 0.15
+	_mat_cloth.metallic_specular = 0.15
 	_mat_nail = StandardMaterial3D.new()
 	_mat_nail.albedo_color = Color(0.86, 0.66, 0.62)
 	_mat_nail.roughness = 0.3
@@ -306,6 +354,8 @@ func teleport(pos: Vector3, yaw: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if locked:
 		return
+	if busy and event is InputEventMouseMotion:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens: float = SENS * Settings.mouse_sens
 		rotate_y(-event.relative.x * sens)
@@ -325,7 +375,7 @@ func _physics_process(delta: float) -> void:
 	var dir_in: Vector2 = Vector2.ZERO
 	var sprint: bool = false
 	var jump: bool = false
-	if not locked:
+	if not locked and not seated and not busy:
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 			dir_in.y -= 1.0
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
@@ -336,9 +386,11 @@ func _physics_process(delta: float) -> void:
 			dir_in.x += 1.0
 		sprint = Input.is_physical_key_pressed(KEY_SHIFT)
 		jump = Input.is_physical_key_pressed(KEY_SPACE)
-	crouching = (not locked) and Input.is_physical_key_pressed(KEY_CTRL)
+	crouching = (not locked) and not seated and Input.is_physical_key_pressed(KEY_CTRL)
 	var cam_h: float = 0.7
-	if crouching:
+	if seated:
+		cam_h = SEAT_CAM_Y
+	elif crouching:
 		cam_h = 0.15
 	elif dig_time >= 0.0:
 		cam_h = 0.25  # cúi người xuống bới
@@ -353,12 +405,17 @@ func _physics_process(delta: float) -> void:
 	var k: float = ACCEL if want.length() > Vector2(velocity.x, velocity.z).length() else DECEL
 	velocity.x = move_toward(velocity.x, want.x, k * delta * maxf(spd, 1.0))
 	velocity.z = move_toward(velocity.z, want.z, k * delta * maxf(spd, 1.0))
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
-	elif jump:
-		velocity.y = JUMP
-	move_and_slide()
+	if seated or _walk_tw != null:
+		velocity = Vector3.ZERO     # ngồi / tự đi theo kịch bản: vị trí do tween đặt
+	else:
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		elif jump:
+			velocity.y = JUMP
+		move_and_slide()
 	var hs: float = Vector2(velocity.x, velocity.z).length()
+	if _walk_tw != null:
+		hs = SPEED * 0.85
 	_bob_amp = lerpf(_bob_amp, clampf(hs / SPEED, 0.0, 1.6) if is_on_floor() else 0.0, minf(1.0, delta * 8.0))
 	_bob_t += delta * (hs * 3.9 + 0.5)   # ~1,8 bước/giây khi đi bộ
 	# đầu nhún theo bước chân và lắc nhẹ sang hai bên
@@ -486,6 +543,13 @@ func _small_item_mesh(id: String) -> Node3D:
 ## Cầm giấy tờ bằng hai tay trước mặt: "report" (bản báo cáo), "paper" (giấy cho nghỉ việc), "" = cất đi.
 func hold_document(kind: String) -> void:
 	doc_kind = kind
+	_make_doc(kind)
+	if doc_node != null:
+		doc_node.position = DOC_POS
+		doc_node.rotation = DOC_ROT
+
+
+func _make_doc(kind: String) -> void:
 	if doc_node != null:
 		doc_node.queue_free()
 		doc_node = null
@@ -528,8 +592,201 @@ func hold_document(kind: String) -> void:
 	for mi in doc_node.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	viewmodel.add_child(doc_node)
-	doc_node.position = DOC_POS
-	doc_node.rotation = DOC_ROT
+
+
+# ---------------------------------------------------------------- nhặt / đặt giấy tờ, tự đi, ngồi (kịch bản intro)
+const SEAT_CAM_Y: float = 0.28        # mắt khi ngồi ghế khách ~1,15 m
+const REACH_ROT: Vector3 = Vector3(-0.62, 0.18, -0.12)   # tay phải úp xuống, ngón chúc về trước để nhón giấy
+var busy: bool = false
+var seated: bool = false
+var pick_time: float = -1.0
+var pick_dir: int = 1                 # 1 = nhặt lên, -1 = đặt xuống
+var _pick_len: float = 1.5
+var _pick_xf: Transform3D
+var _pick_kind: String = ""
+var _pick_cb: Callable
+var _walk_tw: Tween = null
+const PICK_GRAB: float = 0.62         # thời điểm ngón tay kẹp được giấy
+const PICK_LIFT: float = 0.72
+
+
+## Nhặt tờ giấy/bìa báo cáo `obj` trên bàn: nhìn xuống, tay phải với tới, kẹp mép giấy, nhấc lên,
+## đưa về trước mặt rồi tay trái đỡ mép bên kia. Xong thì gọi cb. obj bị ẩn lúc ngón tay kẹp giấy.
+func pick_up(obj: Node3D, kind: String, cb: Callable = Callable()) -> void:
+	_pick_xf = obj.global_transform
+	_pick_kind = kind
+	_pick_cb = cb
+	pick_dir = 1
+	pick_time = 0.0
+	busy = true
+	_make_doc(kind)
+	if doc_node != null:
+		doc_node.visible = false
+	set_meta("pick_obj", obj)
+	_look_at_point(_pick_xf.origin, 0.5)
+
+
+## Đặt giấy tờ đang cầm xuống điểm `xf` (mặt bàn). Xong thì gọi cb (để hiện vật thật trên bàn).
+func place_doc(xf: Transform3D, cb: Callable = Callable()) -> void:
+	if doc_node == null:
+		if cb.is_valid():
+			cb.call()
+		return
+	_pick_xf = xf
+	_pick_cb = cb
+	pick_dir = -1
+	pick_time = 0.0
+	busy = true
+	_look_at_point(xf.origin, 0.55)
+
+
+func _look_at_point(p: Vector3, dur: float) -> void:
+	var to: Vector3 = p - cam.global_position
+	var want_yaw: float = atan2(-to.x, -to.z)
+	var want_pitch: float = clampf(atan2(to.y, Vector2(to.x, to.z).length()) + 0.12, -1.2, 0.5)
+	var tw: Tween = create_tween().set_parallel(true)
+	tw.tween_method(func(v: float): rotation.y = v, rotation.y, rotation.y + wrapf(want_yaw - rotation.y, -PI, PI), dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(set_pitch, pitch, want_pitch, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Tự đi theo các điểm (toạ độ thế giới, y = mặt sàn) với tốc độ đi bộ, nhìn theo hướng đi.
+func walk_path(pts: Array, cb: Callable = Callable()) -> void:
+	busy = true
+	if _walk_tw != null:
+		_walk_tw.kill()
+	_walk_tw = create_tween()
+	var cur: Vector3 = global_position
+	var yaw: float = rotation.y
+	for p in pts:
+		var q: Vector3 = Vector3((p as Vector3).x, cur.y, (p as Vector3).z)
+		var d: float = cur.distance_to(q)
+		var want: float = atan2(-(q - cur).x, -(q - cur).z)
+		var to_yaw: float = yaw + wrapf(want - yaw, -PI, PI)
+		_walk_tw.tween_method(func(v: float): rotation.y = v, yaw, to_yaw, 0.35).set_trans(Tween.TRANS_SINE)
+		_walk_tw.parallel().tween_method(set_pitch, pitch, -0.12, 0.35)
+		_walk_tw.tween_property(self, "global_position", q, d / (SPEED * 0.85)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		cur = q
+		yaw = to_yaw
+	_walk_tw.tween_callback(func():
+		_walk_tw = null
+		busy = false
+		if cb.is_valid():
+			cb.call())
+
+
+## Ngồi xuống ghế tại `pos` (sàn), quay mặt theo yaw: hạ camera, khóa di chuyển (vẫn nhìn, tương tác được).
+func sit_at(pos: Vector3, yaw: float, look_pitch: float = -0.12, cb: Callable = Callable()) -> void:
+	seated = true
+	busy = true
+	var tw: Tween = create_tween().set_parallel(true)
+	tw.tween_property(self, "global_position", Vector3(pos.x, global_position.y, pos.z), 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(v: float): rotation.y = v, rotation.y, rotation.y + wrapf(yaw - rotation.y, -PI, PI), 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(set_pitch, pitch, look_pitch, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.chain().tween_callback(func():
+		busy = false
+		if cb.is_valid():
+			cb.call())
+
+
+func stand_up() -> void:
+	seated = false
+	busy = false
+
+
+func _smooth(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
+## Vị trí cánh tay để điểm kẹp (GRIP_POS của bàn tay) nằm đúng điểm p (toạ độ camera).
+func _arm_for_grip(p: Vector3, b: Basis) -> Vector3:
+	return p - b * GRIP_POS
+
+
+## Hướng cẳng tay khi với tới điểm p: trục +Z của tay (về phía khuỷu) chỉ ngược về vai,
+## mu bàn tay hướng lên. Nhờ vậy ống tay áo nằm khuất dưới góc màn hình chứ không chắn mặt.
+func _reach_basis(p: Vector3, up_c: Vector3, side: float) -> Basis:
+	var shoulder: Vector3 = Vector3(0.24 * side, -0.42, 0.12)
+	var z: Vector3 = (shoulder - p).normalized()
+	var x: Vector3 = up_c.cross(z).normalized()
+	var y: Vector3 = z.cross(x).normalized()
+	return Basis(x, y, z) * Basis(Vector3.FORWARD, -0.25 * side)
+
+
+func _update_pick(delta: float) -> void:
+	if pick_time < 0.0:
+		return
+	pick_time += delta
+	var t: float = pick_time
+	var inv: Transform3D = cam.global_transform.affine_inverse()
+	var up_c: Vector3 = (inv.basis * Vector3.UP).normalized()
+	# điểm kẹp: mép giấy gần người chơi; tâm giấy trên bàn
+	var center_c: Vector3 = inv * _pick_xf.origin
+	var near_w: Vector3 = _pick_xf.origin + (Vector3(global_position.x, _pick_xf.origin.y, global_position.z) - _pick_xf.origin).normalized() * 0.11
+	var grip_c: Vector3 = inv * (near_w + Vector3.UP * 0.012)
+	var lie: Basis = inv.basis * _pick_xf.basis * Basis(Vector3.RIGHT, -PI / 2.0)
+	var hold_r: Vector3 = DOC_POS + Vector3(0.138, -0.165, -0.014)
+	var hold_l: Vector3 = DOC_POS + Vector3(-0.138, -0.165, -0.014)
+	var idle_r: Vector3 = Vector3(ARM_IDLE_POS.x, ARM_IDLE_POS.y, ARM_IDLE_POS.z)
+	var idle_rr: Vector3 = ARM_IDLE_ROT
+	var idle_l: Vector3 = Vector3(-ARM_IDLE_POS.x, ARM_IDLE_POS.y, ARM_IDLE_POS.z)
+	var idle_lr: Vector3 = Vector3(ARM_IDLE_ROT.x, -ARM_IDLE_ROT.y, -ARM_IDLE_ROT.z)
+	var rb: Basis = _reach_basis(grip_c, up_c, 1.0)
+	var reach_hover: Vector3 = _arm_for_grip(grip_c + up_c * 0.08, rb)
+	var reach_at: Vector3 = _arm_for_grip(grip_c, rb)
+	var rp: Vector3
+	var rr: Quaternion
+	var lp: Vector3 = idle_l
+	var lr: Quaternion = Quaternion.from_euler(idle_lr)
+	var doc_p: Vector3 = DOC_POS
+	var doc_r: Quaternion = Quaternion.from_euler(DOC_ROT)
+	var tt: float = t if pick_dir > 0 else _pick_len - t   # đặt xuống = nhặt lên chạy ngược
+	var a: float = _smooth(tt / 0.5)
+	var b: float = _smooth((tt - 0.48) / 0.16)
+	var c: float = _smooth((tt - PICK_LIFT) / (_pick_len - PICK_LIFT - 0.05))
+	rp = idle_r.lerp(reach_hover, a).lerp(reach_at, b)
+	rr = Quaternion.from_euler(idle_rr).slerp(Quaternion(rb.orthonormalized()), a)
+	var lift: Vector3 = up_c * 0.06 * _smooth((tt - PICK_GRAB) / 0.12) * (1.0 - c)
+	rp = rp.lerp(hold_r, c) + lift
+	rr = rr.slerp(Quaternion.from_euler(DOC_ROT_R), c)
+	lp = idle_l.lerp(hold_l, _smooth((tt - 0.95) / 0.45))
+	lr = Quaternion.from_euler(idle_lr).slerp(Quaternion.from_euler(DOC_ROT_L), _smooth((tt - 0.95) / 0.45))
+	doc_p = center_c.lerp(DOC_POS, c) + lift
+	doc_r = Quaternion(lie.orthonormalized()).slerp(Quaternion.from_euler(DOC_ROT), c)
+	arm_r.position = rp
+	arm_r.rotation = rr.get_euler()
+	wrist.position = lp
+	wrist.rotation = lr.get_euler()
+	_set_pose(arm_r, "kep" if tt > PICK_GRAB - 0.08 else "tha_long")
+	_set_pose(wrist, "kep" if tt > 1.1 else "tha_long")
+	var grabbed: bool = tt >= PICK_GRAB
+	if doc_node != null:
+		doc_node.visible = grabbed
+		doc_node.position = doc_p
+		doc_node.rotation = doc_r.get_euler()
+	if pick_dir > 0 and grabbed and has_meta("pick_obj"):
+		var o: Node3D = get_meta("pick_obj")
+		if is_instance_valid(o):
+			o.visible = false
+		remove_meta("pick_obj")
+	if pick_dir < 0 and not grabbed and doc_node != null and doc_node.visible == false and _pick_cb.is_valid():
+		var cb0: Callable = _pick_cb
+		_pick_cb = Callable()
+		cb0.call()      # giấy đã nằm trên bàn
+	if t >= _pick_len:
+		pick_time = -1.0
+		busy = false
+		if pick_dir > 0:
+			doc_kind = _pick_kind
+			_w_doc = 1.0
+		else:
+			doc_kind = ""
+			_w_doc = 0.0
+			_make_doc("")
+		if _pick_cb.is_valid():
+			var cb: Callable = _pick_cb
+			_pick_cb = Callable()
+			cb.call()
 
 
 const DOC_POS: Vector3 = Vector3(0.0, -0.015, -0.43)
@@ -549,6 +806,7 @@ func _process(delta: float) -> void:
 		if use_time >= use_len:
 			use_time = -1.0
 	_update_arms(delta)
+	_update_pick(delta)
 
 
 func _update_arms(delta: float) -> void:
@@ -617,5 +875,5 @@ func _update_arms(delta: float) -> void:
 			rot = Quaternion.from_euler(rot).slerp(Quaternion.from_euler(WRIST_UP_ROT), _w_watch).get_euler()
 		arm.position = pos
 		arm.rotation = rot
-	if doc_node != null:
+	if doc_node != null and pick_time < 0.0:
 		doc_node.position = DOC_POS + Vector3(0, breathe, 0)

@@ -2,6 +2,7 @@ extends Node3D
 ## Dựng đoạn phố 3D, hai căn phòng và toàn bộ menu tương tác.
 ## Mọi thứ được tạo bằng code (khối hộp đơn giản) để dễ chỉnh và thay model sau này.
 
+const AnhSang = preload("res://scripts/anh_sang.gd")
 const OLD_ORIGIN: Vector3 = Vector3(300, 0, 0)
 const NEW_ORIGIN: Vector3 = Vector3(400, 0, 0)
 const OLD_SIZE: Vector3 = Vector3(6, 2.8, 5)
@@ -15,6 +16,11 @@ var player  # CharacterBody3D (scripts/player.gd)
 var town  # Node3D (scripts/town.gd): dựng nhà ống, cột điện, xe máy...
 var hud  # CanvasLayer (scripts/hud.gd)
 var sun: DirectionalLight3D
+var world_env: WorldEnvironment
+var env_vp: Environment      # môi trường trong văn phòng (intro)
+var env_gd: Environment      # môi trường phòng giám đốc (intro)
+var gi_rooms: Array = []     # VoxelGI các phòng intro, nướng sau khi dựng xong
+var intro_trong_nha: bool = false   # đang ở văn phòng / phòng giám đốc: không đổi trời, nắng theo giờ
 var sky_mat: ProceduralSkyMaterial
 var env: Environment
 var lamps: Array = []
@@ -92,6 +98,10 @@ func _ready() -> void:
 	hud.pause_requested.connect(_menu_pause)
 	_build_npcs()
 	GameState.changed.connect(_apply_time)
+	# ánh sáng gián tiếp các phòng intro: nướng một lần (người chơi, nhân vật không tham gia)
+	AnhSang.loai_khoi_gi(player)
+	for gi in gi_rooms:
+		AnhSang.nuong_gi(gi)
 
 	_apply_time()
 	if GameState.pending_load > 0:
@@ -103,7 +113,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	player.locked = hud.menu_open or hud.fading or hud.inv_open or hud.live_open or digging or title_menu != null
+	player.locked = player.busy or hud.menu_open or hud.fading or hud.inv_open or hud.live_open or digging or title_menu != null
 	# tay phải cầm món đang chọn trên thanh đồ (khi đang ăn/uống thì giữ nguyên món đó)
 	if player.use_time < 0.0:
 		player.hold_item(GameState.selected_id() if game_live else "")
@@ -273,6 +283,7 @@ func _build_environment() -> void:
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	world_env = we
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
@@ -281,7 +292,7 @@ func _build_environment() -> void:
 
 ## Trời sáng/tối liên tục theo giờ: mặt trời, màu trời, đèn đường, đèn cửa sổ, biển hiệu
 func _apply_time() -> void:
-	if env == null:
+	if env == null or intro_trong_nha:
 		return
 	var h: float = GameState.minutes / 60.0
 	# 0 = ban ngày, 1 = đêm
@@ -712,6 +723,7 @@ const COL_BOXES: Dictionary = {
 	"bgd_sofa_1": [[Vector3(0.98, 0.8, 0.86), Vector3(0, 0.4, 0)]],
 	"bgd_ban_tra": [[Vector3(1.2, 0.43, 0.65), Vector3(0, 0.215, 0)]],
 	"bgd_cay": [[Vector3(0.44, 1.0, 0.44), Vector3(0, 0.5, 0)]],
+	"bgd_tu_thap": [[Vector3(2.24, 0.75, 0.49), Vector3(0, 0.375, 0)]],
 }
 
 
@@ -773,12 +785,23 @@ func _vp_fix(n: Node, o: Dictionary = {}) -> void:
 				"DenLED":
 					if not _vp_cache.has("led"):
 						var lm: StandardMaterial3D = StandardMaterial3D.new()
-						lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-						lm.albedo_color = Color(1.0, 0.99, 0.95)
+						lm.albedo_color = Color(0.9, 0.9, 0.88)
+						lm.emission_enabled = true
+						lm.emission = Color(1.0, 0.98, 0.93)
+						lm.emission_energy_multiplier = 3.2
 						_vp_cache["led"] = lm
 					r = _vp_cache["led"]
 				"CanhNgoai":
-					r = _vp_tex_mat("canh_ngoai", true)
+					if not _vp_cache.has("canh_ngoai_e"):
+						var cm: StandardMaterial3D = StandardMaterial3D.new()
+						cm.albedo_color = Color.BLACK
+						cm.emission_enabled = true
+						if ResourceLoader.exists(VP_TEX + "canh_ngoai.png"):
+							cm.emission_texture = load(VP_TEX + "canh_ngoai.png")
+						cm.emission_energy_multiplier = 2.2
+						cm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						_vp_cache["canh_ngoai_e"] = cm
+					r = _vp_cache["canh_ngoai_e"]
 				"BangTrang":
 					r = _vp_tex_mat("bang_trang", false)
 				"MatDongHo":
@@ -787,13 +810,42 @@ func _vp_fix(n: Node, o: Dictionary = {}) -> void:
 					r = _vp_tex_mat("tran", false)
 					(r as StandardMaterial3D).albedo_color = Color(0.86, 0.86, 0.85)
 				"TuongSon":
-					r = _vp_tint(m, Color(0.6, 0.58, 0.54))
+					r = _vp_tint(m, Color(0.8, 0.78, 0.74))
 				"Ao", "Quan", "Da":
 					var key: String = {"Ao": "ao", "Quan": "quan", "Da": "da"}[m.resource_name]
 					if o.has(key):
 						r = _vp_tint(m, o[key])
 			if r != null:
 				mi.set_surface_override_material(i, r)
+
+
+## Kính cửa sổ nằm chung lưới với tường nên chắn mất nắng: tách các mặt kính sang một lưới riêng
+## không đổ bóng (tường, khung, rèm lá vẫn đổ bóng -> vệt nắng xuyên qua khe rèm).
+func _tach_kinh(mi: MeshInstance3D) -> void:
+	var src: Mesh = mi.mesh
+	if src == null:
+		return
+	var keep: ArrayMesh = ArrayMesh.new()
+	var glass: ArrayMesh = ArrayMesh.new()
+	var found: bool = false
+	for i in src.get_surface_count():
+		var mat: Material = mi.get_surface_override_material(i)
+		if mat == null:
+			mat = src.surface_get_material(i)
+		var nm: String = str(src.surface_get_material(i).resource_name) if src.surface_get_material(i) != null else ""
+		var target: ArrayMesh = glass if nm.begins_with("Kinh") else keep
+		found = found or nm.begins_with("Kinh")
+		target.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(i))
+		target.surface_set_material(target.get_surface_count() - 1, mat)
+	if not found:
+		return
+	mi.mesh = keep
+	for i in keep.get_surface_count():
+		mi.set_surface_override_material(i, null)
+	var g: MeshInstance3D = MeshInstance3D.new()
+	g.mesh = glass
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(g)
 
 
 ## Đặt một model văn phòng. Trả về null nếu thiếu file.
@@ -824,7 +876,31 @@ func _vp_col(parent: Node3D, size: Vector3, pos: Vector3) -> void:
 
 # ---------------------------------------------------------------------- người MPFB (models/nguoi, tools/blender/nguoi_mpfb.py)
 const NGUOI: String = "res://models/nguoi/"
-const TOC_DEN: Color = Color(0.26, 0.23, 0.21)
+const TOC_DEN: Color = Color(0.34, 0.31, 0.29)
+const NPC_NHIN = preload("res://scripts/npc_nhin.gd")
+const AO_SHADER = preload("res://shaders/quan_ao.gdshader")
+const ANIM_MOT_LAN: Array = ["ngoi_vuon_vai", "moi_ngoi", "day_giay"]
+const NV_NAM: Array = ["nv_nam_1", "nv_nam_2", "nv_nam_3", "nv_nam_4", "nv_nam_5", "nv_nam_6"]
+const NV_NU: Array = ["nv_nu_1", "nv_nu_2", "nv_nu_3", "nv_nu_4", "nv_nu_5"]
+## Trang phục từng người (tô lại quần áo MPFB): "ao"/"quan" = [Color màu trơn, mức giữ hoa văn]
+## hoặc Vector3(lệch hue, x bão hòa, x sáng) để giữ nguyên hoa văn mà đổi màu.
+const TRANG_PHUC: Dictionary = {
+	"nv_nam_1": {"ao": [Color(0.93, 0.93, 0.91), 0.22], "quan": [Color(0.12, 0.12, 0.13), 0.3]},
+	"nv_nam_2": {"ao": Vector3(0.62, 0.85, 1.15), "quan": [Color(0.5, 0.44, 0.33), 0.3]},
+	"nv_nam_3": {"ao": [Color(0.6, 0.68, 0.78), 0.12], "quan": [Color(0.08, 0.1, 0.17), 0.3]},
+	"nv_nam_4": {"ao": Vector3(0.0, 0.25, 0.75), "quan": [Color(0.06, 0.06, 0.07), 0.3]},
+	"nv_nam_5": {"ao": [Color(0.86, 0.72, 0.73), 0.12], "quan": [Color(0.22, 0.22, 0.24), 0.3]},
+	"nv_nam_6": {"ao": [Color(0.74, 0.84, 0.94), 0.12], "quan": [Color(0.05, 0.05, 0.06), 0.3]},
+	"nv_nu_1": {"ao": [Color(0.94, 0.93, 0.9), 0.15], "quan": [Color(0.05, 0.05, 0.06), 0.3]},
+	"nv_nu_2": {"ao": [Color(0.9, 0.82, 0.55), 0.12], "quan": [Color(0.09, 0.11, 0.2), 0.3]},
+	"nv_nu_3": {"ao": [Color(0.84, 0.58, 0.6), 0.12], "quan": [Color(0.68, 0.6, 0.48), 0.3]},
+	"nv_nu_4": {"ao": [Color(0.68, 0.78, 0.9), 0.15], "quan": [Color(0.09, 0.11, 0.2), 0.3]},
+	"nv_nu_5": {"ao": Vector3(0.36, 0.7, 0.9), "quan": [Color(0.18, 0.18, 0.2), 0.3]},
+	"linh": {"ao": [Color(0.95, 0.93, 0.87), 0.18], "quan": [Color(0.08, 0.09, 0.16), 0.3]},
+}
+const TOC_MAU: Dictionary = {"nv_nu_3": Color(0.42, 0.3, 0.22), "nv_nam_4": Color(0.3, 0.29, 0.28), "nv_nu_4": Color(0.36, 0.28, 0.22)}
+var _nv_nam_i: int = 0
+var _nv_nu_i: int = 0
 
 
 ## Đặt một người MPFB. Trả về nút ngoài quay mặt về -Z khi yaw = 0 (giống các model cũ);
@@ -840,12 +916,18 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 	var m: Node3D = (load(path) as PackedScene).instantiate()
 	m.rotation.y = PI
 	outer.add_child(m)
-	_npc_mats(m)
+	_npc_mats(m, name)
+	AnhSang.loai_khoi_gi(m)
+	var sks: Array = m.find_children("*", "Skeleton3D", true, false)
+	if sks.size() > 0:
+		var nh: SkeletonModifier3D = NPC_NHIN.new()
+		(sks[0] as Skeleton3D).add_child(nh)
+		outer.set_meta("nhin", nh)
 	var aps: Array = m.find_children("*", "AnimationPlayer", true, false)
 	if aps.size() > 0:
 		var ap: AnimationPlayer = aps[0]
 		for a in ap.get_animation_list():
-			ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+			ap.get_animation(a).loop_mode = Animation.LOOP_NONE if ANIM_MOT_LAN.has(str(a)) else Animation.LOOP_LINEAR
 		outer.set_meta("anim", ap)
 		if ap.has_animation(anim):
 			ap.play(anim)
@@ -857,6 +939,26 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 var faces: Array = []   # Node3D có meta "mat"
 var _boss_talk_until: float = 0.0
 var _linh_talk_until: float = 0.0
+var _boss_mot_lan_until: float = 0.0
+
+
+## Giám đốc làm một động tác một lần (mời ngồi, đẩy giấy) rồi quay về ngồi nói/nghe.
+func _boss_lam(anim: String) -> void:
+	if boss_npc == null or not boss_npc.has_meta("anim"):
+		return
+	var ap: AnimationPlayer = boss_npc.get_meta("anim")
+	if not ap.has_animation(anim):
+		return
+	ap.play(anim, 0.45)
+	_boss_mot_lan_until = Time.get_ticks_msec() / 1000.0 + ap.get_animation(anim).length - 0.35
+
+
+func _npc_nhin(n: Node3D, on: bool) -> void:
+	if n == null or not n.has_meta("nhin"):
+		return
+	var nh = n.get_meta("nhin")
+	nh.nhin_theo = player.cam
+	nh.muc_tieu_bat = on
 
 
 func _npc_face(n: Node3D, who: String, expr: Dictionary) -> void:
@@ -935,10 +1037,14 @@ func _update_faces(delta: float) -> void:
 		_boss_talk_until = t + 1.2
 	if who.begins_with("Linh"):
 		_linh_talk_until = t + 1.2
-	if boss_npc != null and boss_looked_up:
-		_npc_play(boss_npc, "noi" if t < _boss_talk_until else "ngoi_ngang", 0.6)
+	if boss_npc != null and boss_looked_up and t > _boss_mot_lan_until:
+		_npc_play(boss_npc, "noi" if t < _boss_talk_until else "ngoi_ngang", 0.7)
 	if linh != null and linh.has_meta("anim") and linh_path.is_empty() and linh.visible:
-		_npc_play(linh, "dung_noi" if t < _linh_talk_until else "dung", 0.6)
+		_npc_play(linh, "dung_noi" if t < _linh_talk_until else "dung", 0.7)
+	# nhìn người chơi: giám đốc sau khi ngẩng lên; Linh khi đứng nói hoặc đi tới gần
+	_npc_nhin(boss_npc, boss_looked_up)
+	if linh != null and linh.visible:
+		_npc_nhin(linh, linh_path.is_empty() or linh.global_position.distance_to(player.global_position) < 3.5)
 
 
 func _npc_play(n: Node3D, anim: String, blend: float = 0.3) -> void:
@@ -950,7 +1056,7 @@ func _npc_play(n: Node3D, anim: String, blend: float = 0.3) -> void:
 
 
 ## Da ấm hơn, tóc đen, lông mày/mi/tóc dùng alpha cắt để không bị lỗi xếp lớp trong suốt.
-func _npc_mats(n: Node) -> void:
+func _npc_mats(n: Node, who: String = "") -> void:
 	for node in n.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -959,15 +1065,28 @@ func _npc_mats(n: Node) -> void:
 			if not (m is BaseMaterial3D):
 				continue
 			var nm: String = m.resource_name
-			var key: String = "npc_" + nm
+			if (nm.find("suit") >= 0) and TRANG_PHUC.has(who):
+				mi.set_surface_override_material(i, _ao_mat(m as BaseMaterial3D, TRANG_PHUC[who], who))
+				continue
+			var key: String = "npc_" + nm + ("_" + who if TOC_MAU.has(who) else "")
 			if not _vp_cache.has(key):
 				var c: BaseMaterial3D = (m as BaseMaterial3D).duplicate()
+				c.vertex_color_use_as_albedo = false   # màu đỉnh chỉ dùng làm mặt nạ quần áo
 				var hair: bool = false
 				for h in ["short0", "long0", "bob0", "ponytail0", "braid0"]:
 					if nm.find(h) >= 0:
 						hair = true
 				if nm.ends_with(".body"):
+					# da: tán xạ dưới bề mặt, bóng nhẹ, lỗ chân lông (lớp chi tiết dùng chung với tay)
 					c.albedo_color = Color(0.97, 0.85, 0.74)
+					c.roughness = 0.55
+					c.metallic_specular = 0.4
+					c.subsurf_scatter_enabled = true
+					c.subsurf_scatter_strength = 0.35
+					c.subsurf_scatter_skin_mode = true
+					c.rim_enabled = true
+					c.rim = 0.12
+					c.rim_tint = 0.5
 				elif nm.find("teeth") >= 0:
 					# răng ngà, lợi tối, nằm trong bóng miệng
 					c.albedo_color = Color(0.9, 0.85, 0.76)
@@ -977,15 +1096,22 @@ func _npc_mats(n: Node) -> void:
 					c.albedo_color = Color(0.35, 0.18, 0.17)
 					c.roughness = 0.7
 				elif hair:
-					c.albedo_color = TOC_DEN
+					c.albedo_color = TOC_MAU.get(who, TOC_DEN)
+					c.roughness = 0.42
+					c.metallic_specular = 0.55
 				elif nm.find("low-poly") >= 0 or nm.find("high-poly") >= 0:
 					# mắt: tròng nâu đen, lòng trắng không gân đỏ (textures/nguoi/mat_nau_dam.png)
 					if ResourceLoader.exists("res://textures/nguoi/mat_nau_dam.png"):
 						c.albedo_texture = load("res://textures/nguoi/mat_nau_dam.png")
 					c.albedo_color = Color(0.9, 0.9, 0.9)
+					c.roughness = 0.08      # mắt ướt, có điểm sáng phản chiếu
+					c.metallic_specular = 0.9
 				if hair:
+					# cắt alpha + khử răng cưa theo MSAA: viền tóc mềm, không lỗi xếp lớp
 					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-					c.alpha_scissor_threshold = 0.35
+					c.alpha_scissor_threshold = 0.22
+					c.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE_AND_TO_ONE
+					c.alpha_antialiasing_edge = 0.3
 					c.cull_mode = BaseMaterial3D.CULL_DISABLED
 				elif nm.find("eyebrow") >= 0 or nm.find("eyelash") >= 0:
 					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -994,11 +1120,44 @@ func _npc_mats(n: Node) -> void:
 			mi.set_surface_override_material(i, _vp_cache[key])
 
 
+## Vật liệu quần áo tô lại màu (shaders/quan_ao.gdshader) theo bảng TRANG_PHUC.
+func _ao_mat(src: BaseMaterial3D, tp: Dictionary, who: String) -> ShaderMaterial:
+	var key: String = "ao_" + who + "_" + src.resource_name
+	if _vp_cache.has(key):
+		return _vp_cache[key]
+	var sm: ShaderMaterial = ShaderMaterial.new()
+	sm.shader = AO_SHADER
+	sm.set_shader_parameter("tex_albedo", src.albedo_texture)
+	if src.normal_enabled and src.normal_texture != null:
+		sm.set_shader_parameter("tex_normal", src.normal_texture)
+		sm.set_shader_parameter("co_normal", true)
+	for part in ["ao", "quan"]:
+		var v = tp.get(part, null)
+		if v is Vector3:
+			sm.set_shader_parameter(part + "_hsv", Vector4(v.x, v.y, v.z, 0.0))
+		elif v is Array:
+			sm.set_shader_parameter(part + "_hsv", Vector4(0, 1, 1, 1.0))
+			sm.set_shader_parameter(part + "_mau", v[0])
+			if part == "ao":
+				sm.set_shader_parameter("chi_tiet", v[1])
+	_vp_cache[key] = sm
+	return sm
+
+
 ## Một người ngồi gõ phím. pos = tâm ghế trên sàn, quay mặt theo yaw (mặt về -Z khi yaw = 0).
 func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: RandomNumberGenerator) -> void:
-	var ten: String = ("nv_nu_" if female else "nv_nam_") + ("a" if rng.randf() < 0.5 else "b")
+	var ten: String = ""
+	if female:
+		ten = NV_NU[_nv_nu_i % NV_NU.size()]
+		_nv_nu_i += 1
+	else:
+		ten = NV_NAM[_nv_nam_i % NV_NAM.size()]
+		_nv_nam_i += 1
 	if ResourceLoader.exists(NGUOI + ten + ".glb"):
-		_npc_face(_npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 1.0), "~", {"eyeSquintLeft": 0.15, "eyeSquintRight": 0.15})
+		var w: Node3D = _npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 5.0)
+		_npc_face(w, "~", {"eyeSquintLeft": 0.12, "eyeSquintRight": 0.12})
+		if w != null:
+			office_workers.append({"n": w, "next": rng.randf_range(3.0, 12.0), "anim": "ngoi_go_phim", "nhin_t": 0.0})
 		return
 	var o: Dictionary = {
 		"ao": VP_SHIRTS[rng.randi_range(0, VP_SHIRTS.size() - 1)],
@@ -1055,9 +1214,15 @@ func _build_office() -> void:
 	fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	(fl.get_child(0) as MeshInstance3D).material_override = fm
 	# vỏ phòng, trần, cảnh phố ngoài cửa sổ; va chạm tường
-	_vp(root, "phong_vo", Vector3.ZERO)
+	var vo: Node3D = _vp(root, "phong_vo", Vector3.ZERO)
 	_vp(root, "tran", Vector3.ZERO)
-	_vp(root, "canh_ngoai", Vector3.ZERO)
+	if vo != null:
+		for mi in vo.find_children("*", "MeshInstance3D", true, false):
+			_tach_kinh(mi as MeshInstance3D)
+	var cn: Node3D = _vp(root, "canh_ngoai", Vector3.ZERO)
+	if cn != null:   # tấm cảnh phố không được chắn nắng chiếu vào cửa sổ
+		for mi in cn.find_children("*", "GeometryInstance3D", true, false):
+			(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_vp_col(root, Vector3(OFFICE_SIZE.x + 1, 4, 0.3), Vector3(0, 2, -hd - 0.15))
 	_vp_col(root, Vector3(OFFICE_SIZE.x + 1, 4, 0.3), Vector3(0, 2, hd + 0.15))
 	_vp_col(root, Vector3(0.3, 4, OFFICE_SIZE.z + 1), Vector3(-hw - 0.15, 2, 0))
@@ -1072,17 +1237,14 @@ func _build_office() -> void:
 	roof.position = Vector3(0, OFFICE_SIZE.y + 0.2, 0)
 	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	root.add_child(roof)
-	# đèn trần (đèn LED âm trần là vật liệu tự sáng; ánh sáng thật dùng vài đèn điểm)
-	for lx in [-3.6, 0.0, 3.6]:
-		for lz in [-2.4, 1.8]:
-			var l: OmniLight3D = OmniLight3D.new()
-			l.position = Vector3(lx, OFFICE_SIZE.y - 0.35, lz)
-			l.omni_range = 6.5
-			l.omni_attenuation = 0.7
-			l.light_energy = 0.45
-			l.light_color = Color(1.0, 0.97, 0.92)
-			l.shadow_enabled = lx == -3.6 and lz < 0.0
-			root.add_child(l)
+	# đèn LED âm trần 60x60: mỗi tấm một đèn chiếu xuống (bóng mềm), cộng ánh sáng gián tiếp nướng sẵn
+	for lx in [-5.1, -2.7, -0.3, 2.1, 4.5]:
+		for lz in [-3.6, -1.8, 0.0, 1.8, 3.6]:
+			var sh: bool = absf(lz) < 2.0 and lx < 3.0
+			AnhSang.den_am_tran(root, Vector3(lx, OFFICE_SIZE.y - 0.03, lz), 1.1, Color(1.0, 0.97, 0.92), 62.0, 5.0, sh)
+	env_vp = AnhSang.env_trong_nha("van_phong")
+	gi_rooms.append(AnhSang.gi_phong(root, OFFICE_SIZE, 1.3))
+	AnhSang.phan_chieu(root, OFFICE_SIZE, Color(0.6, 0.62, 0.64))
 	# hàng bàn sát cửa sổ (bàn nhân vật chính ở x = -3), cụm bàn đôi giữa phòng
 	var cols: Array = [-4.45, -3.0, -1.55, 1.55, 3.0, 4.45]
 	var row1: Array = ["nam", "toi", "nu", "nam", "", "nam"]
@@ -1117,12 +1279,13 @@ func _build_office() -> void:
 	_vp(root, "bang_trang", Vector3(hw - 0.02, 1.45, -1.3), -PI / 2.0)
 	_vp(root, "dong_ho", Vector3(hw - 0.02, 2.45, 0.6), -PI / 2.0)
 	# bản báo cáo trên bàn nhân vật chính (chỉ nhặt được sau khi chọn "lên sau")
-	office_report = _box(root, Vector3(0.21, 0.014, 0.297), Vector3(-3.47, 0.762, -3.22), Color(0.97, 0.97, 0.94))
+	office_report = _box(root, Vector3(0.21, 0.014, 0.297), Vector3(-3.42, 0.762, -3.16), Color(0.97, 0.97, 0.94))
 	office_report.rotation.y = 0.12
 	_glow(office_report, Color(1.0, 0.97, 0.82))
 	(office_report.get_child(0).material_override as StandardMaterial3D).emission_energy_multiplier = 0.35
 	_mark(office_report, "report", "Nhặt bản báo cáo")
 	office_report.remove_meta("interact")
+	_giay_model(office_report, "bia_bao_cao")
 	linh = _vp_linh(root)
 	linh.visible = false
 
@@ -1157,6 +1320,9 @@ func _update_office(delta: float) -> void:
 	var t: float = Time.get_ticks_msec() / 1000.0
 	for w in office_workers:
 		var d: Dictionary = w
+		if d.has("n"):
+			_worker_brain(d, delta)
+			continue
 		var ph: float = float(d["ph"])
 		# gõ phím từng đợt: lúc gõ nhanh, lúc dừng cầm chuột / đọc màn hình
 		var on: float = clampf(sin(t * 0.45 + ph) * 3.0 + 1.0, 0.0, 1.0)
@@ -1200,6 +1366,49 @@ func _update_office(delta: float) -> void:
 		linh.rotation.y = lerp_angle(linh.rotation.y, atan2(-tp.x, -tp.z), minf(1.0, delta * 4.0))
 
 
+## Nhân viên: đổi việc ngẫu nhiên (gõ phím, rê chuột, ngả lưng đọc, chống cằm, thỉnh thoảng vươn vai),
+## ngẩng lên nhìn khi người chơi đi ngang gần.
+const VIEC: Array = [["ngoi_go_phim", 40], ["ngoi_chuot", 30], ["ngoi_doc", 14], ["ngoi_nghi", 10], ["ngoi_vuon_vai", 6]]
+
+
+func _worker_brain(d: Dictionary, delta: float) -> void:
+	var n: Node3D = d["n"]
+	if not is_instance_valid(n):
+		return
+	d["next"] = float(d["next"]) - delta
+	var ap: AnimationPlayer = n.get_meta("anim")
+	var cur: String = str(d["anim"])
+	if cur == "ngoi_vuon_vai" and not ap.is_playing():
+		d["next"] = 0.0
+	if float(d["next"]) <= 0.0:
+		var tot: int = 0
+		for v in VIEC:
+			tot += int(v[1])
+		var r: int = randi() % tot
+		var pick: String = "ngoi_go_phim"
+		for v in VIEC:
+			r -= int(v[1])
+			if r < 0:
+				pick = v[0]
+				break
+		if pick == cur:
+			pick = "ngoi_go_phim" if cur != "ngoi_go_phim" else "ngoi_chuot"
+		d["anim"] = pick
+		d["next"] = 5.5 if pick == "ngoi_vuon_vai" else randf_range(6.0, 16.0)
+		if ap.has_animation(pick):
+			ap.play(pick, 0.9)
+	# ngẩng nhìn người chơi khi đi ngang trong 2,2 m (giữ 1,5-3 giây)
+	var nh = n.get_meta("nhin", null)
+	if nh != null:
+		var near: bool = n.global_position.distance_to(player.global_position) < 2.2
+		d["nhin_t"] = float(d["nhin_t"]) - delta
+		if near and float(d["nhin_t"]) < -4.0:
+			d["nhin_t"] = randf_range(1.5, 3.0)
+		nh.nhin_theo = player.cam
+		nh.muc_tieu_bat = float(d["nhin_t"]) > 0.0
+		nh.toc_do = 2.0
+
+
 func _build_office_simple(root: Node3D) -> void:
 	_shell(root, OFFICE_SIZE, Color(0.82, 0.84, 0.86), Color(0.35, 0.37, 0.4))
 	# Hàng bàn làm việc phía trong. Bàn của nhân vật chính ở x = -3.
@@ -1230,6 +1439,8 @@ const BGD_TEX: String = "res://textures/phong_giam_doc/"
 var boss_head: Node3D
 var boss_npc: Node3D
 var boss_looked_up: bool = false
+const BOSS_PAPER_START: Vector3 = Vector3(-0.05, 0.765, -1.66)   # trước mặt giám đốc
+const BOSS_PAPER_END: Vector3 = Vector3(0.38, 0.765, -1.05)       # đã đẩy về phía ghế khách bên phải     # đã đẩy về phía khách
 
 
 func _bgd(parent: Node3D, name: String, pos: Vector3, yaw: float = 0.0, collide: bool = false) -> Node3D:
@@ -1267,6 +1478,10 @@ func _bgd_fix(n: Node) -> void:
 					key = "bang_khen"
 				"ThamTrai":
 					key = "tham_trai"
+				"TranhTruuTuong":
+					key = "tranh_truu_tuong"
+				"ChaoDen":
+					key = "chao_den"
 			if key == "":
 				continue
 			if not _vp_cache.has("bgd_" + key):
@@ -1274,7 +1489,13 @@ func _bgd_fix(n: Node) -> void:
 				if ResourceLoader.exists(BGD_TEX + key + ".png"):
 					t.albedo_texture = load(BGD_TEX + key + ".png")
 				t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-				if key == "van_go_oc":
+				if key == "chao_den":
+					t.albedo_color = Color(0.95, 0.86, 0.7)
+					t.emission_enabled = true
+					t.emission = Color(1.0, 0.78, 0.5)
+					t.emission_energy_multiplier = 1.6
+					t.cull_mode = BaseMaterial3D.CULL_DISABLED
+				elif key == "van_go_oc":
 					t.uv1_triplanar = true
 					t.uv1_scale = Vector3(1.6, 1.6, 1.6)
 					t.roughness = 0.38
@@ -1324,16 +1545,54 @@ func _build_boss_room() -> void:
 	roof.position = Vector3(0, BOSS_SIZE.y + 0.2, 0)
 	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	root.add_child(roof)
-	# ánh sáng vàng ấm
-	for lp in [[Vector3(0, 2.55, -1.2), 0.55, true], [Vector3(-2.5, 2.55, 0.8), 0.4, false], [Vector3(2.2, 2.55, 1.6), 0.35, false]]:
-		var l: OmniLight3D = OmniLight3D.new()
-		l.position = lp[0]
-		l.light_energy = lp[1]
-		l.omni_range = 6.0
-		l.omni_attenuation = 0.8
-		l.light_color = Color(1.0, 0.88, 0.72)
-		l.shadow_enabled = lp[2]
-		root.add_child(l)
+	# ánh sáng vàng ấm: đèn âm trần viền, 2 đèn rọi bàn làm việc / ghế khách, khe đèn hắt trần, đèn tường
+	var warm: Color = Color(1.0, 0.86, 0.68)
+	for xx in [-3.7, 3.7]:
+		for zz in [-1.8, 0.0, 1.8]:
+			AnhSang.den_am_tran(root, Vector3(xx, 2.73, zz), 0.9, warm, 50.0, 4.0, false)
+	AnhSang.den_am_tran(root, Vector3(0, 2.97, -1.5), 1.5, warm, 48.0, 4.5, true)
+	# đèn bàn kiểu ngân hàng trên bàn giám đốc: ánh vàng hắt lên mặt và giấy tờ
+	_bgd(root, "bgd_den_ban", Vector3(0.72, 0.755, -1.62), 0.25)
+	var dl: SpotLight3D = SpotLight3D.new()
+	dl.position = Vector3(0.72, 1.05, -1.62)
+	dl.rotation = Vector3(-PI / 2.0 + 0.35, 0.25, 0)
+	dl.spot_angle = 60.0
+	dl.spot_range = 1.8
+	dl.light_energy = 1.2
+	dl.light_color = Color(1.0, 0.8, 0.55)
+	dl.shadow_enabled = true
+	dl.light_size = 0.08
+	root.add_child(dl)
+	# ánh sáng hắt từ mặt bàn/giấy lên mặt giám đốc (nhẹ, không bóng)
+	var fill: OmniLight3D = OmniLight3D.new()
+	fill.position = Vector3(0.1, 1.05, -1.45)
+	fill.light_color = Color(1.0, 0.88, 0.74)
+	fill.light_energy = 0.35
+	fill.omni_range = 1.6
+	fill.omni_attenuation = 1.2
+	root.add_child(fill)
+	AnhSang.den_am_tran(root, Vector3(0, 2.97, 0.4), 1.0, warm, 55.0, 4.5, true)
+	AnhSang.den_am_tran(root, Vector3(-2.5, 2.97, 0.6), 0.9, warm, 60.0, 4.5, true)
+	for cx in [-3.2, -1.1, 1.1, 3.2]:
+		for cz in [-2.35, 2.35]:
+			var c: OmniLight3D = OmniLight3D.new()
+			c.position = Vector3(cx, 2.86, cz)
+			c.light_color = Color(1.0, 0.84, 0.62)
+			c.light_energy = 0.35
+			c.omni_range = 2.2
+			c.omni_attenuation = 1.5
+			root.add_child(c)
+	for sz in [0.3, 2.9]:
+		var sc: OmniLight3D = OmniLight3D.new()
+		sc.position = Vector3(hw - 0.16, 1.98, sz)
+		sc.light_color = Color(1.0, 0.8, 0.55)
+		sc.light_energy = 0.5
+		sc.omni_range = 2.4
+		sc.omni_attenuation = 1.3
+		root.add_child(sc)
+	env_gd = AnhSang.env_trong_nha("giam_doc")
+	gi_rooms.append(AnhSang.gi_phong(root, BOSS_SIZE, 1.4))
+	AnhSang.phan_chieu(root, BOSS_SIZE, Color(0.5, 0.42, 0.34))
 	# bàn, ghế giám đốc, 2 ghế khách
 	_bgd(root, "bgd_ban", Vector3(0, 0, -1.35), 0.0, true)
 	_bgd(root, "bgd_ghe_gd", Vector3(0, 0, -2.2), PI, true)
@@ -1349,7 +1608,8 @@ func _build_boss_room() -> void:
 	_bgd(root, "bgd_sofa_3", Vector3(-hw + 0.48, 0, 0.6), PI / 2.0, true)
 	_bgd(root, "bgd_ban_tra", Vector3(-2.45, 0, 0.6), PI / 2.0, true)
 	_bgd(root, "bgd_sofa_1", Vector3(-2.45, 0, 2.05), PI, true)
-	_bgd(root, "bgd_cay", Vector3(3.5, 0, 2.5), 0.3, true)
+	_bgd(root, "bgd_tu_thap", Vector3(hw - 0.25, 0, 1.6), -PI / 2.0, true)
+	_bgd(root, "bgd_cay", Vector3(3.5, 0, -1.0), 0.3, true)
 	_bgd(root, "bgd_cay", Vector3(-3.55, 0, 2.55), 1.9, true)
 	# tường: bằng khen, đồng hồ, điều hòa
 	_bgd(root, "bgd_bang_khen", Vector3(-hw + 0.02, 1.55, 0.15), PI / 2.0)
@@ -1357,12 +1617,13 @@ func _build_boss_room() -> void:
 	_vp(root, "dong_ho", Vector3(-hw + 0.02, 2.25, 0.6), PI / 2.0)
 	_vp(root, "dieu_hoa", Vector3(-hw + 0.115, 2.5, -1.3), PI / 2.0)
 	# giấy cho nghỉ việc trên bàn, phía khách
-	boss_paper = _box(root, Vector3(0.21, 0.006, 0.297), Vector3(-0.35, 0.765, -1.05), Color(0.97, 0.97, 0.94))
-	boss_paper.rotation.y = -0.2
+	boss_paper = _box(root, Vector3(0.21, 0.006, 0.297), BOSS_PAPER_START, Color(0.97, 0.97, 0.94))
+	boss_paper.rotation.y = 0.15
 	_glow(boss_paper, Color(1.0, 0.96, 0.8))
 	(boss_paper.get_child(0).material_override as StandardMaterial3D).emission_energy_multiplier = 0.3
 	_mark(boss_paper, "paper", "Nhận giấy cho nghỉ việc")
 	boss_paper.remove_meta("interact")
+	_giay_model(boss_paper, "to_giay")
 	# giám đốc: thân + đầu (gật/ngẩng)
 	boss_npc = _npc(root, "giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
 	_npc_face(boss_npc, "Giám đốc", {"browDownLeft": 0.35, "browDownRight": 0.35, "mouthFrownLeft": 0.15, "mouthFrownRight": 0.15, "mouthPressLeft": 0.2, "mouthPressRight": 0.2})
@@ -2339,6 +2600,7 @@ func _say(speaker: String, text: String, next: Callable, vid: String = "") -> vo
 
 func _show_intro() -> void:
 	in_room = true
+	_intro_light(env_vp)
 	intro_took_report = false
 	hud.show_panels(false)
 	player.teleport(OFFICE_ORIGIN + Vector3(-3.0, 1.0, -2.25), 0.0)
@@ -2355,6 +2617,19 @@ func _show_intro() -> void:
 
 var intro_linh_ready: bool = false
 var intro_line_done: bool = false
+
+
+## Đổi sang môi trường trong nhà của intro; nắng sớm chiếu xiên qua cửa sổ văn phòng (tường -Z).
+func _intro_light(e: Environment) -> void:
+	if e == null:
+		return
+	world_env.environment = e
+	intro_trong_nha = true
+	sun.light_energy = 2.4
+	sun.light_color = Color(1.0, 0.9, 0.76)
+	sun.light_volumetric_fog_energy = 1.5
+	sun.rotation = Vector3.ZERO
+	sun.look_at(sun.global_position + Vector3(0.45, -0.42, 0.79), Vector3.UP)
 
 
 func _office_door(open: bool) -> void:
@@ -2420,12 +2695,19 @@ func _intro_report_task() -> void:
 
 func _intro_take_report(t: Node) -> void:
 	t.remove_meta("interact")
-	(t as Node3D).visible = false
 	(t as CollisionObject3D).collision_layer = 0
 	intro_took_report = true
-	player.hold_document("report")
 	hud.set_objective("")
-	_say("Tôi (nghĩ thầm)", "Đủ rồi. Mang lên phòng giám đốc thôi.", _intro_boss, "intro_06")
+	hud.set_hint("")
+	# bước lại sát bàn (nếu đang đứng xa) rồi cúi nhặt bản báo cáo
+	var obj: Node3D = t as Node3D
+	var stand: Vector3 = OFFICE_ORIGIN + Vector3(-3.4, 0, -2.66)
+	var after: Callable = func(): player.pick_up(obj, "report", func():
+		_say("Tôi (nghĩ thầm)", "Đủ rồi. Mang lên phòng giám đốc thôi.", _intro_boss, "intro_06"))
+	if _flat_dist(player.global_position, stand) > 0.25:
+		player.walk_path([stand], after)
+	else:
+		after.call()
 
 
 func _intro_boss() -> void:
@@ -2435,22 +2717,72 @@ func _intro_boss() -> void:
 
 
 func _intro_boss_enter() -> void:
+	_intro_light(env_gd)
 	linh.visible = false
-	player.hold_document("")  # để báo cáo lên bàn giám đốc
+	player.hold_document("report" if intro_took_report else "")   # vẫn cầm bản báo cáo trên tay
 	player.teleport(BOSS_ORIGIN + Vector3(0, 1.0, 1.2), 0.0)
 	if boss_head != null:
 		boss_head.rotation.x = -0.38
 	_npc_play(boss_npc, "ngoi_cui", 0.0)
 	boss_looked_up = false
+	if boss_paper != null:
+		boss_paper.position = BOSS_PAPER_START
+		boss_paper.rotation.y = 0.15
 	_say("PHÒNG GIÁM ĐỐC", "Căn phòng im lặng đến mức nghe rõ tiếng điều hòa. Giám đốc ngồi sau bàn, chưa ngẩng đầu lên ngay.", _intro_boss_1, "intro_07")
 
 
 func _intro_boss_1() -> void:
 	_boss_look_up()
+	get_tree().create_timer(1.0).timeout.connect(func(): _boss_lam("moi_ngoi"))
+	# nghe "Ngồi đi": đi tới ghế khách bên trái, ngồi xuống; có báo cáo thì đặt lên bàn
+	get_tree().create_timer(1.8).timeout.connect(_intro_ngoi_xuong)
 	if intro_took_report:
 		_say("Giám đốc", "Ngồi đi. Tôi sẽ nói thẳng, vì tôi biết cậu không thích vòng vo. Báo cáo cậu cứ để đó, có lẽ cũng không cần đọc nữa.", _intro_boss_2, "intro_08b")
 	else:
 		_say("Giám đốc", "Ngồi đi. Tôi sẽ nói thẳng, vì tôi biết cậu không thích vòng vo.", _intro_boss_2, "intro_08")
+
+
+const GHE_KHACH: Vector3 = Vector3(0.6, 0, -0.3)        # ghế khách bên phải: nhìn thẳng giám đốc, màn hình không che
+const BAO_CAO_TREN_BAN: Vector3 = Vector3(0.95, 0.772, -1.06)
+var boss_report: StaticBody3D
+
+
+func _intro_ngoi_xuong() -> void:
+	var seat: Vector3 = BOSS_ORIGIN + GHE_KHACH
+	player.walk_path([BOSS_ORIGIN + Vector3(0.35, 0, 0.55)], func():
+		var to: Vector3 = BOSS_ORIGIN + Vector3(0, 0, -2.2) - seat
+		player.sit_at(seat, atan2(-to.x, -to.z), -0.16, func():
+			if intro_took_report and player.doc_kind == "report":
+				var xf: Transform3D = Transform3D(Basis(Vector3.UP, -0.25), BOSS_ORIGIN + BAO_CAO_TREN_BAN)
+				get_tree().create_timer(0.4).timeout.connect(func(): player.place_doc(xf, _intro_bao_cao_tren_ban))))
+
+
+## Thay khối hộp trắng bằng model giấy/bìa nằm phẳng trên bàn (chữ quay về phía người đọc).
+func _giay_model(body: Node3D, model: String) -> void:
+	var path: String = "res://models/do_cam/%s.glb" % model
+	if not ResourceLoader.exists(path):
+		return
+	for ch in body.get_children():
+		if ch is MeshInstance3D:
+			(ch as MeshInstance3D).visible = false
+	var m: Node3D = (load(path) as PackedScene).instantiate()
+	m.basis = Basis(Vector3.RIGHT, -PI / 2.0)
+	m.position = Vector3(0, -0.006, 0)
+	body.add_child(m)
+
+
+## Bản báo cáo nằm trên bàn giám đốc (sau khi đặt xuống).
+func _intro_bao_cao_tren_ban() -> void:
+	if boss_report == null:
+		boss_report = _box(self, Vector3(0.21, 0.014, 0.297), BOSS_ORIGIN + BAO_CAO_TREN_BAN, Color(0.97, 0.97, 0.94), false)
+		_giay_model(boss_report, "bia_bao_cao")
+	boss_report.global_position = BOSS_ORIGIN + BAO_CAO_TREN_BAN
+	boss_report.rotation = Vector3(0, -0.25, 0)
+	boss_report.visible = true
+	# đặt xong thì ngẩng lên nhìn giám đốc
+	get_tree().create_timer(0.9).timeout.connect(func():
+		if player.seated and not player.busy:
+			player._look_at_point(BOSS_ORIGIN + Vector3(0, 1.05, -2.1), 0.9))
 
 
 func _intro_boss_2() -> void:
@@ -2462,22 +2794,31 @@ func _intro_boss_3() -> void:
 
 
 func _intro_boss_4() -> void:
+	# giám đốc với tay đẩy tờ giấy qua bàn về phía mình
+	_boss_lam("day_giay")
+	if boss_paper != null:
+		var tw: Tween = create_tween()
+		tw.tween_interval(1.05)
+		tw.tween_property(boss_paper, "position", BOSS_PAPER_END, 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(boss_paper, "rotation:y", -0.3, 0.85)
 	_say("Giám đốc", "Tôi rất tiếc. Hôm nay là ngày làm việc cuối cùng của cậu. Giấy cho nghỉ việc để trên bàn, cậu nhận đi.", _intro_paper_task, "intro_11")
 
 
 func _intro_paper_task() -> void:
-	hud.set_hint(MOVE_HINT)
-	hud.set_objective("Bấm E ở bàn giám đốc để nhận giấy cho nghỉ việc")
+	hud.set_hint("Nhìn: chuột  ·  Nhận giấy: E")
+	hud.set_objective("Nhìn tờ giấy giám đốc vừa đẩy tới và bấm E để nhận")
 	boss_paper.set_meta("interact", "paper")
 
 
 func _intro_take_paper(t: Node) -> void:
 	t.remove_meta("interact")
-	(t as Node3D).visible = false
 	(t as CollisionObject3D).collision_layer = 0
 	hud.set_objective("")
 	hud.set_hint("")
-	player.hold_document("paper")
+	player.pick_up(t as Node3D, "paper", _intro_doc_giay)
+
+
+func _intro_doc_giay() -> void:
 	_say("RỜI CÔNG TY", "Bạn cầm tờ giấy lên. Chữ ký, con dấu đỏ, và cái tên của bạn. Ngần ấy năm làm việc, hóa ra chỉ cần một tờ giấy để kết thúc.", _intro_end, "intro_12")
 
 
@@ -2486,6 +2827,12 @@ func _intro_end() -> void:
 
 
 func _intro_end_mid() -> void:
+	intro_trong_nha = false
+	world_env.environment = env
+	_apply_time()
+	player.stand_up()
+	if boss_report != null:
+		boss_report.visible = false
 	player.hold_document("")
 	_start_day()
 

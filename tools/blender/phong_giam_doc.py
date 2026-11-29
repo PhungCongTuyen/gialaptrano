@@ -3,7 +3,7 @@
 # Dùng lại các hàm dựng hình của van_phong.py:
 #   exec(LIB); VP_NO_RUN = True; OUT = ".../models/phong_giam_doc"; exec(van_phong.py); exec(phong_giam_doc.py)
 # Quy ước giống van_phong.py: mặt trước đồ vật quay về -Y (Godot +Z); người ngồi quay mặt về +Y.
-# Phòng 8 x 6 x 3 m. Trong Godot: cửa sổ ở tường +X, cửa ra vào ở tường +Z (Blender -Y), tủ sách ở tường -Z.
+# Phòng 8 x 6 x 3 m. Trong Godot: tường +X kín (tranh, tủ thấp, đèn hắt), cửa ra vào ở tường +Z (Blender -Y), tủ sách ở tường -Z.
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix, Euler
 
@@ -27,6 +27,10 @@ M.update({
     "SuNau": mat("SuNau", (0.25, 0.1, 0.04), 0.15),
     "SuTrangBong": mat("SuTrangBong", (0.85, 0.85, 0.82), 0.1),
     "VoCay": mat("VoCay", (0.25, 0.2, 0.12), 0.8),
+    "TranhTruuTuong": mat("TranhTruuTuong", (0.8, 0.7, 0.6), 0.6),
+    "ChaoDen": mat("ChaoDen", (0.95, 0.85, 0.65), 0.9),
+    "DaCamThach": mat("DaCamThach", (0.85, 0.83, 0.8), 0.25),
+    "KinhXanh": mat("KinhXanh", (0.02, 0.22, 0.08), 0.08),
     "BuomVang": mat("BuomVang", (0.7, 0.5, 0.15), 0.35, 0.8),
     "AoVest": mat("AoVest", (0.025, 0.03, 0.055), 0.75),
     "CaVat": mat("CaVat", (0.3, 0.03, 0.04), 0.5),
@@ -52,11 +56,7 @@ def bgd_phong():
     box(w, ((W / 2 + T + l1) / 2, y, H / 2), (W / 2 + T - l1, T, H))
     box(w, (DOOR_X, y, (DOOR_H + H) / 2), (DOOR_W, T, H - DOOR_H))
     box(w, (-W / 2 - T / 2, 0, H / 2), (T, D, H))                               # tường trái (sofa)
-    x = W / 2 + T / 2                                                            # tường phải: cửa sổ lớn
-    box(w, (x, 0, WIN_Z0 / 2), (T, D, WIN_Z0))
-    box(w, (x, 0, (WIN_Z1 + H) / 2), (T, D, H - WIN_Z1))
-    box(w, (x, (-D / 2 + WIN_Y0) / 2, (WIN_Z0 + WIN_Z1) / 2), (T, WIN_Y0 + D / 2, WIN_Z1 - WIN_Z0))
-    box(w, (x, (D / 2 + WIN_Y1) / 2, (WIN_Z0 + WIN_Z1) / 2), (T, D / 2 - WIN_Y1, WIN_Z1 - WIN_Z0))
+    box(w, (W / 2 + T / 2, 0, H / 2), (T, D, H))                               # tường phải: kín (bỏ cửa sổ)
     # chân tường gỗ
     g = p.bm("GoOc", bevel=0.003)
     box(g, (0, D / 2 - 0.01, 0.06), (W, 0.02, 0.12))
@@ -78,39 +78,23 @@ def bgd_phong():
     for xx in (-TW / 2 - 0.025, TW / 2 + 0.025):
         box(kt, (xx, D / 2 - 0.075, TZ), (0.05, 0.035, TH + 0.1))
     quad_uv(p.bm("TranhSonThuy", ang=5), [(-TW / 2, D / 2 - 0.07, TZ - TH / 2), (TW / 2, D / 2 - 0.07, TZ - TH / 2), (TW / 2, D / 2 - 0.07, TZ + TH / 2), (-TW / 2, D / 2 - 0.07, TZ + TH / 2)])
-    # cửa sổ: khung đen, kính, rèm vải hai bên + rèm voan giữa
-    kd = p.bm("KhungDen", bevel=0.003)
-    kg = p.bm("KinhCuaSo", ang=5)
-    xw = W / 2 + 0.07
-    box(kg, (xw, (WIN_Y0 + WIN_Y1) / 2, (WIN_Z0 + WIN_Z1) / 2), (0.006, WIN_Y1 - WIN_Y0, WIN_Z1 - WIN_Z0))
-    for zz in (WIN_Z0 + 0.025, WIN_Z1 - 0.025, (WIN_Z0 + WIN_Z1) / 2 + 0.3):
-        box(kd, (xw, (WIN_Y0 + WIN_Y1) / 2, zz), (0.07, WIN_Y1 - WIN_Y0, 0.05))
-    for yy in (WIN_Y0 + 0.025, WIN_Y1 - 0.025, (WIN_Y0 + WIN_Y1) / 2):
-        box(kd, (xw, yy, (WIN_Z0 + WIN_Z1) / 2), (0.07, 0.05, WIN_Z1 - WIN_Z0))
-    box(p.bm("TuongKem"), (W / 2 - 0.08, (WIN_Y0 + WIN_Y1) / 2, WIN_Z0 - 0.015), (0.2, WIN_Y1 - WIN_Y0 + 0.1, 0.03))
-    cyl(p.bm("Dong"), (W / 2 - 0.15, (WIN_Y0 + WIN_Y1) / 2, 2.72), 0.014, WIN_Y1 - WIN_Y0 + 1.4, seg=12, rot=(math.pi / 2, 0, 0))
-    rv = p.bm("ReVai", sub=1, ang=180)
-    for side, y0 in ((-1, WIN_Y0 - 0.55), (1, WIN_Y1 + 0.05)):
-        b = bmesh.new()
-        n = 11
-        rows = []
-        for j, z in enumerate((0.04, 0.9, 1.8, 2.7)):
-            rows.append([rv.verts.new((W / 2 - 0.16 + 0.04 * math.sin(i * math.pi / 2), y0 + i * 0.05, z)) for i in range(n)])
-        for j in range(len(rows) - 1):
-            for i in range(n - 1):
-                rv.faces.new([rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]])
-        b.free()
-    vo = p.bm("ReVoan", ang=5)
-    n = int((WIN_Y1 - WIN_Y0) / 0.04)
-    for i in range(n):
-        yy = WIN_Y0 + i * 0.04
-        for zz0, zz1 in ((0.04, 2.7),):
-            pass
-    rows = []
-    for z in (0.05, 2.7):
-        rows.append([vo.verts.new((W / 2 - 0.12 + 0.02 * math.sin(i * 1.3), WIN_Y0 + i * (WIN_Y1 - WIN_Y0) / (n - 1), z)) for i in range(n)])
-    for i in range(n - 1):
-        vo.faces.new([rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]])
+    # tường phải: ốp gỗ nan ngang thấp + tranh trừu tượng lớn + 2 đèn hắt tường
+    for k in range(9):
+        box(g, (W / 2 - 0.012, -1.6 + 0.0, 0.18 + k * 0.1), (0.02, 3.2, 0.07))
+    box(g, (W / 2 - 0.02, -1.6, 1.08), (0.04, 3.24, 0.04))
+    TW2, TH2, TZ2, TY2 = 1.9, 0.95, 1.75, -1.6
+    for zz in (TZ2 - TH2 / 2 - 0.02, TZ2 + TH2 / 2 + 0.02):
+        box(kt, (W / 2 - 0.03, TY2, zz), (0.035, TW2 + 0.08, 0.04))
+    for yy in (TY2 - TW2 / 2 - 0.02, TY2 + TW2 / 2 + 0.02):
+        box(kt, (W / 2 - 0.03, yy, TZ2), (0.035, 0.04, TH2 + 0.08))
+    quad_uv(p.bm("TranhTruuTuong", ang=5), [(W / 2 - 0.035, TY2 + TW2 / 2, TZ2 - TH2 / 2), (W / 2 - 0.035, TY2 - TW2 / 2, TZ2 - TH2 / 2), (W / 2 - 0.035, TY2 - TW2 / 2, TZ2 + TH2 / 2), (W / 2 - 0.035, TY2 + TW2 / 2, TZ2 + TH2 / 2)])
+    for yy in (TY2 - TW2 / 2 - 0.35, TY2 + TW2 / 2 + 0.35):
+        box(p.bm("Dong", bevel=0.002), (W / 2 - 0.02, yy, 1.95), (0.03, 0.1, 0.16))
+        cd = p.bm("ChaoDen", ang=180)
+        rows = lathe(cd, [(0.065, -0.1), (0.085, 0.07)], seg=24, cap_bottom=False, cap_top=False)
+        for row in rows:
+            for v in row:
+                v.co += Vector((W / 2 - 0.11, yy, 1.95))
     # trần: viền hạ trần, khe đèn hắt, đèn âm trần tròn
     t = p.bm("TranTrang", ang=5)
     quad_uv(t, [(-W / 2, D / 2, H), (W / 2, D / 2, H), (W / 2, -D / 2, H), (-W / 2, -D / 2, H)])
@@ -140,8 +124,6 @@ def bgd_phong():
     dg = p.bm("Dong", bevel=0.003)
     box(dg, (DOOR_X - 0.36, -D / 2 + 0.03, 1.02), (0.03, 0.03, 0.09))
     box(dg, (DOOR_X - 0.3, -D / 2 + 0.06, 1.02), (0.14, 0.02, 0.02))
-    # cảnh phố ngoài cửa sổ
-    quad_uv(p.bm("CanhNgoai", ang=5), [(W / 2 + 7, -12, -4), (W / 2 + 7, 12, -4), (W / 2 + 7, 12, 9), (W / 2 + 7, -12, 9)])
     done(p)
 
 
@@ -388,6 +370,63 @@ def bgd_ban_tra():
     done(p)
 
 
+# ================================================================== TỦ THẤP gỗ óc chó, mặt đá, bình gốm + sách
+def bgd_tu_thap():
+    p = Prop("bgd_tu_thap")
+    Lw, Dd, Hh = 2.2, 0.45, 0.72
+    g = p.bm("GoOc", bevel=0.006)
+    box(g, (0, 0, Hh / 2 + 0.06), (Lw, Dd, Hh - 0.12))
+    box(p.bm("DaCamThach", bevel=0.004), (0, -0.01, Hh + 0.015), (Lw + 0.04, Dd + 0.04, 0.03))
+    for sx in (-1, 1):
+        box(p.bm("KhungDen", bevel=0.003), (sx * (Lw / 2 - 0.08), 0, 0.03), (0.06, Dd - 0.06, 0.06))
+    # 4 cánh, tay nắm đồng dài
+    gs = p.bm("GoSang", bevel=0.003)
+    dg = p.bm("Dong", bevel=0.002)
+    for k in range(4):
+        cx = -Lw / 2 + Lw / 8 + k * Lw / 4
+        box(g, (cx, -Dd / 2 - 0.006, Hh / 2 + 0.06), (Lw / 4 - 0.012, 0.012, Hh - 0.16))
+        box(dg, (cx + (0.22 if k % 2 == 0 else -0.22), -Dd / 2 - 0.02, Hh / 2 + 0.06), (0.012, 0.015, 0.28))
+    # bình gốm cao, bình thấp, chồng sách, tượng đồng nhỏ
+    su = p.bm("SuNau", ang=50)
+    rows = lathe(su, [(0.0, 0.0), (0.06, 0.0), (0.1, 0.12), (0.09, 0.3), (0.04, 0.42), (0.045, 0.46), (0.0, 0.46)], seg=24)
+    for row in rows:
+        for v in row:
+            v.co += Vector((-0.7, 0.02, Hh + 0.03))
+    sw = p.bm("SuTrangBong", ang=50)
+    rows = lathe(sw, [(0.0, 0.0), (0.07, 0.0), (0.12, 0.08), (0.08, 0.2), (0.05, 0.22), (0.0, 0.22)], seg=24)
+    for row in rows:
+        for v in row:
+            v.co += Vector((-0.45, 0.04, Hh + 0.03))
+    z0 = Hh + 0.03
+    for i, (mn, th) in enumerate((("SachDo", 0.04), ("SachKem", 0.03), ("SachXanh", 0.045))):
+        box(p.bm(mn, bevel=0.002), (0.55, 0.0, z0 + th / 2), (0.32 - i * 0.02, 0.24, th), rot=(0, 0, 0.05 * i))
+        z0 += th
+    ell(p.bm("Dong", sub=1, ang=180), (0.55, 0.0, z0 + 0.07), (0.05, 0.05, 0.07), seg=14, rings=8)
+    done(p)
+
+
+# ================================================================== ĐÈN BÀN kiểu ngân hàng: đế đồng, chao kính xanh
+def bgd_den_ban():
+    p = Prop("bgd_den_ban")
+    dg = p.bm("Dong", sub=1, ang=180)
+    rows = lathe(dg, [(0.0, 0.0), (0.085, 0.0), (0.09, 0.012), (0.06, 0.03), (0.02, 0.045), (0.0, 0.045)], seg=28)
+    cyl(dg, (0, 0.0, 0.2), 0.009, 0.32, seg=12)
+    box(dg, (0, 0.0, 0.36), (0.26, 0.012, 0.012))
+    for sx in (-1, 1):
+        cyl(dg, (sx * 0.12, 0.0, 0.345), 0.006, 0.03, seg=8)
+    # chao: nửa ống trụ nằm ngang, kính xanh lục bóng bên ngoài, trong sáng
+    import bmesh as _bm
+    for mn, r0, em in (("KinhXanh", 0.075, False), ("ChaoDen", 0.071, True)):
+        b = p.bm(mn, sub=1, ang=180)
+        n = 16
+        rows = []
+        for xx in (-0.16, 0.16):
+            rows.append([b.verts.new((xx, r0 * math.cos(math.pi * i / n), 0.33 + r0 * math.sin(math.pi * i / n) * 0.75)) for i in range(n + 1)])
+        for i in range(n):
+            b.faces.new([rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]])
+    done(p)
+
+
 # ================================================================== CÂY PHÁT TÀI trong chậu sứ
 def bgd_cay():
     p = Prop("bgd_cay")
@@ -468,7 +507,7 @@ def giam_doc():
 
 bgd_phong(); bgd_ban(); bgd_ghe_gd(); bgd_ghe_khach()
 bgd_tu_sach("bgd_tu_sach_a", 11, ship=True); bgd_tu_sach("bgd_tu_sach_b", 23)
-bgd_sofa("bgd_sofa_3", 3); bgd_sofa("bgd_sofa_1", 1); bgd_ban_tra(); bgd_cay(); bgd_tham(); bgd_bang_khen()
+bgd_sofa("bgd_sofa_3", 3); bgd_sofa("bgd_sofa_1", 1); bgd_ban_tra(); bgd_cay(); bgd_tham(); bgd_bang_khen(); bgd_tu_thap(); bgd_den_ban()
 giam_doc()
 clear_scene(SC)
 if _WIN and _OLD_SC:

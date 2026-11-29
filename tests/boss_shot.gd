@@ -1,7 +1,14 @@
 extends Node
 ## Chụp phòng giám đốc trong intro.
+func _dir() -> String:
+	if DirAccess.dir_exists_absolute("/tmp/shots"):
+		return "/tmp/shots/"
+	var d: String = ProjectSettings.globalize_path("res://_tam/shots/")
+	DirAccess.make_dir_recursive_absolute(d)
+	return d
+
 func shot(n: String) -> void:
-	get_viewport().get_texture().get_image().save_png("/tmp/shots/%s.png" % n)
+	get_viewport().get_texture().get_image().save_png(_dir() + "%s.png" % n)
 	print("saved ", n)
 
 func cam(m, pos: Vector3, at: Vector3, n: String) -> void:

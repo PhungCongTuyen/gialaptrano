@@ -8,7 +8,7 @@
 #   dung (đứng thở), di_bo (đi bộ, 1 giây 2 bước).
 # Xuất glTF có da (skin) + hoạt ảnh. Nhân vật quay mặt về -Y trong Blender = +Z trong Godot.
 import bpy, importlib, os, math
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Euler
 
 try:
     OUT
@@ -37,11 +37,56 @@ def macro(gender, age=0.5, weight=0.5, height=0.45, muscle=0.5, prop=0.6):
             "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 1.0, "caucasian": 0.0, "african": 0.0}}
 
 
-def tao_nguoi(name, mac, skin, hair, clothes, brow="eyebrow001", lashes="eyelashes01"):
+TDIR = importlib.import_module("bl_ext.user_default.mpfb.services.locationservice").LocationService.get_mpfb_data("targets")
+
+# khuôn mặt: nét châu Á ưa nhìn (mắt to hơn chút, mũi thon, nữ cằm thon, nam hàm vuông nhẹ)
+MAT_NU = {"eyes/l-eye-scale-incr": 0.3, "eyes/r-eye-scale-incr": 0.3, "nose/nose-scale-horiz-decr": 0.25,
+          "nose/nose-point-width-decr": 0.35, "nose/nose-flaring-decr": 0.3, "chin/chin-width-decr": 0.35,
+          "head/head-oval": 0.45, "cheek/l-cheek-volume-decr": 0.2, "cheek/r-cheek-volume-decr": 0.2,
+          "mouth/mouth-upperlip-volume-incr": 0.15, "mouth/mouth-lowerlip-volume-incr": 0.2,
+          "mouth/mouth-scale-horiz-decr": 0.1, "eyebrows/eyebrows-trans-up": 0.15}
+MAT_NAM = {"eyes/l-eye-scale-incr": 0.12, "eyes/r-eye-scale-incr": 0.12, "nose/nose-scale-horiz-decr": 0.12,
+           "nose/nose-flaring-decr": 0.15, "head/head-square": 0.3, "chin/chin-prominent-incr": 0.15,
+           "mouth/mouth-scale-horiz-decr": 0.05}
+
+
+def _nap_mat(bm, base, extra, seed):
+    import random as _r
+    rr = _r.Random(seed)
+    vals = dict(base)
+    for k, v in extra.items():
+        vals[k] = vals.get(k, 0.0) + v
+    # biến thể nhỏ để mỗi người một khuôn mặt
+    for k in ("nose/nose-scale-vert-incr", "mouth/mouth-scale-vert-incr", "head/head-scale-horiz-decr",
+              "chin/chin-height-decr", "eyes/l-eye-trans-up", "eyes/r-eye-trans-up", "nose/nose-trans-up"):
+        vals[k] = vals.get(k, 0.0) + rr.uniform(0.0, 0.35)
+    for k, v in vals.items():
+        f = os.path.join(TDIR, k + ".target.gz")
+        if v > 0.001 and os.path.exists(f):
+            TS.load_target(bm, f, weight=min(v, 1.0), name=k.split("/")[-1])
+
+
+def _mat_na_quan_ao(rig, ob, female):
+    """màu đỉnh R = 1 phần áo (trên eo), 0 phần quần/váy: Godot tô màu áo, quần riêng"""
+    me = ob.data
+    hz = rig.data.bones["thigh_l"].head_local.z
+    mw = ob.matrix_world
+    eo = (rig.matrix_world @ Vector((0, 0, hz))).z + (0.1 if female else 0.115)
+    a = me.color_attributes.new("mau", 'BYTE_COLOR', 'POINT')
+    for i, v in enumerate(me.vertices):
+        z = (mw @ v.co).z
+        t = max(0.0, min(1.0, (z - eo) / 0.03 + 0.5))
+        a.data[i].color = (t, t, t, 1.0)
+    me.color_attributes.active_color = a
+    me.color_attributes.render_color_index = me.color_attributes.find("mau")
+
+
+def tao_nguoi(name, mac, skin, hair, clothes, brow="eyebrow001", lashes="eyelashes01", mat_extra=None, seed=0, mat_day_du=True):
     for o in list(SC.objects):
         bpy.data.objects.remove(o)
     bm = HS.create_human(macro_detail_dict=mac, feet_on_ground=True, scale=0.1)
     bm.name = name
+    _nap_mat(bm, MAT_NU if mac["gender"] < 0.5 else MAT_NAM, mat_extra or {}, seed)
     TS.bake_targets(bm)          # gộp các khối hình dáng vào lưới gốc (không xuất thành blend shape)
     HS.add_builtin_rig(bm, "game_engine")
     HS.set_character_skin(P("skins", skin, skin + ".mhmat"), bm, skin_type="GAMEENGINE")
@@ -56,7 +101,10 @@ def tao_nguoi(name, mac, skin, hair, clothes, brow="eyebrow001", lashes="eyelash
         HS.add_mhclo_asset(P("clothes", c, c + ".mhclo"), bm, asset_type="Clothes", subdiv_levels=0)
     rig = bm.parent
     rig.name = name + "_rig"
-    bieu_cam(bm)
+    for o in SC.objects:
+        if o.parent == rig and o.type == 'MESH' and any(c in o.name for c in clothes if not c.startswith("shoes")):
+            _mat_na_quan_ao(rig, o, mac["gender"] < 0.5)
+    bieu_cam(bm, mat_day_du)
     for pb in rig.pose.bones:
         pb.rotation_mode = 'QUATERNION'
     return bm, rig
@@ -159,16 +207,20 @@ def _rang_theo_ham(body, ob, keys, la_luoi):
             sk.data[i].co = vs[i].co + dv * (0.85 if la_luoi else 1.0)
 
 
-def bieu_cam(bm):
+GIU_NV = ["jawOpen", "mouthClose", "mouthSmileLeft", "mouthSmileRight", "eyeBlinkLeft", "eyeBlinkRight",
+          "eyeSquintLeft", "eyeSquintRight", "browInnerUp"]
+
+
+def bieu_cam(bm, day_du=True):
     FS.load_targets(bm, load_microsoft_visemes=False, load_meta_visemes=False, load_arkit_faceunits=True)
-    keep = set(GIU_MAT + GIU_MAT_MAT + ["Basis"])
+    keep = set((GIU_MAT + GIU_MAT_MAT) if day_du else GIU_NV) | {"Basis"}
     for kbk in list(bm.data.shape_keys.key_blocks):
         if kbk.name not in keep:
             bm.shape_key_remove(kbk)
     _xoa_dinh_bi_che(bm)
     for o in SC.objects:
         if o.parent == bm.parent and o != bm and ("eyebrow" in o.name or "eyelash" in o.name):
-            _chuyen_shape_key(bm, o, GIU_MAT_MAT)
+            _chuyen_shape_key(bm, o, [k for k in GIU_MAT_MAT if k in keep])
         elif o.parent == bm.parent and ("teeth" in o.name or "tongue" in o.name):
             _rang_theo_ham(bm, o, ["jawOpen", "mouthLowerDownLeft", "mouthLowerDownRight"], "tongue" in o.name)
 
@@ -293,73 +345,288 @@ def tay_buong(rig, sw=0.0):
         aim(rig, "hand_" + side, (s * 0.02, -math.sin(c + 0.15), -math.cos(c + 0.15)))
 
 
-def anim_ngoi_go_phim(rig, seat=0.505):
+def ngon_tay(rig, curl=0.35, cai=0.2):
+    """ngón tay hơi co tự nhiên (không duỗi thẳng cứng)"""
+    for pb in rig.pose.bones:
+        n = pb.name
+        if any(n.startswith(f) for f in ("index_", "middle_", "ring_", "pinky_")):
+            k = 1.0 + 0.25 * ("pinky" in n) + 0.12 * ("ring" in n)
+            pb.rotation_quaternion = Euler((curl * k, 0, 0)).to_quaternion()
+        elif n.startswith("thumb_"):
+            pb.rotation_quaternion = Euler((cai, 0, 0)).to_quaternion()
+    _upd()
+
+
+def _ease(t):
+    return t * t * (3 - 2 * t)
+
+
+def _lerp3(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
+def tho(f, chu_ky=96, bien=0.012):
+    """nhịp thở: độ ngả thêm của lưng theo khung hình"""
+    return bien * math.sin(2 * math.pi * f / chu_ky)
+
+
+SEAT = 0.505
+
+
+def _ngoi(rig, arms, head, lean, f, curl=0.35):
+    reset(rig)
+    tu_the_ngoi(rig, SEAT, arms, head, lean + tho(f))
+    ngon_tay(rig, curl)
+
+
+def anim_ngoi_go_phim(rig):
+    """gõ phím 6 giây: hai tay nhấp nhô lệch nhịp, đầu nhìn màn hình, có lúc liếc xuống bàn phím"""
     act = new_action(rig, "ngoi_go_phim")
-    offs = [(0, 0), (0.05, -0.02), (-0.02, 0.05), (0.04, 0.0), (0, 0.04), (0.05, 0.02), (0, 0)]
-    for i, (a, b) in enumerate(offs):
-        reset(rig)
-        tu_the_ngoi(rig, seat, tay_go_phim(a, b), (0, -0.35, 0.94), 0.12)
-        key_all(rig, i * 4)
+    import random as _r
+    rr = _r.Random(sum(ord(c) for c in rig.name))
+    for f in range(0, 145, 6):
+        a, b = (0.0, 0.0) if f in (0, 144) else (rr.uniform(-0.03, 0.06), rr.uniform(-0.03, 0.06))
+        nhin = 0.0 if not (66 <= f <= 90) else 1.0
+        head = (0.03 * math.sin(f / 23.0), -0.33 - 0.3 * nhin, 0.94 - 0.15 * nhin)
+        _ngoi(rig, tay_go_phim(a, b), head, 0.13, f, 0.3)
+        key_all(rig, f)
     push_nla(rig, act, "ngoi_go_phim")
 
 
-def anim_giam_doc(rig, seat=0.545):
-    for name, head in (("ngoi_cui", (0, -0.6, 0.8)), ("ngoi_ngang", (0, -0.05, 1))):
-        act = new_action(rig, name)
-        for f, br in ((0, 0.0), (24, 0.015), (48, 0.0)):   # thở nhẹ
-            reset(rig)
-            tu_the_ngoi(rig, seat, tay_dat_ban, head, 0.08 + br)
-            key_all(rig, f)
-        push_nla(rig, act, name)
+def tay_chuot(dx=0.0, dy=0.0):
+    def f(rig):
+        tay_go_phim(0.02, 0.0)(rig)
+        aim(rig, "upperarm_r", (-0.38, -0.42, -0.82))
+        aim(rig, "lowerarm_r", (-0.08 + dx, -0.98, 0.04 + dy))
+        aim(rig, "hand_r", (-0.05 + dx * 0.5, -0.97, -0.2))
+        aim(rig, "lowerarm_l", (0.38, -0.9, -0.02))
+        aim(rig, "hand_l", (0.3, -0.92, -0.25))
+    return f
 
 
-def anim_giam_doc_noi(rig, seat=0.545):
-    """giám đốc vừa nói vừa ra hiệu tay phải, tay trái đặt bàn, đầu gật nhẹ (4 giây)"""
-    act = new_action(rig, "noi")
-    keys = [  # (khung, hướng cẳng tay phải, hướng bàn tay phải, hướng đầu)
-        (0, (0.36, -0.9, -0.24), (0.25, -0.95, -0.2), (0, -0.05, 1)),
-        (16, (0.25, -0.75, 0.55), (0.1, -0.6, 0.75), (0.04, -0.12, 1)),
-        (32, (0.05, -0.8, 0.5), (-0.15, -0.8, 0.5), (0, 0.0, 1)),
-        (48, (0.35, -0.7, 0.55), (0.45, -0.7, 0.4), (-0.04, -0.1, 1)),
-        (64, (0.2, -0.85, 0.35), (0.1, -0.9, 0.3), (0, -0.02, 1)),
-        (80, (0.36, -0.9, -0.24), (0.25, -0.95, -0.2), (0, -0.06, 1)),
-        (96, (0.36, -0.9, -0.24), (0.25, -0.95, -0.2), (0, -0.05, 1)),
-    ]
-    for f, la, ha, hd in keys:
+def anim_ngoi_chuot(rig):
+    """dùng chuột 6 giây: tay phải rê chuột từng nhịp, tay trái đặt bàn, người hơi chồm tới màn hình"""
+    act = new_action(rig, "ngoi_chuot")
+    pts = [(0, 0), (0.03, 0.01), (0.03, 0.01), (-0.02, 0.0), (0.0, -0.01), (0.04, 0.0), (0.04, 0.0), (0.01, 0.01), (0, 0)]
+    for i, (dx, dy) in enumerate(pts):
+        f = i * 18
+        head = (-0.02 + 0.04 * math.sin(f / 30.0), -0.28, 0.96)
+        _ngoi(rig, tay_chuot(dx, dy), head, 0.18, f, 0.45)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_chuot")
+
+
+def tay_tua(rig):
+    """cẳng tay gác lên tay vịn ghế"""
+    for s_, side in ((1, "l"), (-1, "r")):
+        aim(rig, "upperarm_" + side, (s_ * 0.16, 0.12, -1))
+        aim(rig, "lowerarm_" + side, (s_ * 0.06, -1, -0.03))
+        aim(rig, "hand_" + side, (s_ * 0.02, -1, -0.3))
+
+
+def anim_ngoi_doc(rig):
+    """ngả lưng đọc màn hình 8 giây, gật gù nhẹ"""
+    act = new_action(rig, "ngoi_doc")
+    for f in range(0, 193, 16):
+        head = (0.04 * math.sin(f / 40.0), -0.18 - 0.06 * math.sin(f / 25.0), 1)
+        _ngoi(rig, tay_tua, head, -0.06, f, 0.5)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_doc")
+
+
+def tay_chong_cam(rig):
+    tay_go_phim(0.0, 0.0)(rig)
+    aim(rig, "lowerarm_l", (0.45, -0.88, -0.05))
+    aim(rig, "hand_l", (0.35, -0.9, -0.2))
+    aim(rig, "upperarm_r", (-0.22, -0.6, -0.77))
+    aim(rig, "lowerarm_r", (0.22, 0.32, 0.92))
+    aim(rig, "hand_r", (0.18, 0.15, 0.97))
+
+
+def anim_ngoi_nghi(rig):
+    """chống cằm suy nghĩ 6 giây"""
+    act = new_action(rig, "ngoi_nghi")
+    for f in range(0, 145, 24):
+        head = (0.08 + 0.03 * math.sin(f / 20.0), -0.32, 0.94)
+        _ngoi(rig, tay_chong_cam, head, 0.2, f, 0.55)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_nghi")
+
+
+def anim_ngoi_vuon_vai(rig):
+    """vươn vai 5 giây (chạy một lần rồi quay lại gõ phím)"""
+    act = new_action(rig, "ngoi_vuon_vai")
+    def len_(rig):
+        for s_, side in ((1, "l"), (-1, "r")):
+            aim(rig, "upperarm_" + side, (s_ * 0.22, 0.02, 1))
+            aim(rig, "lowerarm_" + side, (-s_ * 0.42, 0.04, 0.9))
+            aim(rig, "hand_" + side, (-s_ * 0.7, 0.0, 0.7))
+    def nua(rig):
+        for s_, side in ((1, "l"), (-1, "r")):
+            aim(rig, "upperarm_" + side, (s_ * 0.6, -0.2, 0.2))
+            aim(rig, "lowerarm_" + side, (s_ * 0.1, -0.3, 0.95))
+            aim(rig, "hand_" + side, (0, -0.2, 1))
+    seq = [(0, tay_go_phim(0, 0), (0, -0.33, 0.94), 0.13, 0.3),
+           (14, nua, (0, -0.1, 1), 0.05, 0.3),
+           (30, len_, (0, 0.28, 1), -0.14, 0.15),
+           (60, len_, (0, 0.32, 1), -0.16, 0.15),
+           (76, nua, (0, 0.0, 1), -0.02, 0.4),
+           (96, tay_tua, (0, -0.2, 1), 0.0, 0.5),
+           (120, tay_go_phim(0, 0), (0, -0.33, 0.94), 0.13, 0.3)]
+    for f, arms, head, lean, curl in seq:
         reset(rig)
-        tu_the_ngoi(rig, seat, tay_dat_ban, hd, 0.08)
-        aim(rig, "upperarm_r", (-0.3, -0.55, -0.78))
-        aim(rig, "lowerarm_r", la)
-        aim(rig, "hand_r", ha)
-        aim(rig, "head", hd)
+        tu_the_ngoi(rig, SEAT, arms, head, lean)
+        ngon_tay(rig, curl)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_vuon_vai")
+
+
+# ------------------------------------------------------------------ giám đốc (ghế cao hơn)
+SEAT_GD = 0.545
+
+
+def tay_dan(rig):
+    """hai tay đan vào nhau trên bàn"""
+    for s_, side in ((1, "l"), (-1, "r")):
+        aim(rig, "upperarm_" + side, (s_ * 0.28, -0.45, -0.85))
+        aim(rig, "lowerarm_" + side, (-s_ * 0.55, -0.83, -0.08))
+        aim(rig, "hand_" + side, (-s_ * 0.62, -0.75, -0.12))
+
+
+def _gd(rig, arms, head, lean, f, curl=0.45):
+    reset(rig)
+    tu_the_ngoi(rig, SEAT_GD, arms, head, lean + tho(f, 110, 0.01))
+    ngon_tay(rig, curl)
+
+
+def anim_giam_doc(rig):
+    # cúi đọc giấy 8 giây, giữa chừng lật trang
+    act = new_action(rig, "ngoi_cui")
+    for f in range(0, 193, 12):
+        lat = math.sin(math.pi * min(1.0, max(0.0, (f - 108) / 36.0))) if 108 <= f <= 144 else 0.0
+        def arms(rig, lat=lat):
+            tay_dat_ban(rig)
+            if lat > 0:
+                aim(rig, "lowerarm_r", _lerp3((0.36, -0.9, -0.24), (0.75, -0.62, -0.1), lat))
+                aim(rig, "hand_r", _lerp3((0.25, -0.95, -0.2), (0.85, -0.45, 0.1), lat))
+        head = (0.05 * math.sin(f / 31.0) - 0.08 * lat, -0.62, 0.78)
+        _gd(rig, arms, head, 0.1, f)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_cui")
+    # ngồi thẳng, hai tay đan trên bàn, nghe/nhìn người đối diện
+    act = new_action(rig, "ngoi_ngang")
+    for f in range(0, 145, 24):
+        head = (0.02 * math.sin(f / 19.0), -0.05 + 0.02 * math.sin(f / 27.0), 1)
+        _gd(rig, tay_dan, head, 0.06, f, 0.6)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_ngang")
+
+
+def anim_giam_doc_noi(rig):
+    """vừa nói vừa ra hiệu: tay phải mở lòng bàn tay nhấn nhá, tay trái đặt bàn; đầu gật theo câu (6 giây)"""
+    act = new_action(rig, "noi")
+    keys = [  # khung, cẳng tay phải, bàn tay phải, đầu, cẳng tay trái
+        (0, (0.5, -0.85, -0.1), (0.55, -0.8, -0.12), (0, -0.05, 1), (-0.5, -0.85, -0.1)),
+        (18, (0.2, -0.85, 0.42), (0.05, -0.75, 0.6), (0.03, -0.1, 1), (-0.5, -0.85, -0.1)),
+        (34, (0.08, -0.9, 0.3), (-0.12, -0.85, 0.45), (0, 0.0, 1), (-0.45, -0.87, -0.12)),
+        (52, (0.25, -0.8, 0.45), (0.3, -0.75, 0.55), (-0.03, -0.12, 1), (-0.4, -0.9, -0.12)),
+        (70, (0.15, -0.9, 0.25), (0.05, -0.92, 0.3), (0, -0.04, 1), (-0.45, -0.87, -0.12)),
+        (92, (0.3, -0.85, 0.35), (0.25, -0.8, 0.4), (0.02, -0.1, 1), (-0.5, -0.85, -0.1)),
+        (118, (0.5, -0.85, -0.1), (0.55, -0.8, -0.12), (0, -0.05, 1), (-0.5, -0.85, -0.1)),
+        (144, (0.5, -0.85, -0.1), (0.55, -0.8, -0.12), (0, -0.05, 1), (-0.5, -0.85, -0.1)),
+    ]
+    for f, la, ha, hd, ll in keys:
+        def arms(rig, la=la, ha=ha, ll=ll):
+            tay_dan(rig)
+            aim(rig, "upperarm_r", (-0.32, -0.55, -0.77))
+            aim(rig, "lowerarm_r", (-la[0], la[1], la[2]))
+            aim(rig, "hand_r", (-ha[0], ha[1], ha[2]))
+            aim(rig, "lowerarm_l", (-ll[0], ll[1], ll[2]))
+        _gd(rig, arms, hd, 0.06, f, 0.3)
         key_all(rig, f)
     push_nla(rig, act, "noi")
-
-
-def anim_dung_noi(rig):
-    """Linh đứng nói: tay phải đưa lên ra hiệu về phía cửa (3 giây)"""
-    act = new_action(rig, "dung_noi")
-    for f, up in ((0, 0.0), (18, 0.25), (36, 0.1), (54, 0.3), (72, 0.0)):
-        reset(rig)
-        aim(rig, "spine_03", (0, 0.0, 1))
-        tay_buong(rig, 0.05)
-        aim(rig, "upperarm_r", (-0.35, -0.45 - up * 0.3, -0.8 + up))
-        aim(rig, "lowerarm_r", (-0.25, -0.95, 0.1 + up))
-        aim(rig, "hand_r", (-0.3, -0.9, 0.2 + up * 0.5))
-        aim(rig, "head", (0.03 * math.sin(f / 9.0), 0.3, 1))
+    # mời ngồi: đưa tay phải chỉ về ghế khách (2,5 giây, một lần)
+    act = new_action(rig, "moi_ngoi")
+    for f, t in ((0, 0.0), (16, 1.0), (40, 1.0), (60, 0.0)):
+        def arms(rig, t=t):
+            tay_dan(rig)
+            if t > 0:
+                aim(rig, "upperarm_r", _lerp3((-0.28, -0.45, -0.85), (-0.45, -0.72, -0.5), t))
+                aim(rig, "lowerarm_r", _lerp3((0.55, -0.83, -0.08), (-0.35, -0.93, 0.05), t))
+                aim(rig, "hand_r", _lerp3((0.62, -0.75, -0.12), (-0.45, -0.88, 0.0), t))
+        _gd(rig, arms, (-0.05 * t, -0.05, 1), 0.06, f, 0.25)
         key_all(rig, f)
-    push_nla(rig, act, "dung_noi")
+    push_nla(rig, act, "moi_ngoi")
+    # đẩy tờ giấy qua bàn về phía mình (3 giây, một lần)
+    act = new_action(rig, "day_giay")
+    seq = [(0, 0.0, 0.0), (14, 0.6, 0.0), (24, 1.0, 0.0), (44, 1.0, 1.0), (54, 0.8, 1.0), (72, 0.0, 0.0)]
+    for f, reach, push in seq:
+        def arms(rig, reach=reach, push=push):
+            tay_dan(rig)
+            if reach > 0:
+                aim(rig, "upperarm_r", _lerp3((-0.28, -0.45, -0.85), (-0.15, -0.72 - 0.15 * push, -0.68 + 0.2 * push), reach))
+                aim(rig, "lowerarm_r", _lerp3((0.55, -0.83, -0.08), (0.08, -0.98, -0.18 + 0.1 * push), reach))
+                aim(rig, "hand_r", _lerp3((0.62, -0.75, -0.12), (0.05, -0.95, -0.3), reach))
+        _gd(rig, arms, (0, -0.35 + 0.1 * push, 0.94), 0.06 + 0.22 * reach * (0.5 + 0.5 * push), f, 0.15)
+        key_all(rig, f)
+    push_nla(rig, act, "day_giay")
+
+
+# ------------------------------------------------------------------ Linh đứng
+def tay_dan_truoc(rig):
+    """hai tay đan nhẹ trước bụng"""
+    for s_, side in ((1, "l"), (-1, "r")):
+        aim(rig, "upperarm_" + side, (s_ * 0.1, -0.22, -1))
+        aim(rig, "lowerarm_" + side, (-s_ * 0.55, -0.72, -0.35))
+        aim(rig, "hand_" + side, (-s_ * 0.75, -0.45, -0.45))
+
+
+def _dung(rig, f, sway, arms, head, curl=0.4):
+    reset(rig)
+    # dồn trọng tâm sang một chân: hông lệch và nghiêng nhẹ, chân trụ thẳng, chân kia chùng gối
+    move(rig, "pelvis", (0.022 * sway, 0, -0.004 * abs(sway)))
+    rotz(rig, "pelvis", 0.04 * sway)
+    for s_, side in ((1, "l"), (-1, "r")):
+        tru = max(0.0, s_ * sway)
+        aim(rig, "thigh_" + side, (s_ * 0.04 - 0.02 * sway, -0.03 + 0.05 * (1 - tru) * abs(sway), -1))
+        aim(rig, "calf_" + side, (s_ * 0.02, 0.06 * (1 - tru) * abs(sway), -1))
+        aim(rig, "foot_" + side, (s_ * 0.06, -1, -0.42))
+    aim(rig, "spine_01", (-0.02 * sway, 0, 1))
+    aim(rig, "spine_03", (0.015 * sway, tho(f, 90, 0.015), 1))
+    arms(rig)
+    aim(rig, "neck_01", (0, -0.05, 1))
+    aim(rig, "head", head)
+    ngon_tay(rig, curl)
 
 
 def anim_dung(rig):
     act = new_action(rig, "dung")
-    for f, br in ((0, 0.0), (36, 0.02), (72, 0.0)):
-        reset(rig)
-        aim(rig, "spine_03", (0, br, 1))
-        tay_buong(rig, 0.05)
-        aim(rig, "head", (0, 0.32, 1))   # hơi ngẩng lên nhìn người đối diện (cao hơn)
+    for f in range(0, 193, 16):
+        sway = math.sin(2 * math.pi * f / 192)
+        head = (0.04 * math.sin(f / 29.0), 0.3 + 0.03 * math.sin(f / 17.0), 1)
+        _dung(rig, f, sway, tay_dan_truoc, head, 0.45)
         key_all(rig, f)
     push_nla(rig, act, "dung")
+
+
+def anim_dung_noi(rig):
+    """Linh đứng nói: tay phải đưa lên nhấn nhá ngang eo, tay trái buông nhẹ (4 giây)"""
+    act = new_action(rig, "dung_noi")
+    for f in range(0, 97, 8):
+        g = 0.5 + 0.5 * math.sin(2 * math.pi * f / 48)
+        sway = 0.4 * math.sin(2 * math.pi * f / 96)
+        def arms(rig, g=g):
+            tay_dan_truoc(rig)
+            aim(rig, "upperarm_l", (0.12, -0.05, -1))
+            aim(rig, "lowerarm_l", (0.05, -0.25, -1))
+            aim(rig, "hand_l", (0.02, -0.2, -1))
+            aim(rig, "upperarm_r", (-0.22, -0.3, -0.93))
+            aim(rig, "lowerarm_r", (0.05, -0.95, 0.15 + 0.25 * g))
+            aim(rig, "hand_r", (-0.25, -0.85, 0.25 + 0.3 * g))
+        head = (0.05 * math.sin(f / 13.0), 0.3 - 0.04 * g, 1)
+        _dung(rig, f, sway, arms, head, 0.25)
+        key_all(rig, f)
+    push_nla(rig, act, "dung_noi")
 
 
 def anim_di_bo(rig):
@@ -395,6 +662,7 @@ def anim_di_bo(rig):
             aim(rig, "hand_" + side, (s_ * 0.03, -math.sin(c + 0.3), -math.cos(c + 0.3)))
         aim(rig, "neck_01", (0, -0.08, 1))
         aim(rig, "head", (0, 0.05, 1))
+        ngon_tay(rig, 0.3)
         key_all(rig, f)
     push_nla(rig, act, "di_bo")
 
@@ -420,27 +688,40 @@ def xuat(name, rig, max_tex=1024):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=False, export_skins=True, export_morph=True,
                               export_morph_normal=False, export_try_sparse_sk=True,
                               export_animations=True, export_animation_mode='NLA_TRACKS', export_yup=True,
-                              export_image_format='AUTO', export_force_sampling=True)
+                              export_image_format='AUTO', export_force_sampling=True,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False,
+                              export_active_vertex_color_when_no_material=True)
     LOG.append("%s: %.1f MB" % (name, os.path.getsize(path) / 1e6))
 
 
 NHAN_VAT = [
-    # tên, giới (1 nam), tuổi, cân nặng, cao, da, tóc, quần áo, lông mày, mi, hoạt ảnh
-    ("nv_nam_a", 1.0, 0.5, 0.5, 0.54, "young_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow001", "eyelashes01", "ngoi"),
-    ("nv_nam_b", 1.0, 0.55, 0.6, 0.51, "young_asian_male", "short02", ["male_casualsuit03", "shoes03"], "eyebrow003", "eyelashes01", "ngoi"),
-    ("nv_nu_a", 0.0, 0.5, 0.45, 0.53, "young_asian_female", "bob01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes02", "ngoi"),
-    ("nv_nu_b", 0.0, 0.45, 0.4, 0.52, "young_asian_female", "ponytail01", ["female_elegantsuit01", "shoes04"], "eyebrow011", "eyelashes02", "ngoi"),
-    ("linh", 0.0, 0.5, 0.42, 0.55, "young_asian_female", "long01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes03", "linh"),
-    ("giam_doc", 1.0, 0.78, 0.68, 0.53, "middleage_asian_male", "short01", ["male_elegantsuit01", "shoes04"], "eyebrow005", "eyelashes01", "giam_doc"),
+    # tên, giới (1 nam), tuổi, cân nặng, cao, da, tóc, quần áo, lông mày, mi, loại, mặt thêm
+    ("nv_nam_1", 1.0, 0.45, 0.48, 0.55, "young_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow001", "eyelashes01", "ngoi", {}),
+    ("nv_nam_2", 1.0, 0.5, 0.62, 0.5, "young_asian_male", "short02", ["male_casualsuit03", "shoes03"], "eyebrow003", "eyelashes01", "ngoi", {"head/head-round": 0.3}),
+    ("nv_nam_3", 1.0, 0.4, 0.42, 0.56, "young_asian_male", "short03", ["male_casualsuit02", "shoes02"], "eyebrow006", "eyelashes02", "ngoi", {"head/head-oval": 0.3}),
+    ("nv_nam_4", 1.0, 0.62, 0.58, 0.52, "middleage_asian_male", "short01", ["male_casualsuit05", "shoes04"], "eyebrow005", "eyelashes01", "ngoi", {"head/head-rectangular": 0.3}),
+    ("nv_nam_5", 1.0, 0.42, 0.5, 0.54, "young_asian_male", "short04", ["male_casualsuit06", "shoes05"], "eyebrow002", "eyelashes02", "ngoi", {"chin/chin-width-decr": 0.2}),
+    ("nv_nam_6", 1.0, 0.55, 0.7, 0.51, "young_asian_male", "short02", ["male_casualsuit04", "shoes06"], "eyebrow004", "eyelashes01", "ngoi", {"head/head-fat-incr": 0.3}),
+    ("nv_nu_1", 0.0, 0.45, 0.42, 0.53, "young_asian_female", "bob01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes02", "ngoi", {}),
+    ("nv_nu_2", 0.0, 0.5, 0.5, 0.51, "young_asian_female", "ponytail01", ["female_casualsuit01", "shoes01"], "eyebrow011", "eyelashes03", "ngoi", {"head/head-round": 0.25}),
+    ("nv_nu_3", 0.0, 0.4, 0.38, 0.54, "young_asian_female", "bob02", ["female_casualsuit01", "shoes03"], "eyebrow012", "eyelashes04", "ngoi", {"eyes/l-eye-scale-incr": 0.1, "eyes/r-eye-scale-incr": 0.1}),
+    ("nv_nu_4", 0.0, 0.58, 0.55, 0.52, "middleage_asian_female", "braid01", ["female_elegantsuit01", "shoes04"], "eyebrow009", "eyelashes02", "ngoi", {}),
+    ("nv_nu_5", 0.0, 0.42, 0.44, 0.55, "young_asian_female", "long01", ["female_elegantsuit01", "shoes01"], "eyebrow008", "eyelashes03", "ngoi", {"head/head-oval": 0.2}),
+    ("linh", 0.0, 0.45, 0.4, 0.55, "young_asian_female", "long01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes03", "linh", {"eyes/l-eye-scale-incr": 0.08, "eyes/r-eye-scale-incr": 0.08}),
+    ("giam_doc", 1.0, 0.78, 0.68, 0.53, "middleage_asian_male", "short01", ["male_elegantsuit01", "shoes04"], "eyebrow005", "eyelashes01", "giam_doc", {"head/head-square": 0.2}),
 ]
 
 CHI = globals().get("CHI_TAO")   # đặt CHI_TAO = ["linh"] để chỉ tạo vài nhân vật
-for (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind) in NHAN_VAT:
+for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enumerate(NHAN_VAT):
     if CHI and name not in CHI:
         continue
-    bm, rig = tao_nguoi(name, macro(g, age, w, h), skin, hair, clothes, brow, lashes)
+    bm, rig = tao_nguoi(name, macro(g, age, w, h), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3, mat_day_du=kind != "ngoi")
     if kind == "ngoi":
         anim_ngoi_go_phim(rig)
+        anim_ngoi_chuot(rig)
+        anim_ngoi_doc(rig)
+        anim_ngoi_nghi(rig)
+        anim_ngoi_vuon_vai(rig)
     elif kind == "giam_doc":
         anim_giam_doc(rig)
         anim_giam_doc_noi(rig)
