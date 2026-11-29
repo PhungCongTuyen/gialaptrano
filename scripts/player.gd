@@ -576,7 +576,7 @@ func _make_doc(kind: String) -> void:
 	lb.position = Vector3(0, 0.02, 0.0075 if kind == "report" else 0.0035)
 	if kind == "report":
 		lb.text = "BÁO CÁO CÔNG VIỆC\nQUÝ IV\n\nPhòng Vận hành\nNgười lập: ..."
-		lb.modulate = Color(0.95, 0.95, 0.95)
+		lb.modulate = Color(0.08, 0.14, 0.32)
 		lb.font_size = 40
 	else:
 		lb.text = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nQUYẾT ĐỊNH\nV/v chấm dứt hợp đồng lao động\n\nĐiều 1. Chấm dứt hợp đồng lao động đối với nhân viên kể từ ngày ký.\nLý do: cơ cấu lại nhân sự, ứng dụng hệ thống AI.\n\nGIÁM ĐỐC"
