@@ -820,8 +820,80 @@ func _vp_col(parent: Node3D, size: Vector3, pos: Vector3) -> void:
 	parent.add_child(body)
 
 
+# ---------------------------------------------------------------------- người MPFB (models/nguoi, tools/blender/nguoi_mpfb.py)
+const NGUOI: String = "res://models/nguoi/"
+const TOC_DEN: Color = Color(0.26, 0.23, 0.21)
+
+
+## Đặt một người MPFB. Trả về nút ngoài quay mặt về -Z khi yaw = 0 (giống các model cũ);
+## model bên trong quay mặt về +Z nên được xoay 180°. Có meta "anim" là AnimationPlayer.
+func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, seek: float = -1.0) -> Node3D:
+	var path: String = NGUOI + name + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var outer: Node3D = Node3D.new()
+	outer.position = pos
+	outer.rotation.y = yaw
+	parent.add_child(outer)
+	var m: Node3D = (load(path) as PackedScene).instantiate()
+	m.rotation.y = PI
+	outer.add_child(m)
+	_npc_mats(m)
+	var aps: Array = m.find_children("*", "AnimationPlayer", true, false)
+	if aps.size() > 0:
+		var ap: AnimationPlayer = aps[0]
+		for a in ap.get_animation_list():
+			ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+		outer.set_meta("anim", ap)
+		if ap.has_animation(anim):
+			ap.play(anim)
+			ap.seek(seek if seek >= 0.0 else randf() * ap.current_animation_length, true)
+	return outer
+
+
+func _npc_play(n: Node3D, anim: String, blend: float = 0.3) -> void:
+	if n == null or not n.has_meta("anim"):
+		return
+	var ap: AnimationPlayer = n.get_meta("anim")
+	if ap.current_animation != anim and ap.has_animation(anim):
+		ap.play(anim, blend)
+
+
+## Da ấm hơn, tóc đen, lông mày/mi/tóc dùng alpha cắt để không bị lỗi xếp lớp trong suốt.
+func _npc_mats(n: Node) -> void:
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			if not (m is BaseMaterial3D):
+				continue
+			var nm: String = m.resource_name
+			var key: String = "npc_" + nm
+			if not _vp_cache.has(key):
+				var c: BaseMaterial3D = (m as BaseMaterial3D).duplicate()
+				var hair: bool = false
+				for h in ["short0", "long0", "bob0", "ponytail0", "braid0"]:
+					if nm.find(h) >= 0:
+						hair = true
+				if nm.ends_with(".body"):
+					c.albedo_color = Color(0.97, 0.85, 0.74)
+				elif hair:
+					c.albedo_color = TOC_DEN
+				if hair or nm.find("eyebrow") >= 0 or nm.find("eyelash") >= 0:
+					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					c.alpha_scissor_threshold = 0.35
+					c.cull_mode = BaseMaterial3D.CULL_DISABLED
+				_vp_cache[key] = c
+			mi.set_surface_override_material(i, _vp_cache[key])
+
+
 ## Một người ngồi gõ phím. pos = tâm ghế trên sàn, quay mặt theo yaw (mặt về -Z khi yaw = 0).
 func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: RandomNumberGenerator) -> void:
+	var ten: String = ("nv_nu_" if female else "nv_nam_") + ("a" if rng.randf() < 0.5 else "b")
+	if ResourceLoader.exists(NGUOI + ten + ".glb"):
+		_npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 1.0)
+		return
 	var o: Dictionary = {
 		"ao": VP_SHIRTS[rng.randi_range(0, VP_SHIRTS.size() - 1)],
 		"quan": VP_PANTS[rng.randi_range(0, VP_PANTS.size() - 1)],
@@ -951,6 +1023,9 @@ func _build_office() -> void:
 
 ## Linh (dựng trong Blender): thân + 2 chân xoay ở hông + 2 tay xoay ở vai, đi được bằng town.animate_walk.
 func _vp_linh(parent: Node3D) -> Node3D:
+	if ResourceLoader.exists(NGUOI + "linh.glb"):
+		linh_parts = {}
+		return _npc(parent, "linh", Vector3.ZERO, 0.0, "dung")
 	if not ResourceLoader.exists(VP + "linh_than.glb"):
 		return _person(parent, Vector3(3.5, 0.8, 3.2), Color(0.9, 0.5, 0.7), "Linh")
 	var n: Node3D = Node3D.new()
@@ -983,7 +1058,7 @@ func _update_office(delta: float) -> void:
 		if is_instance_valid(d["r"]):
 			(d["r"] as Node3D).rotation.x = (sin(t * sp * 1.13 + ph + 1.7) * 0.05 + 0.02) * on
 			(d["r"] as Node3D).rotation.y = (1.0 - on) * 0.18
-	if linh == null or not linh.visible or linh_parts.is_empty():
+	if linh == null or not linh.visible or (linh_parts.is_empty() and not linh.has_meta("anim")):
 		return
 	if linh_path.size() > 0:
 		var target: Vector3 = OFFICE_ORIGIN + (linh_path[0] as Vector3)
@@ -994,7 +1069,10 @@ func _update_office(delta: float) -> void:
 			linh.global_position = Vector3(target.x, linh.global_position.y, target.z)
 			linh_path.pop_front()
 			if linh_path.is_empty():
-				town.animate_walk(linh_parts, 0.0, false)
+				if linh_parts.is_empty():
+					_npc_play(linh, "dung", 0.4)
+				else:
+					town.animate_walk(linh_parts, 0.0, false)
 				linh_face_player = true
 				if linh_walk_cb.is_valid():
 					var cb: Callable = linh_walk_cb
@@ -1005,7 +1083,10 @@ func _update_office(delta: float) -> void:
 			var want: float = atan2(-to.x, -to.z)
 			linh.rotation.y = lerp_angle(linh.rotation.y, want, minf(1.0, delta * 8.0))
 			linh_phase += delta * 8.2
-			town.animate_walk(linh_parts, linh_phase, true)
+			if linh_parts.is_empty():
+				_npc_play(linh, "di_bo", 0.25)
+			else:
+				town.animate_walk(linh_parts, linh_phase, true)
 	elif linh_face_player:
 		var tp: Vector3 = player.global_position - linh.global_position
 		linh.rotation.y = lerp_angle(linh.rotation.y, atan2(-tp.x, -tp.z), minf(1.0, delta * 4.0))
@@ -1039,6 +1120,7 @@ func _build_office_simple(root: Node3D) -> void:
 const BGD: String = "res://models/phong_giam_doc/"
 const BGD_TEX: String = "res://textures/phong_giam_doc/"
 var boss_head: Node3D
+var boss_npc: Node3D
 
 
 func _bgd(parent: Node3D, name: String, pos: Vector3, yaw: float = 0.0, collide: bool = false) -> Node3D:
@@ -1173,7 +1255,8 @@ func _build_boss_room() -> void:
 	_mark(boss_paper, "paper", "Nhận giấy cho nghỉ việc")
 	boss_paper.remove_meta("interact")
 	# giám đốc: thân + đầu (gật/ngẩng)
-	var boss: Node3D = _bgd(root, "giam_doc_than", Vector3(0, 0, -2.2), PI)
+	boss_npc = _npc(root, "giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
+	var boss: Node3D = null if boss_npc != null else _bgd(root, "giam_doc_than", Vector3(0, 0, -2.2), PI)
 	if boss != null:
 		boss_head = _bgd(boss, "giam_doc_dau", Vector3(0, 1.215, -0.055))
 		if boss_head != null:
@@ -1182,6 +1265,7 @@ func _build_boss_room() -> void:
 
 ## Giám đốc ngẩng đầu lên nhìn mình.
 func _boss_look_up() -> void:
+	_npc_play(boss_npc, "ngoi_ngang", 1.1)
 	if boss_head == null:
 		return
 	var tw: Tween = create_tween()
@@ -2245,6 +2329,7 @@ func _intro_boss_enter() -> void:
 	player.teleport(BOSS_ORIGIN + Vector3(0, 1.0, 1.2), 0.0)
 	if boss_head != null:
 		boss_head.rotation.x = -0.38
+	_npc_play(boss_npc, "ngoi_cui", 0.0)
 	_say("PHÒNG GIÁM ĐỐC", "Căn phòng im lặng đến mức nghe rõ tiếng điều hòa. Giám đốc ngồi sau bàn, chưa ngẩng đầu lên ngay.", _intro_boss_1, "intro_07")
 
 

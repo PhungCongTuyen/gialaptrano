@@ -7,3 +7,10 @@
 *.blend1
 *.blend.import
 .py_tools/
+
+# Godot tự tách texture từ glb nhân vật MPFB khi nhập
+models/nguoi/*.png
+models/nguoi/*.png.import
+models/nguoi/*.blend
+_tam/
+_cap_nhat/
