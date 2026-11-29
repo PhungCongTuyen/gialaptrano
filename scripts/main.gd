@@ -855,6 +855,8 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 
 ## Khuôn mặt: chớp mắt, biểu cảm nền, nhép miệng theo giọng của người đang nói.
 var faces: Array = []   # Node3D có meta "mat"
+var _boss_talk_until: float = 0.0
+var _linh_talk_until: float = 0.0
 
 
 func _npc_face(n: Node3D, who: String, expr: Dictionary) -> void:
@@ -928,11 +930,15 @@ func _update_faces(delta: float) -> void:
 			v["mouthStretchRight"] = jaw * 0.35 * (1.0 - shape)
 			v["mouthClose"] = 0.0
 		_face_set(n, v)
-	# cử chỉ khi nói
+	# cử chỉ khi nói: giữ cử chỉ thêm 1,2 giây sau khi ngừng để không đổi qua lại liên tục
+	if who.begins_with("Giám đốc"):
+		_boss_talk_until = t + 1.2
+	if who.begins_with("Linh"):
+		_linh_talk_until = t + 1.2
 	if boss_npc != null and boss_looked_up:
-		_npc_play(boss_npc, "noi" if who.begins_with("Giám đốc") else "ngoi_ngang", 0.5)
+		_npc_play(boss_npc, "noi" if t < _boss_talk_until else "ngoi_ngang", 0.6)
 	if linh != null and linh.has_meta("anim") and linh_path.is_empty() and linh.visible:
-		_npc_play(linh, "dung_noi" if who.begins_with("Linh") else "dung", 0.5)
+		_npc_play(linh, "dung_noi" if t < _linh_talk_until else "dung", 0.6)
 
 
 func _npc_play(n: Node3D, anim: String, blend: float = 0.3) -> void:
@@ -1166,7 +1172,7 @@ func _update_office(delta: float) -> void:
 		var target: Vector3 = OFFICE_ORIGIN + (linh_path[0] as Vector3)
 		var to: Vector3 = target - linh.global_position
 		to.y = 0.0
-		var step: float = 1.3 * delta
+		var step: float = 1.2 * delta
 		if to.length() <= step:
 			linh.global_position = Vector3(target.x, linh.global_position.y, target.z)
 			linh_path.pop_front()

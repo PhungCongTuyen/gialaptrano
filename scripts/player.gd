@@ -4,8 +4,10 @@ extends CharacterBody3D
 
 signal interact(target: Node)
 
-const SPEED: float = 4.2
-const SPRINT: float = 7.0
+const SPEED: float = 1.45       # đi bộ ~5 km/h
+const SPRINT: float = 3.2       # chạy bộ
+const ACCEL: float = 7.0        # tăng tốc / dừng dần như người thật
+const DECEL: float = 9.0
 const JUMP: float = 4.2
 const GRAVITY: float = 12.0
 const SENS: float = 0.0025
@@ -34,6 +36,7 @@ var _w_watch: float = 0.0   # 0..1: mức giơ tay xem đồng hồ
 var _w_dig: float = 0.0     # 0..1: mức cúi người bới
 var _bob_t: float = 0.0
 var _bob_amp: float = 0.0
+var _cam_y: float = 0.7
 var _life_t: float = 0.0
 
 
@@ -339,14 +342,17 @@ func _physics_process(delta: float) -> void:
 		cam_h = 0.15
 	elif dig_time >= 0.0:
 		cam_h = 0.25  # cúi người xuống bới
-	cam.position.y = lerpf(cam.position.y, cam_h, minf(1.0, delta * 8.0))
+	_cam_y = lerpf(_cam_y, cam_h, minf(1.0, delta * 8.0))
+	cam.position.y = _cam_y
 	cam.position.z = lerpf(cam.position.z, -0.28 if dig_time >= 0.0 else 0.0, minf(1.0, delta * 8.0))  # chồm về phía trước
 	var d: Vector3 = (transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)).normalized()
 	var spd: float = SPRINT if sprint else SPEED
 	if crouching:
 		spd = 1.8
-	velocity.x = d.x * spd
-	velocity.z = d.z * spd
+	var want: Vector3 = d * spd
+	var k: float = ACCEL if want.length() > Vector2(velocity.x, velocity.z).length() else DECEL
+	velocity.x = move_toward(velocity.x, want.x, k * delta * maxf(spd, 1.0))
+	velocity.z = move_toward(velocity.z, want.z, k * delta * maxf(spd, 1.0))
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif jump:
@@ -354,7 +360,11 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var hs: float = Vector2(velocity.x, velocity.z).length()
 	_bob_amp = lerpf(_bob_amp, clampf(hs / SPEED, 0.0, 1.6) if is_on_floor() else 0.0, minf(1.0, delta * 8.0))
-	_bob_t += delta * (6.0 + hs * 1.2)
+	_bob_t += delta * (hs * 3.9 + 0.5)   # ~1,8 bước/giây khi đi bộ
+	# đầu nhún theo bước chân và lắc nhẹ sang hai bên
+	cam.position.y += -absf(sin(_bob_t)) * 0.028 * _bob_amp + 0.014 * _bob_amp
+	cam.position.x = sin(_bob_t) * 0.012 * _bob_amp
+	cam.rotation.z = sin(_bob_t) * 0.006 * _bob_amp
 
 	target = null
 	if not locked and ray.is_colliding():

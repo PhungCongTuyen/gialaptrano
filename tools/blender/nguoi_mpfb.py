@@ -206,29 +206,52 @@ def move(rig, bone, dv):
     pb.matrix = M
 
 
+def rotz(rig, bone, ang):
+    """xoay xương quanh trục đứng (toạ độ khung xương) tại đầu xương"""
+    _upd()
+    pb = rig.pose.bones[bone]
+    M = pb.matrix.copy()
+    R = Matrix.Rotation(ang, 3, 'Z') @ M.to_3x3()
+    N = R.to_4x4()
+    N.translation = M.translation
+    pb.matrix = N
+
+
 def hip_z(rig):
     return rig.data.bones["thigh_l"].head_local.z
 
 
+_ACT = {}
+
+
 def key_all(rig, f):
+    """chèn khoá cho tư thế hiện tại. Khi dựng tư thế, khung xương KHÔNG gắn action và tắt NLA,
+    nếu không mỗi lần cập nhật depsgraph hoạt ảnh sẽ ghi đè lên tư thế đang dựng."""
+    ad = rig.animation_data
+    ad.action = _ACT[rig.name]
     for pb in rig.pose.bones:
         pb.keyframe_insert("rotation_quaternion", frame=f)
         pb.keyframe_insert("location", frame=f)
+    ad.action = None
 
 
 def new_action(rig, name):
-    rig.animation_data_create()
+    ad = rig.animation_data_create()
     act = bpy.data.actions.new(name)
-    rig.animation_data.action = act
+    ad.action = None
+    ad.use_nla = False
+    _ACT[rig.name] = act
     return act
 
 
 def push_nla(rig, act, name):
-    tr = rig.animation_data.nla_tracks.new()
+    ad = rig.animation_data
+    tr = ad.nla_tracks.new()
     tr.name = name
     st = tr.strips.new(name, int(act.frame_range[0]), act)
     st.name = name
-    rig.animation_data.action = None
+    st.extrapolation = 'NOTHING'
+    ad.action = None
 
 
 def tu_the_ngoi(rig, seat, s_arms, head_dir, spine_lean=0.1):
@@ -340,20 +363,38 @@ def anim_dung(rig):
 
 
 def anim_di_bo(rig):
+    """chu kỳ đi bộ 1 giây (2 bước, ~1,3 m/s): chân trụ gần thẳng, chân lướt gập gối, gót chạm đất
+    rồi bàn chân áp sàn, mũi chân đẩy; hông xoay và hạ nhẹ, vai xoay ngược, tay vung ngược chân"""
     act = new_action(rig, "di_bo")
-    for f in range(0, 25, 3):
+    A = 0.36
+    for f in range(0, 25, 2):
         p = 2 * math.pi * f / 24
         reset(rig)
-        move(rig, "pelvis", (0, 0, 0.018 * math.cos(2 * p) - 0.01))
-        for s, side, ph in ((1, "l", 0.0), (-1, "r", math.pi)):
-            a = 0.42 * math.sin(p + ph)
-            b = 0.08 + 0.75 * max(0.0, math.cos(p + ph))   # gập gối khi chân đưa về trước
-            aim(rig, "thigh_" + side, (s * 0.02, -math.sin(a), -math.cos(a)))
-            aim(rig, "calf_" + side, (s * 0.01, -math.sin(a - b), -math.cos(a - b)))
-            aim(rig, "foot_" + side, (0, -1, -0.3 + 0.25 * max(0.0, -math.sin(p + ph))))
-        tay_buong(rig, 0.3 * math.sin(p))
-        aim(rig, "spine_03", (0.03 * math.sin(p), -0.03, 1))
-        aim(rig, "head", (0, -0.04, 1))
+        move(rig, "pelvis", (0, 0, -0.012 - 0.014 * math.cos(2 * p)))      # thấp nhất lúc hai chân chạm đất
+        rotz(rig, "pelvis", 0.07 * math.sin(p))
+        for s_, side, ph in ((1, "l", 0.0), (-1, "r", math.pi)):
+            q = p + ph
+            a = A * math.sin(q)                     # >0: chân ở phía trước
+            lui = max(0.0, math.cos(q))             # >0: chân đang đưa về trước (pha lướt)
+            b = 0.06 + 1.0 * lui ** 1.6             # gập gối nhiều nhất giữa pha lướt
+            b += 0.12 * max(0.0, -math.cos(q)) * max(0.0, math.sin(q))   # chùng gối nhẹ khi đỡ người
+            aim(rig, "thigh_" + side, (s_ * 0.03, -math.sin(a), -math.cos(a)))
+            aim(rig, "calf_" + side, (s_ * 0.01, -math.sin(a - b), -math.cos(a - b)))
+            # bàn chân: gót chạm (mũi hếch) -> áp sàn -> nhón mũi đẩy khi chân ở sau
+            sau = max(0.0, -a / A)
+            truoc = max(0.0, a / A) * (1.0 - lui)
+            fp = 0.42 - 0.35 * truoc + 0.55 * sau * (1.0 - lui) + 0.25 * lui
+            aim(rig, "foot_" + side, (0, -1, -fp))
+            aim(rig, "ball_" + side, (0, -1, 0.15 * sau * (1.0 - lui)))
+        rotz(rig, "spine_03", -0.12 * math.sin(p))
+        aim(rig, "spine_02", (0, -0.04, 1))
+        for s_, side in ((1, "l"), (-1, "r")):
+            c = -0.28 * math.sin(p) * s_            # tay trái vung ngược chân trái
+            aim(rig, "upperarm_" + side, (s_ * 0.11, -math.sin(c), -math.cos(c)))
+            aim(rig, "lowerarm_" + side, (s_ * 0.05, -math.sin(c + 0.35 + 0.15 * max(0.0, c)), -math.cos(c + 0.35)))
+            aim(rig, "hand_" + side, (s_ * 0.03, -math.sin(c + 0.3), -math.cos(c + 0.3)))
+        aim(rig, "neck_01", (0, -0.08, 1))
+        aim(rig, "head", (0, 0.05, 1))
         key_all(rig, f)
     push_nla(rig, act, "di_bo")
 
@@ -373,6 +414,7 @@ def xuat(name, rig, max_tex=1024):
             for n in m.node_tree.nodes:
                 if n.type == 'TEX_IMAGE' and n.image and max(n.image.size) > max_tex:
                     n.image.scale(max_tex, max_tex)
+    rig.animation_data.use_nla = True
     reset(rig)
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=False, export_skins=True, export_morph=True,
@@ -384,12 +426,12 @@ def xuat(name, rig, max_tex=1024):
 
 NHAN_VAT = [
     # tên, giới (1 nam), tuổi, cân nặng, cao, da, tóc, quần áo, lông mày, mi, hoạt ảnh
-    ("nv_nam_a", 1.0, 0.5, 0.5, 0.45, "young_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow001", "eyelashes01", "ngoi"),
-    ("nv_nam_b", 1.0, 0.55, 0.6, 0.4, "young_asian_male", "short02", ["male_casualsuit03", "shoes03"], "eyebrow003", "eyelashes01", "ngoi"),
-    ("nv_nu_a", 0.0, 0.5, 0.45, 0.42, "young_asian_female", "bob01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes02", "ngoi"),
-    ("nv_nu_b", 0.0, 0.45, 0.4, 0.4, "young_asian_female", "ponytail01", ["female_elegantsuit01", "shoes04"], "eyebrow011", "eyelashes02", "ngoi"),
-    ("linh", 0.0, 0.42, 0.42, 0.45, "young_asian_female", "long01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes03", "linh"),
-    ("giam_doc", 1.0, 0.78, 0.68, 0.42, "middleage_asian_male", "short01", ["male_elegantsuit01", "shoes04"], "eyebrow005", "eyelashes01", "giam_doc"),
+    ("nv_nam_a", 1.0, 0.5, 0.5, 0.54, "young_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow001", "eyelashes01", "ngoi"),
+    ("nv_nam_b", 1.0, 0.55, 0.6, 0.51, "young_asian_male", "short02", ["male_casualsuit03", "shoes03"], "eyebrow003", "eyelashes01", "ngoi"),
+    ("nv_nu_a", 0.0, 0.5, 0.45, 0.53, "young_asian_female", "bob01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes02", "ngoi"),
+    ("nv_nu_b", 0.0, 0.45, 0.4, 0.52, "young_asian_female", "ponytail01", ["female_elegantsuit01", "shoes04"], "eyebrow011", "eyelashes02", "ngoi"),
+    ("linh", 0.0, 0.5, 0.42, 0.55, "young_asian_female", "long01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes03", "linh"),
+    ("giam_doc", 1.0, 0.78, 0.68, 0.53, "middleage_asian_male", "short01", ["male_elegantsuit01", "shoes04"], "eyebrow005", "eyelashes01", "giam_doc"),
 ]
 
 CHI = globals().get("CHI_TAO")   # đặt CHI_TAO = ["linh"] để chỉ tạo vài nhân vật
