@@ -119,6 +119,8 @@ func _process(delta: float) -> void:
 		_poll_state()
 	if in_room and linh != null:
 		_update_office(delta)
+	if in_room and not faces.is_empty():
+		_update_faces(delta)
 	_update_watch()
 	var label: String = ""
 	if is_instance_valid(player.target) and not hud.menu_open and not hud.inv_open:
@@ -851,6 +853,90 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 	return outer
 
 
+## Khuôn mặt: chớp mắt, biểu cảm nền, nhép miệng theo giọng của người đang nói.
+var faces: Array = []   # Node3D có meta "mat"
+
+
+func _npc_face(n: Node3D, who: String, expr: Dictionary) -> void:
+	if n == null:
+		return
+	var lst: Array = []
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		if mi.mesh == null or mi.mesh.get_blend_shape_count() == 0:
+			continue
+		var idx: Dictionary = {}
+		for i in mi.mesh.get_blend_shape_count():
+			idx[str(mi.mesh.get_blend_shape_name(i))] = i
+		lst.append([mi, idx])
+	if lst.is_empty():
+		return
+	n.set_meta("mat", lst)
+	n.set_meta("who", who)
+	n.set_meta("expr", expr)
+	n.set_meta("blink", randf_range(0.5, 4.0))
+	n.set_meta("jaw", 0.0)
+	faces.append(n)
+
+
+func _face_set(n: Node3D, vals: Dictionary) -> void:
+	for e in n.get_meta("mat"):
+		var mi: MeshInstance3D = e[0]
+		var idx: Dictionary = e[1]
+		for k in vals:
+			if idx.has(k):
+				mi.set_blend_shape_value(idx[k], vals[k])
+
+
+func _update_faces(delta: float) -> void:
+	var t: float = Time.get_ticks_msec() / 1000.0
+	var who: String = hud.speaking_who if hud.is_speaking() else ""
+	var lv: float = hud.voice_level() if who != "" else 0.0
+	for n in faces:
+		if not is_instance_valid(n) or not n.is_visible_in_tree():
+			continue
+		if n.global_position.distance_to(player.global_position) > 14.0:
+			continue
+		var v: Dictionary = (n.get_meta("expr") as Dictionary).duplicate()
+		# chớp mắt
+		var b: float = float(n.get_meta("blink")) - delta
+		var blink: float = 0.0
+		if b < 0.0:
+			blink = clampf(1.0 - absf(b + 0.08) / 0.08, 0.0, 1.0)
+			if b < -0.16:
+				b = randf_range(2.0, 5.5)
+		n.set_meta("blink", b)
+		v["eyeBlinkLeft"] = maxf(float(v.get("eyeBlinkLeft", 0.0)), blink)
+		v["eyeBlinkRight"] = maxf(float(v.get("eyeBlinkRight", 0.0)), blink)
+		# nhép miệng: người đang nói trùng tên
+		var talking: bool = who != "" and who.begins_with(str(n.get_meta("who")))
+		var target: float = 0.0
+		if talking:
+			if lv < 0.0:   # giọng máy: giả nhịp âm tiết
+				target = clampf(0.5 + 0.5 * sin(t * 17.0) * sin(t * 5.3 + 1.0), 0.0, 1.0) * 0.32
+			else:
+				target = pow(clampf(lv, 0.0, 1.0), 0.7) * 0.38
+		var jaw: float = lerpf(float(n.get_meta("jaw")), target, minf(1.0, delta * 18.0))
+		n.set_meta("jaw", jaw)
+		if talking or jaw > 0.01:
+			var shape: float = 0.5 + 0.5 * sin(t * 11.0 + 0.7)
+			v["jawOpen"] = jaw
+			v["mouthLowerDownLeft"] = jaw * 0.6
+			v["mouthLowerDownRight"] = jaw * 0.6
+			v["mouthUpperUpLeft"] = jaw * 0.25
+			v["mouthUpperUpRight"] = jaw * 0.25
+			v["mouthFunnel"] = jaw * 0.6 * shape
+			v["mouthStretchLeft"] = jaw * 0.4 * (1.0 - shape)
+			v["mouthStretchRight"] = jaw * 0.4 * (1.0 - shape)
+			v["mouthClose"] = 0.0
+		_face_set(n, v)
+	# cử chỉ khi nói
+	if boss_npc != null and boss_looked_up:
+		_npc_play(boss_npc, "noi" if who.begins_with("Giám đốc") else "ngoi_ngang", 0.5)
+	if linh != null and linh.has_meta("anim") and linh_path.is_empty() and linh.visible:
+		_npc_play(linh, "dung_noi" if who.begins_with("Linh") else "dung", 0.5)
+
+
 func _npc_play(n: Node3D, anim: String, blend: float = 0.3) -> void:
 	if n == null or not n.has_meta("anim"):
 		return
@@ -892,7 +978,7 @@ func _npc_mats(n: Node) -> void:
 func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: RandomNumberGenerator) -> void:
 	var ten: String = ("nv_nu_" if female else "nv_nam_") + ("a" if rng.randf() < 0.5 else "b")
 	if ResourceLoader.exists(NGUOI + ten + ".glb"):
-		_npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 1.0)
+		_npc_face(_npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 1.0), "~", {"eyeSquintLeft": 0.15, "eyeSquintRight": 0.15})
 		return
 	var o: Dictionary = {
 		"ao": VP_SHIRTS[rng.randi_range(0, VP_SHIRTS.size() - 1)],
@@ -1025,7 +1111,9 @@ func _build_office() -> void:
 func _vp_linh(parent: Node3D) -> Node3D:
 	if ResourceLoader.exists(NGUOI + "linh.glb"):
 		linh_parts = {}
-		return _npc(parent, "linh", Vector3.ZERO, 0.0, "dung")
+		var l: Node3D = _npc(parent, "linh", Vector3.ZERO, 0.0, "dung")
+		_npc_face(l, "Linh", {"browInnerUp": 0.25, "mouthSmileLeft": 0.12, "mouthSmileRight": 0.12})
+		return l
 	if not ResourceLoader.exists(VP + "linh_than.glb"):
 		return _person(parent, Vector3(3.5, 0.8, 3.2), Color(0.9, 0.5, 0.7), "Linh")
 	var n: Node3D = Node3D.new()
@@ -1121,6 +1209,7 @@ const BGD: String = "res://models/phong_giam_doc/"
 const BGD_TEX: String = "res://textures/phong_giam_doc/"
 var boss_head: Node3D
 var boss_npc: Node3D
+var boss_looked_up: bool = false
 
 
 func _bgd(parent: Node3D, name: String, pos: Vector3, yaw: float = 0.0, collide: bool = false) -> Node3D:
@@ -1256,6 +1345,7 @@ func _build_boss_room() -> void:
 	boss_paper.remove_meta("interact")
 	# giám đốc: thân + đầu (gật/ngẩng)
 	boss_npc = _npc(root, "giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
+	_npc_face(boss_npc, "Giám đốc", {"browDownLeft": 0.35, "browDownRight": 0.35, "mouthFrownLeft": 0.15, "mouthFrownRight": 0.15, "mouthPressLeft": 0.2, "mouthPressRight": 0.2})
 	var boss: Node3D = null if boss_npc != null else _bgd(root, "giam_doc_than", Vector3(0, 0, -2.2), PI)
 	if boss != null:
 		boss_head = _bgd(boss, "giam_doc_dau", Vector3(0, 1.215, -0.055))
@@ -1266,6 +1356,7 @@ func _build_boss_room() -> void:
 ## Giám đốc ngẩng đầu lên nhìn mình.
 func _boss_look_up() -> void:
 	_npc_play(boss_npc, "ngoi_ngang", 1.1)
+	get_tree().create_timer(1.1).timeout.connect(func(): boss_looked_up = true)
 	if boss_head == null:
 		return
 	var tw: Tween = create_tween()
@@ -2330,6 +2421,7 @@ func _intro_boss_enter() -> void:
 	if boss_head != null:
 		boss_head.rotation.x = -0.38
 	_npc_play(boss_npc, "ngoi_cui", 0.0)
+	boss_looked_up = false
 	_say("PHÒNG GIÁM ĐỐC", "Căn phòng im lặng đến mức nghe rõ tiếng điều hòa. Giám đốc ngồi sau bàn, chưa ngẩng đầu lên ngay.", _intro_boss_1, "intro_07")
 
 

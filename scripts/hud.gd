@@ -879,8 +879,24 @@ func hide_menu() -> void:
 
 # ---------------------------------------------------------------- giọng nói
 
+var speaking_who: String = ""
+
+
+## Độ to giọng đang phát (0..1) để nhép miệng; -1 nếu đang đọc bằng giọng máy (không đo được).
+func voice_level() -> float:
+	if voice_player != null and voice_player.playing:
+		var bi: int = AudioServer.get_bus_index("Voice")
+		var db: float = AudioServer.get_bus_peak_volume_left_db(bi if bi >= 0 else 0, 0)
+		var vol: float = db_to_linear(AudioServer.get_bus_volume_db(bi if bi >= 0 else 0)) * db_to_linear(AudioServer.get_bus_volume_db(0))
+		return clampf(db_to_linear(db) / maxf(vol, 0.05) * 2.2, 0.0, 1.0)
+	if vi_voice != "" and is_speaking():
+		return -1.0
+	return 0.0
+
+
 func speak(speaker: String, text: String, vid: String = "") -> bool:
 	stop_voice()
+	speaking_who = speaker
 	if not voice_on or text == "":
 		return false
 	if vid != "":
