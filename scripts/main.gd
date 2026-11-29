@@ -913,21 +913,19 @@ func _update_faces(delta: float) -> void:
 		var target: float = 0.0
 		if talking:
 			if lv < 0.0:   # giọng máy: giả nhịp âm tiết
-				target = clampf(0.5 + 0.5 * sin(t * 17.0) * sin(t * 5.3 + 1.0), 0.0, 1.0) * 0.32
+				target = clampf(0.5 + 0.5 * sin(t * 17.0) * sin(t * 5.3 + 1.0), 0.0, 1.0) * 0.18
 			else:
-				target = pow(clampf(lv, 0.0, 1.0), 0.7) * 0.38
+				target = pow(clampf(lv, 0.0, 1.0), 0.7) * 0.2
 		var jaw: float = lerpf(float(n.get_meta("jaw")), target, minf(1.0, delta * 18.0))
 		n.set_meta("jaw", jaw)
 		if talking or jaw > 0.01:
 			var shape: float = 0.5 + 0.5 * sin(t * 11.0 + 0.7)
 			v["jawOpen"] = jaw
-			v["mouthLowerDownLeft"] = jaw * 0.6
-			v["mouthLowerDownRight"] = jaw * 0.6
-			v["mouthUpperUpLeft"] = jaw * 0.25
-			v["mouthUpperUpRight"] = jaw * 0.25
-			v["mouthFunnel"] = jaw * 0.6 * shape
-			v["mouthStretchLeft"] = jaw * 0.4 * (1.0 - shape)
-			v["mouthStretchRight"] = jaw * 0.4 * (1.0 - shape)
+			# môi mở vừa phải, không kéo môi lên/xuống để khỏi lộ lợi
+			v["mouthFunnel"] = jaw * 0.8 * shape
+			v["mouthPucker"] = jaw * 0.3 * shape
+			v["mouthStretchLeft"] = jaw * 0.35 * (1.0 - shape)
+			v["mouthStretchRight"] = jaw * 0.35 * (1.0 - shape)
 			v["mouthClose"] = 0.0
 		_face_set(n, v)
 	# cử chỉ khi nói
@@ -964,11 +962,27 @@ func _npc_mats(n: Node) -> void:
 						hair = true
 				if nm.ends_with(".body"):
 					c.albedo_color = Color(0.97, 0.85, 0.74)
+				elif nm.find("teeth") >= 0:
+					# răng ngà, lợi tối, nằm trong bóng miệng
+					c.albedo_color = Color(0.9, 0.85, 0.76)
+					c.roughness = 0.6
+					c.metallic_specular = 0.2
+				elif nm.find("tongue") >= 0:
+					c.albedo_color = Color(0.35, 0.18, 0.17)
+					c.roughness = 0.7
 				elif hair:
 					c.albedo_color = TOC_DEN
-				if hair or nm.find("eyebrow") >= 0 or nm.find("eyelash") >= 0:
+				elif nm.find("low-poly") >= 0 or nm.find("high-poly") >= 0:
+					# mắt: tròng nâu đen, lòng trắng không gân đỏ (textures/nguoi/mat_nau_dam.png)
+					if ResourceLoader.exists("res://textures/nguoi/mat_nau_dam.png"):
+						c.albedo_texture = load("res://textures/nguoi/mat_nau_dam.png")
+					c.albedo_color = Color(0.9, 0.9, 0.9)
+				if hair:
 					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					c.alpha_scissor_threshold = 0.35
+					c.cull_mode = BaseMaterial3D.CULL_DISABLED
+				elif nm.find("eyebrow") >= 0 or nm.find("eyelash") >= 0:
+					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 					c.cull_mode = BaseMaterial3D.CULL_DISABLED
 				_vp_cache[key] = c
 			mi.set_surface_override_material(i, _vp_cache[key])

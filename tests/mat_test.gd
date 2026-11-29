@@ -35,8 +35,10 @@ func _ready() -> void:
 		cam.fov = 22
 		cam.position = hp + Vector3(0.0, 0.02, 0.9); cam.look_at(hp)
 		setv(n, {}); await shot("mat_%s_1_thuong" % who)
-		setv(n, {"jawOpen": 0.45, "mouthLowerDownLeft": 0.3, "mouthLowerDownRight": 0.3, "mouthFunnel": 0.2}); await shot("mat_%s_2_ha_mieng" % who)
-		setv(n, {"eyeBlinkLeft": 1.0, "eyeBlinkRight": 1.0, "browDownLeft": 0.6, "browDownRight": 0.6}); await shot("mat_%s_3_nham_mat" % who)
+		var main_like: Node = load("res://scripts/main.gd").new()
+		main_like._npc_mats(n)
+		setv(n, {"jawOpen": 0.2, "mouthFunnel": 0.16}); await shot("mat_%s_2_ha_mieng" % who)
+		setv(n, {"jawOpen": 0.12, "mouthStretchLeft": 0.07, "mouthStretchRight": 0.07}); await shot("mat_%s_3_nham_mat" % who)
 		setv(n, {"mouthSmileLeft": 0.6, "mouthSmileRight": 0.6, "browInnerUp": 0.5}); await shot("mat_%s_4_cuoi" % who)
 		setv(n, {})
 		cam.fov = 50
