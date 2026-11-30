@@ -1104,8 +1104,8 @@ func _npc_mats(n: Node, who: String = "") -> void:
 					if ResourceLoader.exists("res://textures/nguoi/mat_nau_dam.png"):
 						c.albedo_texture = load("res://textures/nguoi/mat_nau_dam.png")
 					c.albedo_color = Color(0.9, 0.9, 0.9)
-					c.roughness = 0.08      # mắt ướt, có điểm sáng phản chiếu
-					c.metallic_specular = 0.9
+					c.roughness = 0.38      # ẩm nhẹ, có điểm sáng nhỏ nhưng không bóng như ngọc
+					c.metallic_specular = 0.35
 				if hair:
 					# cắt alpha + khử răng cưa theo MSAA: viền tóc mềm, không lỗi xếp lớp
 					c.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -2728,7 +2728,7 @@ func _intro_boss_enter() -> void:
 	if boss_paper != null:
 		boss_paper.position = BOSS_PAPER_START
 		boss_paper.rotation.y = 0.15
-	_say("PHÒNG GIÁM ĐỐC", "Căn phòng im lặng đến mức nghe rõ tiếng điều hòa. Giám đốc ngồi sau bàn, chưa ngẩng đầu lên ngay.", _intro_boss_1, "intro_07")
+	_say("Tôi (nghĩ thầm)", "Sao trông sếp nghiêm trọng vậy nhỉ, có gì không ổn rồi.", _intro_boss_1, "intro_07")
 
 
 func _intro_boss_1() -> void:
@@ -2759,15 +2759,13 @@ func _intro_ngoi_xuong() -> void:
 
 ## Thay khối hộp trắng bằng model giấy/bìa nằm phẳng trên bàn (chữ quay về phía người đọc).
 func _giay_model(body: Node3D, model: String) -> void:
-	var path: String = "res://models/do_cam/%s.glb" % model
-	if not ResourceLoader.exists(path):
-		return
+	# cùng hình với giấy cầm trên tay (có chữ, con dấu), nằm phẳng sát mặt bàn
+	var m: Node3D = preload("res://scripts/player.gd").build_doc_visual("report" if model == "bia_bao_cao" else "paper")
 	for ch in body.get_children():
 		if ch is MeshInstance3D:
 			(ch as MeshInstance3D).visible = false
-	var m: Node3D = (load(path) as PackedScene).instantiate()
 	m.basis = Basis(Vector3.RIGHT, -PI / 2.0)
-	m.position = Vector3(0, -0.006, 0)
+	m.position = Vector3(0, -0.002, 0)
 	body.add_child(m)
 
 
@@ -2819,7 +2817,7 @@ func _intro_take_paper(t: Node) -> void:
 
 
 func _intro_doc_giay() -> void:
-	_say("RỜI CÔNG TY", "Bạn cầm tờ giấy lên. Chữ ký, con dấu đỏ, và cái tên của bạn. Ngần ấy năm làm việc, hóa ra chỉ cần một tờ giấy để kết thúc.", _intro_end, "intro_12")
+	_say("Tôi (nghĩ thầm)", "Tôi mất việc chỉ vì AI sao?", _intro_end, "intro_12")
 
 
 func _intro_end() -> void:
@@ -2878,7 +2876,7 @@ func _day1_wife_home() -> void:
 func _day1_knock() -> void:
 	(wives[0] as Node3D).position = wives[0].get_meta("home_pos")
 	hud.play_sfx("res://sfx/knock.wav")
-	_say("", "RẦM! RẦM! RẦM! Có ai đó đang đập cửa rất mạnh.", _day1_door, "day1_04")
+	_say("Tôi (nghĩ thầm)", "Ai mà đập cửa mạnh thế này?", _day1_door, "day1_04")
 
 
 func _day1_door() -> void:

@@ -549,13 +549,9 @@ func hold_document(kind: String) -> void:
 		doc_node.rotation = DOC_ROT
 
 
-func _make_doc(kind: String) -> void:
-	if doc_node != null:
-		doc_node.queue_free()
-		doc_node = null
-	if kind == "":
-		return
-	doc_node = Node3D.new()
+## Hình tờ giấy / bìa báo cáo (đứng, mặt chữ quay +Z) — dùng cho cả giấy cầm tay lẫn giấy nằm trên bàn.
+static func build_doc_visual(kind: String) -> Node3D:
+	var doc_node: Node3D = Node3D.new()
 	var model: String = "bia_bao_cao" if kind == "report" else "to_giay"
 	var path: String = "res://models/do_cam/%s.glb" % model
 	if ResourceLoader.exists(path):
@@ -591,6 +587,16 @@ func _make_doc(kind: String) -> void:
 		doc_node.add_child(stamp)
 	for mi in doc_node.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return doc_node
+
+
+func _make_doc(kind: String) -> void:
+	if doc_node != null:
+		doc_node.queue_free()
+		doc_node = null
+	if kind == "":
+		return
+	doc_node = build_doc_visual(kind)
 	viewmodel.add_child(doc_node)
 
 
