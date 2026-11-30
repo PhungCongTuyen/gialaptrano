@@ -191,10 +191,14 @@ func _build() -> void:
 	body_label = _sub_label(25, Color(1, 1, 1))
 	vb.add_child(body_label)
 
-	# lựa chọn: một hàng ngang dưới câu thoại, chọn bằng chuột
+	# lựa chọn: một hàng ngang dưới câu thoại, chọn bằng chuột.
+	# QUY TẮC CHUNG cho mọi lựa chọn trong game: các phương án chia đều chiều ngang màn hình
+	# (2 phương án = 50/50, 3 = 1/3...), ô nào cũng rộng bằng nhau dù chữ dài hay ngắn;
+	# chữ dài tự xuống dòng trong ô của mình, không lấn sang ô bên cạnh.
 	options_box = HBoxContainer.new()
-	options_box.add_theme_constant_override("separation", 28)
-	options_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	options_box.add_theme_constant_override("separation", 12)
+	options_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	options_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_child(options_box)
 
 	# gợi ý bỏ qua ở góc dưới phải màn hình
@@ -716,6 +720,13 @@ func _option_button(text: String) -> Button:
 		sb.content_margin_bottom = 8
 		b.add_theme_stylebox_override(st, sb)
 	b.mouse_entered.connect(func(): if not b.disabled: b.grab_focus())
+	# ô bằng nhau: giãn đều theo cùng tỉ lệ, không có bề rộng tối thiểu theo chữ, chữ dài tự xuống dòng
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_stretch_ratio = 1.0
+	b.size_flags_vertical = Control.SIZE_FILL
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = false
+	b.custom_minimum_size = Vector2(1, 0)
 	return b
 
 

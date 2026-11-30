@@ -1439,8 +1439,8 @@ const BGD_TEX: String = "res://textures/phong_giam_doc/"
 var boss_head: Node3D
 var boss_npc: Node3D
 var boss_looked_up: bool = false
-const BOSS_PAPER_START: Vector3 = Vector3(-0.05, 0.765, -1.66)   # trước mặt giám đốc
-const BOSS_PAPER_END: Vector3 = Vector3(0.38, 0.765, -1.05)       # đã đẩy về phía ghế khách bên phải     # đã đẩy về phía khách
+const BOSS_PAPER_START: Vector3 = Vector3(-0.05, 0.771, -1.66)   # trước mặt giám đốc
+const BOSS_PAPER_END: Vector3 = Vector3(0.38, 0.768, -1.05)       # đã đẩy về phía ghế khách bên phải
 
 
 func _bgd(parent: Node3D, name: String, pos: Vector3, yaw: float = 0.0, collide: bool = false) -> Node3D:
@@ -2773,7 +2773,7 @@ func _giay_model(body: Node3D, model: String) -> void:
 		if ch is MeshInstance3D:
 			(ch as MeshInstance3D).visible = false
 	m.basis = Basis(Vector3.RIGHT, -PI / 2.0)
-	m.position = Vector3(0, -0.002, 0)
+	m.position = Vector3(0, 0.0, 0)
 	body.add_child(m)
 
 
