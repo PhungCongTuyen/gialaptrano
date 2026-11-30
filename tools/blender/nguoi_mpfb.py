@@ -599,14 +599,80 @@ def _dung(rig, f, sway, arms, head, curl=0.4):
     ngon_tay(rig, curl)
 
 
-def anim_dung(rig):
+def tay_sau_lung(rig):
+    """chắp tay sau lưng (bảo vệ đứng gác)"""
+    for s_, side in ((1, "l"), (-1, "r")):
+        aim(rig, "upperarm_" + side, (s_ * 0.14, 0.28, -0.95))
+        aim(rig, "lowerarm_" + side, (-s_ * 0.62, 0.55, -0.3))
+        aim(rig, "hand_" + side, (-s_ * 0.75, 0.4, -0.35))
+
+
+def tay_buong_tu_nhien(rig):
+    tay_buong(rig, 0.05)
+
+
+TAY_DUNG = {"dan_truoc": tay_dan_truoc, "sau_lung": tay_sau_lung, "buong": tay_buong_tu_nhien}
+
+
+def anim_dung(rig, tay="dan_truoc", cui=0.0):
+    """đứng chờ 8 giây, dồn trọng tâm qua lại; cui > 0: lưng hơi còng (người già)"""
     act = new_action(rig, "dung")
+    arms = TAY_DUNG[tay]
     for f in range(0, 193, 16):
         sway = math.sin(2 * math.pi * f / 192)
-        head = (0.04 * math.sin(f / 29.0), 0.3 + 0.03 * math.sin(f / 17.0), 1)
-        _dung(rig, f, sway, tay_dan_truoc, head, 0.45)
+        head = (0.04 * math.sin(f / 29.0), 0.3 + 0.03 * math.sin(f / 17.0) - cui * 0.5, 1)
+        _dung(rig, f, sway, arms, head, 0.45)
+        if cui > 0:
+            aim(rig, "spine_02", (0, -cui, 1))
+            aim(rig, "spine_03", (0, -cui * 1.3, 1))
+            aim(rig, "neck_01", (0, -cui * 0.4, 1))
+            aim(rig, "head", head)
         key_all(rig, f)
     push_nla(rig, act, "dung")
+
+
+def anim_chi_tay(rig):
+    """chủ nợ quát: tay phải chỉ thẳng vào mặt người đối diện, nhấn nhịp, ngực ưỡn, đầu hất (4 giây)"""
+    act = new_action(rig, "dung_noi")
+    for f in range(0, 97, 8):
+        g = 0.5 + 0.5 * math.sin(2 * math.pi * f / 24)
+        def arms(rig, g=g):
+            tay_buong(rig, 0.05)
+            aim(rig, "upperarm_r", (-0.2, -0.75, -0.25 + 0.1 * g))
+            aim(rig, "lowerarm_r", (-0.02, -1, 0.1 + 0.12 * g))
+            aim(rig, "hand_r", (0.0, -1, 0.1 + 0.1 * g))
+            aim(rig, "upperarm_l", (0.25, 0.05, -1))
+            aim(rig, "lowerarm_l", (0.15, -0.6, -0.3))
+            aim(rig, "hand_l", (0.05, -0.7, -0.4))
+        head = (0.03 * math.sin(f / 9.0), 0.38 - 0.05 * g, 1)
+        _dung(rig, f, 0.3 * math.sin(2 * math.pi * f / 96), arms, head, 0.5)
+        # ngón trỏ duỗi thẳng để chỉ
+        for pb in rig.pose.bones:
+            if pb.name.startswith("index_") and pb.name.endswith("_r"):
+                pb.rotation_quaternion = Euler((0.0, 0, 0)).to_quaternion()
+        _upd()
+        key_all(rig, f)
+    push_nla(rig, act, "dung_noi")
+
+
+def anim_nam_ngu(rig):
+    """nằm ngửa ngủ (Godot xoay cả người nằm xuống giường): tay xuôi hơi co, chân duỗi, thở chậm"""
+    act = new_action(rig, "nam_ngu")
+    for f in range(0, 145, 24):
+        reset(rig)
+        b = 0.02 * math.sin(2 * math.pi * f / 144)
+        for s_, side in ((1, "l"), (-1, "r")):
+            aim(rig, "thigh_" + side, (s_ * 0.08, 0.0, -1))
+            aim(rig, "calf_" + side, (s_ * 0.06, 0.04, -1))
+            aim(rig, "foot_" + side, (s_ * 0.25, -0.4, -1))
+            aim(rig, "upperarm_" + side, (s_ * 0.22, 0.04, -1))
+            aim(rig, "lowerarm_" + side, (s_ * 0.05, -0.45, -0.9))
+            aim(rig, "hand_" + side, (-s_ * 0.1, -0.5, -0.85))
+        aim(rig, "spine_03", (0, b, 1))
+        aim(rig, "head", (0.25, 0.05, 1))
+        ngon_tay(rig, 0.6)
+        key_all(rig, f)
+    push_nla(rig, act, "nam_ngu")
 
 
 def anim_dung_noi(rig):
@@ -709,13 +775,29 @@ NHAN_VAT = [
     ("nv_nu_5", 0.0, 0.42, 0.44, 0.55, "young_asian_female", "long01", ["female_elegantsuit01", "shoes01"], "eyebrow008", "eyelashes03", "ngoi", {"head/head-oval": 0.2}),
     ("linh", 0.0, 0.45, 0.4, 0.55, "young_asian_female", "long01", ["female_elegantsuit01", "shoes03"], "eyebrow010", "eyelashes03", "linh", {"eyes/l-eye-scale-incr": 0.08, "eyes/r-eye-scale-incr": 0.08}),
     ("giam_doc", 1.0, 0.78, 0.68, 0.53, "middleage_asian_male", "short01", ["male_elegantsuit01", "shoes04"], "eyebrow005", "eyelashes01", "giam_doc", {"head/head-square": 0.2}),
+    # ---- ngoài phố / ở nhà (loại: "vo", "chu_no", "chu_tu", "bao_ve", "pho")
+    ("vo", 0.0, 0.42, 0.45, 0.52, "young_asian_female", "ponytail01", ["female_casualsuit02", "shoes01"], "eyebrow010", "eyelashes02", "vo", {"head/head-oval": 0.25}),
+    ("chu_no", 1.0, 0.55, 0.85, 0.55, "middleage_asian_male", "short02", ["male_casualsuit05", "shoes04"], "eyebrow004", "eyelashes01", "chu_no", {"head/head-square": 0.45, "head/head-fat-incr": 0.35}),
+    ("chu_tu", 1.0, 0.88, 0.35, 0.47, "old_asian_male", "short01", ["male_worksuit01", "shoes02", "fedora01"], "eyebrow005", "eyelashes01", "chu_tu", {"head/head-age-incr": 0.4}),
+    ("bao_ve", 1.0, 0.5, 0.6, 0.55, "middleage_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow003", "eyelashes01", "bao_ve", {"head/head-square": 0.3}),
+    ("tran_lot", 1.0, 0.3, 0.45, 0.56, "young_asian_male", "short03", ["male_casualsuit06", "shoes02"], "eyebrow006", "eyelashes01", "pho", {"chin/chin-prominent-incr": 0.3}),
+    ("pho_nam_1", 1.0, 0.3, 0.4, 0.53, "young_asian_male", "short02", ["male_casualsuit02", "shoes05"], "eyebrow002", "eyelashes01", "pho", {}),
+    ("pho_nam_2", 1.0, 0.6, 0.65, 0.5, "middleage_asian_male", "short01", ["male_casualsuit04", "shoes06"], "eyebrow004", "eyelashes01", "pho", {"head/head-round": 0.3}),
+    ("pho_nam_3", 1.0, 0.25, 0.38, 0.55, "young_asian_male", "short04", ["male_casualsuit06", "shoes01"], "eyebrow001", "eyelashes02", "pho", {}),
+    ("pho_nam_4", 1.0, 0.75, 0.5, 0.49, "old_asian_male", "short03", ["male_casualsuit03", "shoes04", "fedora_cocked"], "eyebrow005", "eyelashes01", "pho", {}),
+    ("pho_nu_1", 0.0, 0.3, 0.4, 0.52, "young_asian_female", "long01", ["female_casualsuit01", "shoes01"], "eyebrow011", "eyelashes03", "pho", {}),
+    ("pho_nu_2", 0.0, 0.55, 0.62, 0.48, "middleage_asian_female", "bob01", ["female_casualsuit02", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.3}),
+    ("pho_nu_3", 0.0, 0.22, 0.38, 0.54, "young_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes04", "pho", {}),
+    ("pho_nu_4", 0.0, 0.8, 0.5, 0.45, "old_asian_female", "braid01", ["female_casualsuit02", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.3}),
 ]
+TEX_NHO = {"pho": 512, "bao_ve": 512}
 
 CHI = globals().get("CHI_TAO")   # đặt CHI_TAO = ["linh"] để chỉ tạo vài nhân vật
 for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enumerate(NHAN_VAT):
     if CHI and name not in CHI:
         continue
-    bm, rig = tao_nguoi(name, macro(g, age, w, h), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3, mat_day_du=kind != "ngoi")
+    bm, rig = tao_nguoi(name, macro(g, age, w, h), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3,
+                        mat_day_du=kind in ("linh", "giam_doc", "vo", "chu_no", "chu_tu"))
     if kind == "ngoi":
         anim_ngoi_go_phim(rig)
         anim_ngoi_chuot(rig)
@@ -725,11 +807,32 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
     elif kind == "giam_doc":
         anim_giam_doc(rig)
         anim_giam_doc_noi(rig)
-    else:
+    elif kind == "linh":
         anim_dung(rig)
         anim_dung_noi(rig)
         anim_di_bo(rig)
-    xuat(name, rig)
+    elif kind == "vo":
+        anim_dung(rig)
+        anim_dung_noi(rig)
+        anim_di_bo(rig)
+        anim_nam_ngu(rig)
+    elif kind == "chu_no":
+        anim_dung(rig, "buong")
+        anim_chi_tay(rig)
+        anim_di_bo(rig)
+    elif kind == "chu_tu":
+        anim_dung(rig, "buong", cui=0.18)
+        anim_dung_noi(rig)
+        anim_di_bo(rig)
+    elif kind == "bao_ve":
+        anim_dung(rig, "sau_lung")
+        anim_dung_noi(rig)
+        anim_di_bo(rig)
+    else:   # người đi đường
+        anim_dung(rig, "buong")
+        anim_dung_noi(rig)
+        anim_di_bo(rig)
+    xuat(name, rig, TEX_NHO.get(kind, 1024))
 
 _WIN.scene = _OLD
 result = {"log": LOG}

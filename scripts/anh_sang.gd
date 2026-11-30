@@ -9,10 +9,14 @@ static func env_trong_nha(kind: String) -> Environment:
 	var e: Environment = Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.55, 0.6, 0.66) if kind == "van_phong" else Color(0.12, 0.1, 0.09)
+	var tro: bool = kind == "phong_tro"
 	e.background_energy_multiplier = 1.0
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.64, 0.66) if kind == "van_phong" else Color(0.55, 0.47, 0.4)
 	e.ambient_light_energy = 0.18
+	if tro:
+		e.ambient_light_color = Color(0.6, 0.62, 0.6)
+		e.ambient_light_energy = 0.12
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	# AgX: vùng sáng (đèn, cửa sổ) cuộn mềm, không cháy trắng; màu da tự nhiên
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -43,7 +47,7 @@ static func env_trong_nha(kind: String) -> Environment:
 	e.adjustment_contrast = 1.06
 	e.adjustment_saturation = 1.04 if kind == "van_phong" else 1.08
 	# không khí có chút bụi: tia nắng qua cửa sổ
-	e.volumetric_fog_enabled = kind == "van_phong"
+	e.volumetric_fog_enabled = kind == "van_phong" or tro
 	e.volumetric_fog_density = 0.012
 	e.volumetric_fog_albedo = Color(0.95, 0.95, 0.95)
 	e.volumetric_fog_anisotropy = 0.6

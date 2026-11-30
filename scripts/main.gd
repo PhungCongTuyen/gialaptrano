@@ -20,6 +20,7 @@ var world_env: WorldEnvironment
 var env_vp: Environment      # môi trường trong văn phòng (intro)
 var env_gd: Environment      # môi trường phòng giám đốc (intro)
 var gi_rooms: Array = []     # VoxelGI các phòng intro, nướng sau khi dựng xong
+var env_pt: Environment     # môi trường trong phòng trọ
 var intro_trong_nha: bool = false   # đang ở văn phòng / phòng giám đốc: không đổi trời, nắng theo giờ
 var sky_mat: ProceduralSkyMaterial
 var env: Environment
@@ -127,6 +128,12 @@ func _process(delta: float) -> void:
 		_check_robbers()
 		_update_site(delta)
 		_poll_state()
+	# trong phòng trọ: môi trường trong nhà (tường kín, chỉ đèn tuýp + nắng qua cửa sổ)
+	if not intro_trong_nha and env_pt != null and world_env != null:
+		var in_pt: bool = in_room and player.global_position.distance_to(OLD_ORIGIN) < 8.0
+		var want_env: Environment = env_pt if in_pt else env
+		if world_env.environment != want_env:
+			world_env.environment = want_env
 	if in_room and linh != null:
 		_update_office(delta)
 	if in_room and not faces.is_empty():
@@ -568,6 +575,9 @@ func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
 	var w: float = sz.x
 	var h: float = sz.y
 	var d: float = sz.z
+	if not nice and ResourceLoader.exists(PT + "pt_phong.glb"):
+		_build_phong_tro(root, sz)
+		return
 	var wall_c: Color = Color(0.85, 0.82, 0.74) if nice else Color(0.6, 0.58, 0.52)
 	_box(root, Vector3(w, 0.2, d), Vector3(0, -0.1, 0), Color(0.45, 0.35, 0.28))
 	_box(root, Vector3(w, 0.2, d), Vector3(0, h + 0.1, 0), Color(0.9, 0.9, 0.9))
@@ -615,13 +625,224 @@ func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
 	_label(root, "RA NGOÀI", Vector3(0, 2.35, d / 2.0 - 0.25), 0.5, PI)
 
 
+# ---------------------------------------------------------------------- phòng trọ cũ
+# Đồ đạc dựng trong Blender: tools/blender/phong_tro.py -> models/phong_tro/*.glb
+# Texture: tools/tao_texture_phong_tro.py -> textures/phong_tro/*.png
+const PT: String = "res://models/phong_tro/"
+const PT_TEX: String = "res://textures/phong_tro/"
+const PT_COLS: Dictionary = {
+	"pt_giuong": [[Vector3(2.0, 0.5, 1.4), Vector3(0, 0.25, 0)]],
+	"pt_ban_may": [[Vector3(1.2, 0.76, 0.6), Vector3(0, 0.38, 0)], [Vector3(0.2, 0.43, 0.45), Vector3(0.76, 0.215, 0)]],
+	"pt_tu_vai": [[Vector3(0.9, 1.75, 0.45), Vector3(0, 0.87, 0)]],
+	"pt_bep": [[Vector3(0.6, 0.9, 1.2), Vector3(0, 0.45, 0)]],
+	"pt_ban_an": [[Vector3(0.9, 0.7, 0.6), Vector3(0, 0.35, 0)]],
+	"pt_ke_nhua": [[Vector3(0.45, 0.9, 0.4), Vector3(0, 0.45, 0)]],
+	"pt_quat": [[Vector3(0.36, 1.3, 0.36), Vector3(0, 0.65, 0)]],
+	"pt_binh_nuoc": [[Vector3(0.3, 0.85, 0.3), Vector3(0, 0.42, 0)]],
+	"pt_ghe_nhua": [[Vector3(0.44, 0.9, 0.44), Vector3(0, 0.45, 0)]],
+	"pt_ghe_dau": [[Vector3(0.34, 0.27, 0.34), Vector3(0, 0.13, 0)]],
+}
+
+
+func _pt(parent: Node3D, name: String, pos: Vector3, yaw: float = 0.0, collide: bool = true) -> Node3D:
+	var path: String = PT + name + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = pos
+	n.rotation.y = yaw
+	parent.add_child(n)
+	_pt_fix(n)
+	if collide and PT_COLS.has(name):
+		for c in PT_COLS[name]:
+			var body: StaticBody3D = StaticBody3D.new()
+			var cs: CollisionShape3D = CollisionShape3D.new()
+			var sh: BoxShape3D = BoxShape3D.new()
+			sh.size = c[0]
+			cs.shape = sh
+			cs.position = c[1]
+			body.add_child(cs)
+			n.add_child(body)
+	return n
+
+
+## Texture phòng trọ theo tên vật liệu: gạch, tường ố, ga hoa, rèm, vải tủ (chiếu tam phẳng theo thế giới),
+## màn hình game, lịch, áp phích (theo UV), đèn tuýp tự sáng.
+func _pt_fix(n: Node) -> void:
+	const TRI: Dictionary = {"GachLat": ["gach_lat", 0.8, 0.32], "TuongVang": ["tuong_vang", 2.0, 0.92], "GaHoa": ["ga_hoa", 0.5, 0.95],
+		"Rem": ["rem", 0.5, 0.95], "VaiTu": ["vai_tu", 0.5, 0.95]}
+	const UVT: Dictionary = {"ManHinhGame": "man_hinh_game", "Lich": "lich", "ApPhich": "ap_phich"}
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			if m == null:
+				continue
+			var nm: String = m.resource_name
+			var key: String = "pt_" + nm
+			if not _vp_cache.has(key):
+				var t: StandardMaterial3D = null
+				if TRI.has(nm):
+					var e: Array = TRI[nm]
+					t = StandardMaterial3D.new()
+					if ResourceLoader.exists(PT_TEX + str(e[0]) + ".png"):
+						t.albedo_texture = load(PT_TEX + str(e[0]) + ".png")
+					t.uv1_triplanar = true
+					t.uv1_world_triplanar = true
+					t.uv1_scale = Vector3.ONE / float(e[1])
+					t.roughness = float(e[2])
+					t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					if nm == "Rem":
+						t.cull_mode = BaseMaterial3D.CULL_DISABLED
+				elif UVT.has(nm):
+					t = StandardMaterial3D.new()
+					var tex: Texture2D = load(PT_TEX + str(UVT[nm]) + ".png") if ResourceLoader.exists(PT_TEX + str(UVT[nm]) + ".png") else null
+					t.albedo_texture = tex
+					t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					t.roughness = 0.5
+					if nm == "ManHinhGame":
+						t.albedo_color = Color(0.05, 0.05, 0.05)
+						t.emission_enabled = true
+						t.emission_texture = tex
+						t.emission_energy_multiplier = 1.3
+						t.roughness = 0.15
+				elif nm == "DenTuyp":
+					t = StandardMaterial3D.new()
+					t.albedo_color = Color(0.9, 0.92, 0.95)
+					t.emission_enabled = true
+					t.emission = Color(0.92, 0.97, 1.0)
+					t.emission_energy_multiplier = 6.0
+				_vp_cache[key] = t
+			if _vp_cache[key] != null:
+				mi.set_surface_override_material(i, _vp_cache[key])
+
+
+## Phòng trọ cũ 6 x 5 m (toạ độ Godot, gốc = tâm sàn). Tường sau (-Z): giường trái, bàn máy tính phải;
+## tường trước (+Z): cửa ra vào giữa, góc bếp trái, bàn ăn gấp phải; tường trái có cửa sổ song sắt.
+func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
+	var w: float = sz.x
+	var h: float = sz.y
+	var d: float = sz.z
+	_pt(root, "pt_phong", Vector3.ZERO, 0.0, false)
+	# va chạm vỏ phòng (tường, sàn, trần)
+	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, -0.1, 0))
+	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, h + 0.15, 0))
+	_vp_col(root, Vector3(w + 1, h, 0.3), Vector3(0, h / 2.0, -d / 2.0 - 0.15))
+	_vp_col(root, Vector3(w + 1, h, 0.3), Vector3(0, h / 2.0, d / 2.0 + 0.15))
+	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(-w / 2.0 - 0.15, h / 2.0, 0))
+	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(w / 2.0 + 0.15, h / 2.0, 0))
+	# đồ đạc
+	_pt(root, "pt_giuong", Vector3(-2.0, 0, -1.75))
+	_pt(root, "pt_ke_nhua", Vector3(-0.68, 0, -2.25))
+	_pt(root, "pt_quat", Vector3(-0.55, 0, -1.2), -PI / 2.0 - 0.3)
+	_pt(root, "pt_ban_may", Vector3(1.75, 0, -2.2))
+	_pt(root, "pt_ghe_nhua", Vector3(1.7, 0, -1.55), PI + 0.15)
+	_pt(root, "pt_tu_vai", Vector3(2.75, 0, 0.15), -PI / 2.0)
+	_pt(root, "pt_bep", Vector3(-2.7, 0, 1.5))
+	_pt(root, "pt_binh_nuoc", Vector3(-2.75, 0, 0.72))
+	_pt(root, "pt_ban_an", Vector3(2.0, 0, 1.2))
+	_pt(root, "pt_ghe_dau", Vector3(2.0, 0, 0.62))
+	_pt(root, "pt_ghe_dau", Vector3(1.45, 0, 1.75), 0.4)
+	_pt(root, "pt_do_san", Vector3(-0.85, 0, 2.15), 0.2, false)
+	# vùng tương tác (thân vô hình, giữ nguyên tên/meta như phòng cũ)
+	var bed: StaticBody3D = _box(root, Vector3(2.0, 0.52, 1.4), Vector3(-2.0, 0.26, -1.75), Color.WHITE)
+	_an_hinh(bed)
+	_mark(bed, "bed", "Giường (ngủ, kết thúc ngày)")
+	var desk: StaticBody3D = _box(root, Vector3(1.2, 0.78, 0.6), Vector3(1.75, 0.39, -2.2), Color.WHITE)
+	_an_hinh(desk)
+	_mark(desk, "desk", "Bàn stream")
+	_make_wife(root, Vector3(0, 0.8, -0.2))
+	(wives[wives.size() - 1] as Node3D).set_meta("bed_pos", Vector3(-2.1, 0.6, -1.45))
+	var tray: StaticBody3D = _box(root, Vector3(0.6, 0.12, 0.4), Vector3(2.0, 0.76, 1.2), Color(0.95, 0.85, 0.6))
+	_glow(tray, Color(0.9, 0.7, 0.35))
+	_mark(tray, "dinner", "Ăn cơm vợ nấu")
+	tray.visible = false
+	tray.collision_layer = 0
+	trays.append(tray)
+	var kitchen: StaticBody3D = _box(root, Vector3(0.6, 0.92, 1.2), Vector3(-2.7, 0.46, 1.5), Color.WHITE)
+	_an_hinh(kitchen)
+	_mark(kitchen, "kitchen", "Góc bếp (uống nước, nấu mì)")
+	var door: StaticBody3D = _box(root, Vector3(1.0, 2.1, 0.12), Vector3(0, 1.05, d / 2.0 - 0.06), Color.WHITE)
+	_an_hinh(door)
+	_mark(door, "door_exit", "Ra ngoài phố")
+	# ánh sáng: đèn tuýp trắng lạnh trên tường sau + hắt trần, đèn màn hình máy tính
+	var tuyp: SpotLight3D = SpotLight3D.new()
+	tuyp.position = Vector3(0, h - 0.36, -d / 2.0 + 0.15)
+	tuyp.rotation = Vector3(-1.05, 0, 0)
+	tuyp.spot_angle = 75.0
+	tuyp.spot_range = 7.0
+	tuyp.light_energy = 2.2
+	tuyp.light_color = Color(0.9, 0.95, 1.0)
+	tuyp.light_size = 0.4
+	tuyp.shadow_enabled = true
+	tuyp.shadow_blur = 1.5
+	root.add_child(tuyp)
+	var fill: OmniLight3D = OmniLight3D.new()
+	fill.position = Vector3(0, h - 0.4, 0.3)
+	fill.omni_range = 5.5
+	fill.light_energy = 0.35
+	fill.light_color = Color(0.95, 0.96, 1.0)
+	root.add_child(fill)
+	var scr: OmniLight3D = OmniLight3D.new()
+	scr.position = Vector3(1.7, 1.05, -1.9)
+	scr.omni_range = 1.6
+	scr.light_energy = 0.4
+	scr.light_color = Color(0.6, 0.85, 0.7)
+	root.add_child(scr)
+	env_pt = AnhSang.env_trong_nha("phong_tro")
+	gi_rooms.append(AnhSang.gi_phong(root, sz, 1.1))
+	AnhSang.phan_chieu(root, sz, Color(0.55, 0.55, 0.5))
+	# mâm cơm vợ nấu: mâm nhôm, bát cơm, đĩa rau, bát canh (thay khối phát sáng)
+	_an_hinh(tray)
+	(tray.get_child(0) as MeshInstance3D).material_override = null
+	var mam: MeshInstance3D = MeshInstance3D.new()
+	var cm: CylinderMesh = CylinderMesh.new()
+	cm.top_radius = 0.26
+	cm.bottom_radius = 0.24
+	cm.height = 0.02
+	mam.mesh = cm
+	mam.position = Vector3(0, -0.05, 0)
+	var am: StandardMaterial3D = StandardMaterial3D.new()
+	am.albedo_color = Color(0.72, 0.72, 0.74)
+	am.metallic = 0.8
+	am.roughness = 0.35
+	mam.material_override = am
+	tray.add_child(mam)
+	for spec in [[Vector3(-0.1, -0.02, 0.08), 0.06, Color(0.95, 0.94, 0.9)], [Vector3(0.1, -0.02, 0.08), 0.06, Color(0.95, 0.94, 0.9)],
+			[Vector3(0.0, -0.03, -0.1), 0.1, Color(0.35, 0.55, 0.25)], [Vector3(0.14, -0.02, -0.08), 0.07, Color(0.75, 0.55, 0.3)]]:
+		var bw: MeshInstance3D = MeshInstance3D.new()
+		var bc: CylinderMesh = CylinderMesh.new()
+		bc.top_radius = spec[1]
+		bc.bottom_radius = float(spec[1]) * 0.55
+		bc.height = 0.05
+		bw.mesh = bc
+		bw.position = spec[0]
+		var bm2: StandardMaterial3D = StandardMaterial3D.new()
+		bm2.albedo_color = spec[2]
+		bm2.roughness = 0.4
+		bw.material_override = bm2
+		tray.add_child(bw)
+
+
+## Ẩn phần hình của thân tương tác (chỉ giữ va chạm + meta).
+func _an_hinh(b: Node3D) -> void:
+	for ch in b.get_children():
+		if ch is MeshInstance3D:
+			(ch as MeshInstance3D).visible = false
+
+
 func _make_wife(parent: Node3D, pos: Vector3) -> void:
 	var b: StaticBody3D = StaticBody3D.new()
 	b.set_meta("home_pos", pos)
 	wives.append(b)
 	b.position = pos
-	var parts: Dictionary = town.humanoid(b, {"shirt": Color(0.95, 0.6, 0.7), "pants": Color(0.2, 0.2, 0.3), "female": true, "skin": Color(0.95, 0.8, 0.68)})
-	(parts["root"] as Node3D).position = Vector3(0, -0.8, 0)
+	if ResourceLoader.exists(NGUOI + "vo.glb"):
+		parent.add_child(b)
+		_gan_nguoi(b, "vo", -0.8, "dung")
+		parent.remove_child(b)
+	else:
+		var parts: Dictionary = town.humanoid(b, {"shirt": Color(0.95, 0.6, 0.7), "pants": Color(0.2, 0.2, 0.3), "female": true, "skin": Color(0.95, 0.8, 0.68)})
+		(parts["root"] as Node3D).position = Vector3(0, -0.8, 0)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var sh: CapsuleShape3D = CapsuleShape3D.new()
 	sh.radius = 0.28
@@ -630,8 +851,9 @@ func _make_wife(parent: Node3D, pos: Vector3) -> void:
 	b.add_child(cs)
 	parent.add_child(b)
 	_mark(b, "wife", "Nói chuyện với vợ")
-	var l: Label3D = _label(b, "Vợ", Vector3(0, 1.25, 0), 0.4)
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	if not b.has_meta("npc"):
+		var l: Label3D = _label(b, "Vợ", Vector3(0, 1.25, 0), 0.4)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 
 
 ## NPC ngoài phố: chú Tư ve chai (thu mua ve chai, bán lockpick) và chủ nợ (chỉ hiện ở ngày 1)
@@ -669,11 +891,17 @@ func _shell(root: Node3D, sz: Vector3, wall_c: Color, floor_c: Color) -> void:
 func _person(parent: Node3D, pos: Vector3, color: Color, name_text: String, opts: Dictionary = {}) -> StaticBody3D:
 	var b: StaticBody3D = StaticBody3D.new()
 	b.position = pos
-	var o: Dictionary = opts.duplicate()
-	o["shirt"] = color
-	o["female"] = bool(opts.get("female", name_text in ["Linh", "Vợ"]))
-	var parts: Dictionary = town.humanoid(b, o)
-	(parts["root"] as Node3D).position = Vector3(0, -0.8, 0)
+	var model: String = str(NGUOI_THEO_TEN.get(name_text, ""))
+	if model != "" and ResourceLoader.exists(NGUOI + model + ".glb"):
+		parent.add_child(b)
+		_gan_nguoi(b, model, -0.8, "dung")
+		parent.remove_child(b)
+	else:
+		var o: Dictionary = opts.duplicate()
+		o["shirt"] = color
+		o["female"] = bool(opts.get("female", name_text in ["Linh", "Vợ"]))
+		var parts: Dictionary = town.humanoid(b, o)
+		(parts["root"] as Node3D).position = Vector3(0, -0.8, 0)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var sh: CapsuleShape3D = CapsuleShape3D.new()
 	sh.radius = 0.28
@@ -684,6 +912,33 @@ func _person(parent: Node3D, pos: Vector3, color: Color, name_text: String, opts
 	var l: Label3D = _label(b, name_text, Vector3(0, 1.25, 0), 0.4)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	return b
+
+
+## Gắn người MPFB vào một thân (thay town.humanoid). y_off: chân người so với gốc thân.
+func _gan_nguoi(body: Node3D, model: String, y_off: float, anim: String = "dung", tp: Dictionary = {}, tp_key: String = "") -> Node3D:
+	var t: Dictionary = tp if not tp.is_empty() else TRANG_PHUC_NHA.get(model, {})
+	var o: Node3D = _npc(body, model, Vector3(0, y_off, 0), 0.0, anim, -1.0, t, tp_key)
+	if o != null:
+		body.set_meta("npc", o)
+		body.set_meta("idle_anim", anim)
+	return o
+
+
+## Hoạt ảnh đi / đứng cho người ngoài phố (MPFB thì đổi clip, người khối cũ thì vung tay chân).
+func _walk_anim(n: Node3D, moving: bool, speed: float = 1.25, phase: float = 0.0) -> void:
+	if n == null:
+		return
+	if n.has_meta("npc"):
+		var o: Node3D = n.get_meta("npc")
+		if not is_instance_valid(o) or not o.has_meta("anim"):
+			return
+		var ap: AnimationPlayer = o.get_meta("anim")
+		var want: String = "di_bo" if moving else str(n.get_meta("idle_anim", "dung"))
+		if ap.current_animation != want and ap.has_animation(want):
+			ap.play(want, 0.35)
+		ap.speed_scale = clampf(speed / 1.25, 0.6, 1.9) if moving else 1.0
+	else:
+		town.animate_walk(n.get_meta("parts", {}), phase, moving)
 
 
 # ---------------------------------------------------------------------- văn phòng (intro)
@@ -898,6 +1153,21 @@ const TRANG_PHUC: Dictionary = {
 	"nv_nu_5": {"ao": Vector3(0.36, 0.7, 0.9), "quan": [Color(0.18, 0.18, 0.2), 0.3]},
 	"linh": {"ao": [Color(0.95, 0.93, 0.87), 0.18], "quan": [Color(0.08, 0.09, 0.16), 0.3]},
 }
+const TRANG_PHUC_NHA: Dictionary = {
+	"vo": {"ao": [Color(0.86, 0.62, 0.66), 0.12], "quan": [Color(0.3, 0.32, 0.4), 0.2]},          # bộ đồ mặc nhà
+	"chu_no": {"ao": Vector3(0.0, 0.15, 0.35), "quan": [Color(0.05, 0.05, 0.06), 0.3]},            # áo khoác đen
+	"chu_tu": {"ao": [Color(0.42, 0.38, 0.3), 0.35], "quan": [Color(0.3, 0.27, 0.22), 0.35]},      # đồ bảo hộ bạc màu
+	"bao_ve": {"ao": [Color(0.62, 0.72, 0.84), 0.15], "quan": [Color(0.08, 0.1, 0.2), 0.25]},     # sơ mi xanh, quần xanh than
+	"tran_lot": {"ao": [Color(0.06, 0.06, 0.07), 0.1], "quan": Vector3(0.0, 0.6, 0.55)},
+}
+## Người đi đường: mỗi người một màu áo / quần ngẫu nhiên (logo áo phông mờ đi)
+const AO_PHO: Array = [Color(0.92, 0.92, 0.9), Color(0.06, 0.06, 0.07), Color(0.6, 0.1, 0.1), Color(0.1, 0.16, 0.32),
+	Color(0.5, 0.5, 0.52), Color(0.9, 0.78, 0.35), Color(0.3, 0.45, 0.3), Color(0.62, 0.75, 0.9), Color(0.85, 0.6, 0.65), Color(0.85, 0.5, 0.2)]
+const QUAN_PHO: Array = [Vector3(0.0, 1.0, 1.0), Color(0.06, 0.06, 0.07), Color(0.55, 0.48, 0.36), Color(0.3, 0.3, 0.32), Color(0.12, 0.14, 0.25)]
+const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4"]
+const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4"]
+## tên trên đầu -> người MPFB
+const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": "vo"}
 const TOC_MAU: Dictionary = {"nv_nu_3": Color(0.42, 0.3, 0.22), "nv_nam_4": Color(0.3, 0.29, 0.28), "nv_nu_4": Color(0.36, 0.28, 0.22)}
 var _nv_nam_i: int = 0
 var _nv_nu_i: int = 0
@@ -905,7 +1175,7 @@ var _nv_nu_i: int = 0
 
 ## Đặt một người MPFB. Trả về nút ngoài quay mặt về -Z khi yaw = 0 (giống các model cũ);
 ## model bên trong quay mặt về +Z nên được xoay 180°. Có meta "anim" là AnimationPlayer.
-func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, seek: float = -1.0) -> Node3D:
+func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, seek: float = -1.0, tp: Dictionary = {}, tp_key: String = "") -> Node3D:
 	var path: String = NGUOI + name + ".glb"
 	if not ResourceLoader.exists(path):
 		return null
@@ -916,7 +1186,7 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 	var m: Node3D = (load(path) as PackedScene).instantiate()
 	m.rotation.y = PI
 	outer.add_child(m)
-	_npc_mats(m, name)
+	_npc_mats(m, name, tp, tp_key)
 	AnhSang.loai_khoi_gi(m)
 	var sks: Array = m.find_children("*", "Skeleton3D", true, false)
 	if sks.size() > 0:
@@ -1056,7 +1326,9 @@ func _npc_play(n: Node3D, anim: String, blend: float = 0.3) -> void:
 
 
 ## Da ấm hơn, tóc đen, lông mày/mi/tóc dùng alpha cắt để không bị lỗi xếp lớp trong suốt.
-func _npc_mats(n: Node, who: String = "") -> void:
+func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: String = "") -> void:
+	var tpd: Dictionary = tp_over if not tp_over.is_empty() else TRANG_PHUC.get(who, {})
+	var ao_key: String = tp_key if tp_key != "" else who
 	for node in n.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1065,8 +1337,8 @@ func _npc_mats(n: Node, who: String = "") -> void:
 			if not (m is BaseMaterial3D):
 				continue
 			var nm: String = m.resource_name
-			if (nm.find("suit") >= 0) and TRANG_PHUC.has(who):
-				mi.set_surface_override_material(i, _ao_mat(m as BaseMaterial3D, TRANG_PHUC[who], who))
+			if (nm.find("suit") >= 0) and not tpd.is_empty():
+				mi.set_surface_override_material(i, _ao_mat(m as BaseMaterial3D, tpd, ao_key))
 				continue
 			var key: String = "npc_" + nm + ("_" + who if TOC_MAU.has(who) else "")
 			if not _vp_cache.has(key):
@@ -1875,7 +2147,13 @@ func _update_world() -> void:
 		_set_active(w, home)
 		if home:
 			(w as Node3D).position = w.get_meta("bed_pos") if asleep else w.get_meta("home_pos")
-			(w as Node3D).rotation = Vector3(0, 0, PI / 2.0) if asleep else Vector3.ZERO
+			if (w as Node3D).has_meta("npc"):
+				# nằm ngửa trên giường, đầu về phía đầu giường (-X), mặt hướng lên trần
+				(w as Node3D).basis = Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)) if asleep else Basis.IDENTITY
+				(w as Node3D).set_meta("idle_anim", "nam_ngu" if asleep else "dung")
+				_walk_anim(w as Node3D, false)
+			else:
+				(w as Node3D).rotation = Vector3(0, 0, PI / 2.0) if asleep else Vector3.ZERO
 	for i in trays.size():
 		_set_active(trays[i], home and g.wife_cooked and not g.dinner_eaten)
 	_set_active(junk_npc, _shops_open())
@@ -1941,8 +2219,14 @@ func _check_first_meet() -> void:
 
 func _person_mesh(color: Color, label_text: String = "") -> Node3D:
 	var n: Node3D = Node3D.new()
-	var parts: Dictionary = town.humanoid(n, {"shirt": color, "pants": color.darkened(0.3), "female": false})
-	n.set_meta("parts", parts)
+	var model: String = str(NGUOI_THEO_TEN.get(label_text, ""))
+	if model != "" and ResourceLoader.exists(NGUOI + model + ".glb"):
+		street_items.add_child(n)
+		_gan_nguoi(n, model, 0.0, "dung")
+		street_items.remove_child(n)
+	else:
+		var parts: Dictionary = town.humanoid(n, {"shirt": color, "pants": color.darkened(0.3), "female": false})
+		n.set_meta("parts", parts)
 	if label_text != "":
 		var l: Label3D = _label(n, label_text, Vector3(0, 2.1, 0), 0.4)
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1970,8 +2254,19 @@ func _make_npc(pos: Vector3) -> StaticBody3D:
 	var role0: String = str(NPC_ROLES[rng.randi_range(0, NPC_ROLES.size() - 1)])
 	var hat: bool = role0 in ["bán xôi", "bà nội trợ", "công nhân"] and rng.randf() < 0.7
 	var female: bool = role0 in ["bán xôi", "bà nội trợ"] or (role0 != "xe ôm" and rng.randf() < 0.45)
-	var parts: Dictionary = town.humanoid(b, {"rng": rng, "hat": hat, "female": female})
-	b.set_meta("parts", parts)
+	var pool: Array = PHO_NU if female else PHO_NAM
+	var model: String = str(pool[rng.randi_range(0, pool.size() - 1)])
+	if ResourceLoader.exists(NGUOI + model + ".glb"):
+		street_items.add_child(b)
+		var ai: int = rng.randi_range(0, AO_PHO.size() - 1)
+		var qi: int = rng.randi_range(0, QUAN_PHO.size() - 1)
+		var q = QUAN_PHO[qi]
+		var tp: Dictionary = {"ao": [AO_PHO[ai], 0.12], "quan": (q if q is Vector3 else [q, 0.3])}
+		_gan_nguoi(b, model, 0.0, "dung", tp, "%s_%d_%d" % [model, ai, qi])
+		street_items.remove_child(b)
+	else:
+		var parts: Dictionary = town.humanoid(b, {"rng": rng, "hat": hat, "female": female})
+		b.set_meta("parts", parts)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var sh: CapsuleShape3D = CapsuleShape3D.new()
 	sh.radius = 0.26
@@ -2068,6 +2363,8 @@ func _spawn_group() -> void:
 		var to_c: Vector3 = center - p
 		n.rotation.y = atan2(-to_c.x, -to_c.z)
 		n.set_meta("in_group", true)
+		n.set_meta("idle_anim", "dung_noi" if i == 0 else "dung")   # một người đang kể, những người khác nghe
+		_walk_anim(n, false)
 		members.append(n)
 	groups.append(members)
 
@@ -2098,7 +2395,7 @@ func _move_walkers(delta: float) -> void:
 		var n: StaticBody3D = wk["node"]
 		if float(wk["wait"]) > 0.0:
 			wk["wait"] = float(wk["wait"]) - delta
-			town.animate_walk(n.get_meta("parts", {}), 0.0, false)
+			_walk_anim(n, false)
 			if float(wk["wait"]) <= 0.0 and not n.visible:
 				_set_active(n, true)  # đi ra khỏi quán
 			continue
@@ -2121,7 +2418,7 @@ func _move_walkers(delta: float) -> void:
 		n.position += dir.normalized() * float(wk["speed"]) * delta
 		n.rotation.y = atan2(-dir.x, -dir.z)
 		wk["phase"] = float(wk.get("phase", 0.0)) + delta * float(wk["speed"]) * 5.0
-		town.animate_walk(n.get_meta("parts", {}), float(wk["phase"]), true)
+		_walk_anim(n, true, float(wk["speed"]), float(wk["phase"]))
 	for rb in robbers:
 		var rn: Node3D = rb["node"]
 		var d2: Vector3 = rb["target"] - rn.position
@@ -2131,7 +2428,7 @@ func _move_walkers(delta: float) -> void:
 		rn.position += d2.normalized() * float(rb["speed"]) * delta
 		rn.rotation.y = atan2(-d2.x, -d2.z)
 		rb["phase"] = float(rb.get("phase", 0.0)) + delta * 9.0
-		town.animate_walk(rn.get_meta("parts", {}), float(rb["phase"]), true)
+		_walk_anim(rn, true, float(rb["speed"]), float(rb["phase"]))
 
 
 ## Trong tầm 3 m của trấn lột thì bị trấn 5% tiền mặt (mỗi tên một lần mỗi đêm)
@@ -2298,7 +2595,7 @@ func _update_site(delta: float) -> void:
 	else:
 		patrol_guard.position += dir.normalized() * 1.6 * delta
 		patrol_phase += delta * 8.0
-		town.animate_walk(patrol_guard.get_meta("parts", {}), patrol_phase, true)
+		_walk_anim(patrol_guard, true, 1.6, patrol_phase)
 		var want: float = atan2(-dir.x, -dir.z)
 		patrol_guard.rotation.y = lerp_angle(patrol_guard.rotation.y, want, minf(1.0, delta * 4.0))
 	# phát hiện
