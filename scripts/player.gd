@@ -733,8 +733,8 @@ func _update_pick(delta: float) -> void:
 	var near_w: Vector3 = _pick_xf.origin + (Vector3(global_position.x, _pick_xf.origin.y, global_position.z) - _pick_xf.origin).normalized() * 0.11
 	var grip_c: Vector3 = inv * (near_w + Vector3.UP * 0.012)
 	var lie: Basis = inv.basis * _pick_xf.basis * Basis(Vector3.RIGHT, -PI / 2.0)
-	var hold_r: Vector3 = DOC_POS + Vector3(0.138, -0.165, -0.014)
-	var hold_l: Vector3 = DOC_POS + Vector3(-0.138, -0.165, -0.014)
+	var hd: Array = _doc_hand(RDOC_POS, Basis.from_euler(RDOC_ROT))
+	var hold_r: Vector3 = hd[0]
 	var idle_r: Vector3 = Vector3(ARM_IDLE_POS.x, ARM_IDLE_POS.y, ARM_IDLE_POS.z)
 	var idle_rr: Vector3 = ARM_IDLE_ROT
 	var idle_l: Vector3 = Vector3(-ARM_IDLE_POS.x, ARM_IDLE_POS.y, ARM_IDLE_POS.z)
@@ -756,17 +756,14 @@ func _update_pick(delta: float) -> void:
 	rr = Quaternion.from_euler(idle_rr).slerp(Quaternion(rb.orthonormalized()), a)
 	var lift: Vector3 = up_c * 0.06 * _smooth((tt - PICK_GRAB) / 0.12) * (1.0 - c)
 	rp = rp.lerp(hold_r, c) + lift
-	rr = rr.slerp(Quaternion.from_euler(DOC_ROT_R), c)
-	lp = idle_l.lerp(hold_l, _smooth((tt - 0.95) / 0.45))
-	lr = Quaternion.from_euler(idle_lr).slerp(Quaternion.from_euler(DOC_ROT_L), _smooth((tt - 0.95) / 0.45))
-	doc_p = center_c.lerp(DOC_POS, c) + lift
-	doc_r = Quaternion(lie.orthonormalized()).slerp(Quaternion.from_euler(DOC_ROT), c)
+	rr = rr.slerp(hd[1], c)
+	doc_p = center_c.lerp(RDOC_POS, c) + lift
+	doc_r = Quaternion(lie.orthonormalized()).slerp(Quaternion.from_euler(RDOC_ROT), c)
 	arm_r.position = rp
 	arm_r.rotation = rr.get_euler()
 	wrist.position = lp
 	wrist.rotation = lr.get_euler()
 	_set_pose(arm_r, "kep" if tt > PICK_GRAB - 0.08 else "tha_long")
-	_set_pose(wrist, "kep" if tt > 1.1 else "tha_long")
 	var grabbed: bool = tt >= PICK_GRAB
 	if doc_node != null:
 		doc_node.visible = grabbed
@@ -799,6 +796,23 @@ func _update_pick(delta: float) -> void:
 
 const DOC_POS: Vector3 = Vector3(0.0, -0.015, -0.43)
 const DOC_ROT: Vector3 = Vector3(-0.12, 0.0, 0.0)
+# Cầm giấy tờ bằng TAY PHẢI như các vật khác: tờ giấy dựng nghiêng ở góc dưới bên phải,
+# mép trên ngả ra xa, mặt chữ hơi quay vào giữa -> thấy đang cầm nhưng không che tầm nhìn.
+var RDOC_POS: Vector3 = Vector3(0.3, -0.27, -0.5)
+var RDOC_ROT: Vector3 = Vector3(-1.0, -0.62, 0.0)
+var RDOC_GRIP: Vector3 = Vector3(0.098, -0.06, 0.0)   # chỗ ngón cái + trỏ kẹp: mép phải, nửa dưới tờ giấy
+
+
+## Tư thế tay phải khi kẹp mép giấy đang cầm: [vị trí tay, quaternion tay]. Cẳng tay chỉ ngược về vai,
+## mu bàn tay quay ra ngoài (phía mép giấy), ngón cái ở mặt trước tờ giấy.
+func _doc_hand(doc_p: Vector3, doc_b: Basis) -> Array:
+	var g: Vector3 = doc_p + doc_b * RDOC_GRIP
+	var shoulder: Vector3 = Vector3(0.26, -0.45, 0.1)
+	var z: Vector3 = (shoulder - g).normalized()
+	var x: Vector3 = (doc_b.x).cross(z).normalized()
+	var y: Vector3 = z.cross(x).normalized()
+	var hb: Basis = Basis(x, y, z)
+	return [g - hb * GRIP_POS, Quaternion(hb.orthonormalized())]
 const HOLD_POS: Vector3 = Vector3(0.2, -0.2, -0.42)      # tay phải cầm đồ
 const HOLD_ROT: Vector3 = Vector3(0.25, 0.3, -1.35)
 const MOUTH_POS: Vector3 = Vector3(0.05, -0.12, -0.2)    # đưa lên miệng
@@ -838,7 +852,6 @@ func _update_arms(delta: float) -> void:
 		pose_l = "cao"
 	elif doc_kind != "":
 		pose_r = "kep"
-		pose_l = "kep"
 	elif held_id != "":
 		pose_r = str(HOLD_MODELS.get(held_id, ["", 1.0, "kep"])[2])
 	if watch_raised and dig_time < 0.0 and doc_kind == "":
@@ -861,12 +874,11 @@ func _update_arms(delta: float) -> void:
 				var mrot: Vector3 = MOUTH_ROT + (Vector3(0.6, 0, 0) if use_kind == "drink" else Vector3.ZERO)
 				pos = pos.lerp(MOUTH_POS + Vector3(0, chew, 0), _w_use)
 				rot = rot.lerp(mrot, _w_use)
-		# hai tay cầm giấy tờ ở hai mép dưới
-		if _w_doc > 0.001:
-			var dp: Vector3 = DOC_POS + Vector3(0.138 * side, -0.165, -0.014)
-			var dr: Vector3 = DOC_ROT_R if side > 0.0 else DOC_ROT_L
-			pos = pos.lerp(dp + Vector3(0, breathe, 0), _w_doc)
-			rot = Quaternion.from_euler(rot).slerp(Quaternion.from_euler(dr), _w_doc).get_euler()
+		# tay phải kẹp mép giấy tờ ở góc dưới phải (tay trái để tự do)
+		if side > 0.0 and _w_doc > 0.001:
+			var hd: Array = _doc_hand(RDOC_POS + bob, Basis.from_euler(RDOC_ROT))
+			pos = pos.lerp((hd[0] as Vector3) + Vector3(0, breathe, 0), _w_doc)
+			rot = Quaternion.from_euler(rot).slerp(hd[1], _w_doc).get_euler()
 		# bới: hai bàn tay thay nhau cào xuống đụn
 		if _w_dig > 0.001:
 			var t: float = maxf(dig_time, 0.0)
@@ -884,4 +896,6 @@ func _update_arms(delta: float) -> void:
 		arm.position = pos
 		arm.rotation = rot
 	if doc_node != null and pick_time < 0.0:
-		doc_node.position = DOC_POS + Vector3(0, breathe, 0)
+		var bob_r: Vector3 = Vector3(sin(_bob_t) * 0.012, -absf(cos(_bob_t)) * 0.016, 0.0) * _bob_amp
+		doc_node.position = RDOC_POS + bob_r + Vector3(0, breathe, 0)
+		doc_node.rotation = RDOC_ROT
