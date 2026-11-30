@@ -124,7 +124,9 @@ static func den_am_tran(root: Node3D, pos: Vector3, energy: float, color: Color,
 	return l
 
 
-## Nhân vật động: không tham gia nướng GI (chỉ nhận ánh sáng gián tiếp).
+## Nhân vật, tay người chơi: không tham gia GI (vẫn NHẬN ánh sáng gián tiếp).
+## Không dùng GI_MODE_DYNAMIC: chế độ đó bắt VoxelGI voxel hoá lại từng người có xương mỗi khung hình
+## -> 36 người làm văn phòng tụt từ 130 xuống 30 FPS.
 static func loai_khoi_gi(n: Node) -> void:
 	for mi in n.find_children("*", "GeometryInstance3D", true, false):
-		(mi as GeometryInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+		(mi as GeometryInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
