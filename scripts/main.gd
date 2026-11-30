@@ -2600,6 +2600,7 @@ func _say(speaker: String, text: String, next: Callable, vid: String = "") -> vo
 
 func _show_intro() -> void:
 	in_room = true
+	_dang_ngoi = false
 	_intro_light(env_vp)
 	intro_took_report = false
 	hud.show_panels(false)
@@ -2625,6 +2626,7 @@ func _intro_light(e: Environment) -> void:
 		return
 	world_env.environment = e
 	intro_trong_nha = true
+	player.can_jump = false
 	sun.light_energy = 2.4
 	sun.light_color = Color(1.0, 0.9, 0.76)
 	sun.light_volumetric_fog_energy = 1.5
@@ -2747,7 +2749,13 @@ const BAO_CAO_TREN_BAN: Vector3 = Vector3(0.95, 0.772, -1.06)
 var boss_report: StaticBody3D
 
 
+var _dang_ngoi: bool = false
+
+
 func _intro_ngoi_xuong() -> void:
+	if _dang_ngoi or player.seated:
+		return
+	_dang_ngoi = true
 	var seat: Vector3 = BOSS_ORIGIN + GHE_KHACH
 	player.walk_path([BOSS_ORIGIN + Vector3(0.35, 0, 0.55)], func():
 		var to: Vector3 = BOSS_ORIGIN + Vector3(0, 0, -2.2) - seat
@@ -2803,6 +2811,8 @@ func _intro_boss_4() -> void:
 
 
 func _intro_paper_task() -> void:
+	if not player.seated and not player.busy:
+		_intro_ngoi_xuong()
 	hud.set_hint("Nhìn: chuột  ·  Nhận giấy: E")
 	hud.set_objective("Nhìn tờ giấy giám đốc vừa đẩy tới và bấm E để nhận")
 	boss_paper.set_meta("interact", "paper")
@@ -2826,9 +2836,11 @@ func _intro_end() -> void:
 
 func _intro_end_mid() -> void:
 	intro_trong_nha = false
+	player.can_jump = true
 	world_env.environment = env
 	_apply_time()
 	player.stand_up()
+	_dang_ngoi = false
 	if boss_report != null:
 		boss_report.visible = false
 	player.hold_document("")

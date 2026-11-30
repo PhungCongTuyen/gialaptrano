@@ -385,7 +385,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 			dir_in.x += 1.0
 		sprint = Input.is_physical_key_pressed(KEY_SHIFT)
-		jump = Input.is_physical_key_pressed(KEY_SPACE)
+		jump = can_jump and Input.is_physical_key_pressed(KEY_SPACE)
 	crouching = (not locked) and not seated and Input.is_physical_key_pressed(KEY_CTRL)
 	var cam_h: float = 0.7
 	if seated:
@@ -605,6 +605,8 @@ const SEAT_CAM_Y: float = 0.28        # mắt khi ngồi ghế khách ~1,15 m
 const REACH_ROT: Vector3 = Vector3(-0.62, 0.18, -0.12)   # tay phải úp xuống, ngón chúc về trước để nhón giấy
 var busy: bool = false
 var seated: bool = false
+var can_jump: bool = true             # tắt trong intro: Space dùng để bỏ qua thoại
+const STAND_Y: float = 0.875          # tâm capsule khi đứng trên sàn (cao 1,75 m)
 var pick_time: float = -1.0
 var pick_dir: int = 1                 # 1 = nhặt lên, -1 = đặt xuống
 var _pick_len: float = 1.5
@@ -664,7 +666,7 @@ func walk_path(pts: Array, cb: Callable = Callable()) -> void:
 	var cur: Vector3 = global_position
 	var yaw: float = rotation.y
 	for p in pts:
-		var q: Vector3 = Vector3((p as Vector3).x, cur.y, (p as Vector3).z)
+		var q: Vector3 = Vector3((p as Vector3).x, (p as Vector3).y + STAND_Y, (p as Vector3).z)   # luôn bám sàn
 		var d: float = cur.distance_to(q)
 		var want: float = atan2(-(q - cur).x, -(q - cur).z)
 		var to_yaw: float = yaw + wrapf(want - yaw, -PI, PI)
@@ -685,7 +687,7 @@ func sit_at(pos: Vector3, yaw: float, look_pitch: float = -0.12, cb: Callable = 
 	seated = true
 	busy = true
 	var tw: Tween = create_tween().set_parallel(true)
-	tw.tween_property(self, "global_position", Vector3(pos.x, global_position.y, pos.z), 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "global_position", Vector3(pos.x, pos.y + STAND_Y, pos.z), 0.7).set_trans(Tween.TRANS_SINE)
 	tw.tween_method(func(v: float): rotation.y = v, rotation.y, rotation.y + wrapf(yaw - rotation.y, -PI, PI), 0.7).set_trans(Tween.TRANS_SINE)
 	tw.tween_method(set_pitch, pitch, look_pitch, 0.9).set_trans(Tween.TRANS_SINE)
 	tw.chain().tween_callback(func():
