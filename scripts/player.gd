@@ -575,6 +575,12 @@ static func build_doc_visual(kind: String) -> Node3D:
 		lb.modulate = Color(0.08, 0.14, 0.32)
 		lb.font_size = 40
 	else:
+		# giấy A4 (0,21 x 0,297 m): chữ nhỏ, căn từ mép trên xuống, lề 1,5 cm mỗi bên để không tràn ra ngoài
+		lb.font_size = 24
+		lb.width = 430          # 430 px x 0.00042 = 0,18 m
+		lb.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		lb.position = Vector3(0, 0.13, 0.0035)
+		lb.line_spacing = -2.0
 		lb.text = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nQUYẾT ĐỊNH\nV/v chấm dứt hợp đồng lao động\n\nĐiều 1. Chấm dứt hợp đồng lao động đối với nhân viên kể từ ngày ký.\nLý do: cơ cấu lại nhân sự, ứng dụng hệ thống AI.\n\nGIÁM ĐỐC"
 	doc_node.add_child(lb)
 	if kind == "paper":
@@ -583,7 +589,7 @@ static func build_doc_visual(kind: String) -> Node3D:
 		stamp.font_size = 160
 		stamp.pixel_size = 0.0004
 		stamp.modulate = Color(0.85, 0.1, 0.1, 0.8)
-		stamp.position = Vector3(0.05, -0.105, 0.004)
+		stamp.position = Vector3(0.0, -0.088, 0.004)   # con dấu đè lên chữ ký dưới chữ GIÁM ĐỐC
 		doc_node.add_child(stamp)
 	for mi in doc_node.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
