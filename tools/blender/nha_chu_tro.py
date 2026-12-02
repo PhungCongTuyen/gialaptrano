@@ -95,9 +95,9 @@ def quad_xz(b, x0, x1, z0, z1, y, u_m=None, v_m=None, flip=False):
 
 def phao(b, z, y0, nho, rong=W, x=0.0):
     """gờ phào chia tầng: 3 bậc nhô ra dần"""
-    box(b, (x, y0 - nho * 0.35, z - 0.12), (rong, nho * 0.7, 0.1))
-    box(b, (x, y0 - nho * 0.6, z - 0.04), (rong, nho * 1.2, 0.08))
-    box(b, (x, y0 - nho * 0.85, z + 0.04), (rong, nho * 1.7, 0.08))
+    box(b, (x, y0 - nho * 0.35, z - 0.12), (rong - 0.02, nho * 0.7, 0.1))
+    box(b, (x, y0 - nho * 0.6, z - 0.04), (rong, nho * 1.2, 0.081))
+    box(b, (x, y0 - nho * 0.85, z + 0.041), (rong + 0.02, nho * 1.7, 0.08))
 
 
 def con_tien(b, x, y, z0, h):
@@ -110,9 +110,10 @@ def la_chop(b, frame, x0, x1, z0, z1, y, buoc=0.075):
     """cánh cửa chớp: khung + các lá sách nghiêng"""
     box(frame, ((x0 + x1) / 2, y, z1 - 0.04), (x1 - x0, 0.05, 0.08))
     box(frame, ((x0 + x1) / 2, y, z0 + 0.06), (x1 - x0, 0.05, 0.12))
-    box(frame, (x0 + 0.03, y, (z0 + z1) / 2), (0.06, 0.05, z1 - z0))
-    box(frame, (x1 - 0.03, y, (z0 + z1) / 2), (0.06, 0.05, z1 - z0))
-    box(frame, ((x0 + x1) / 2, y, (z0 + z1) / 2), (x1 - x0, 0.05, 0.06))   # đố ngang giữa
+    # khung đứng dày hơn 4 mm để mặt không trùng khung ngang ở góc (tránh nhấp nháy)
+    box(frame, (x0 + 0.03, y, (z0 + z1) / 2), (0.06, 0.054, z1 - z0))
+    box(frame, (x1 - 0.03, y, (z0 + z1) / 2), (0.06, 0.054, z1 - z0))
+    box(frame, ((x0 + x1) / 2, y, (z0 + z1) / 2), (x1 - x0 - 0.12, 0.046, 0.06))   # đố ngang giữa
     z = z0 + 0.14
     while z < z1 - 0.1:
         if abs(z - (z0 + z1) / 2) > 0.05:
@@ -242,8 +243,9 @@ def nha_chu_tro():
     kem = p.bm("VuaKem", bevel=0.01)
 
     # ---------------- thân nhà: hai tường hồi (xi măng, lộ ra khi nhà bên thấp hơn), tường sau, sàn mái
-    box(xm, (-HW + 0.1, DEP / 2, F3 / 2), (0.2, DEP, F3))
-    box(xm, (HW - 0.1, DEP / 2, F3 / 2), (0.2, DEP, F3))
+    # tường hồi bắt đầu sau trụ áp tường (y = 0,3) để mặt ngoài không trùng mặt trụ (tránh nhấp nháy)
+    box(xm, (-HW + 0.1, (0.3 + DEP) / 2, F3 / 2), (0.2, DEP - 0.3, F3))
+    box(xm, (HW - 0.1, (0.3 + DEP) / 2, F3 / 2), (0.2, DEP - 0.3, F3))
     box(xm, (0, DEP - 0.1, F3 / 2), (W, 0.2, F3))
     box(xm, (0, DEP / 2, F3 + 0.08), (W, DEP, 0.16))
 
@@ -259,9 +261,9 @@ def nha_chu_tro():
     IN = 6.4
     XI = HW - 0.35                               # mặt trong tường hồi
     tt = p.bm("TuongTrong")
-    box(tt, (-0.45, IN + 0.1, 1.75), (2.6, 0.2, 3.5))                       # tường sau (trái cửa bếp)
-    box(tt, (1.25, IN + 0.1, 1.75), (1.0, 0.2, 3.5))
-    box(tt, (0.45, IN + 0.1, 2.9), (0.8, 0.2, 1.2))                          # lanh tô cửa bếp
+    box(tt, (-0.85, IN + 0.1, 1.75), (1.8, 0.2, 3.5))                       # tường sau (trái cửa bếp)
+    box(tt, (1.3, IN + 0.1, 1.75), (0.9, 0.2, 3.5))
+    box(tt, (0.45, IN + 0.1, 2.9), (0.8, 0.2, 1.2))                          # lanh tô cửa bếp (không chồng hai mảng tường)
     quad_uv(p.bm("NenToi"), [(0.05, IN + 0.3, 0.0), (0.85, IN + 0.3, 0.0), (0.85, IN + 0.3, 2.3), (0.05, IN + 0.3, 2.3)])   # bếp tối phía sau
     box(tt, (-XI - 0.05, IN / 2 + 0.3, 1.75), (0.1, IN, 3.5))
     box(tt, (XI + 0.05, IN / 2 + 0.3, 1.75), (0.1, IN, 3.5))
@@ -272,7 +274,7 @@ def nha_chu_tro():
     phao_trong = p.bm("VuaKem")
     box(phao_trong, (0, IN / 2 + 0.3, 3.36), (2 * XI, 0.06, 0.08))
     gh = p.bm("GachHoa")
-    quad_uv(gh, [(-XI, 0.3, 0.01), (XI, 0.3, 0.01), (XI, IN + 0.3, 0.01), (-XI, IN + 0.3, 0.01)],
+    quad_uv(gh, [(-XI, 0.3, 0.025), (XI, 0.3, 0.025), (XI, IN + 0.3, 0.025), (-XI, IN + 0.3, 0.025)],
             ((0, 0), (2 * XI / 0.4, 0), (2 * XI / 0.4, IN / 0.4), (0, IN / 0.4)))
     box(p.bm("GoNau"), (-XI + 0.01, IN / 2 + 0.3, 0.06), (0.02, IN, 0.12))   # len chân tường gỗ
     box(p.bm("GoNau"), (XI - 0.01, 1.4, 0.06), (0.02, 2.2, 0.12))
@@ -516,7 +518,6 @@ def nha_chu_tro():
 
     # ---------------- MÁI: tường chắn mái có trụ trang trí + tầng cơi nới lùi vào trong
     phao(kem, F3, 0.0, 0.3)
-    quad_xz(vv, -HW + TR, HW - TR, F3, F3 + 0.95, FW - 0.1, 2.0, 2.0)
     box(vv, (0, FW - 0.0, F3 + 0.475), (W - 2 * TR, 0.2, 0.95))
     box(kem, (0, FW - 0.05, F3 + 1.0), (W, 0.34, 0.1))
     for sd in (-1, 1):
@@ -528,10 +529,10 @@ def nha_chu_tro():
     # tầng cơi nới: tường xi măng, cửa đi + cửa sổ nhôm kính, mái tôn đua ra sân thượng
     LUI = 2.4
     H4 = 2.7
-    box(xm, (0, (LUI + DEP) / 2, F3 + H4 / 2 + 0.16), (W - 0.2, DEP - LUI, H4))
-    quad_uv(p.bm("KinhToi"), [(0.4, LUI - 0.01, F3 + 0.2), (1.2, LUI - 0.01, F3 + 0.2), (1.2, LUI - 0.01, F3 + 2.2), (0.4, LUI - 0.01, F3 + 2.2)])
-    box(p.bm("SatDen"), (0.8, LUI - 0.02, F3 + 1.2), (0.84, 0.03, 2.04))
-    quad_uv(p.bm("KinhToi"), [(-1.6, LUI - 0.01, F3 + 1.0), (-0.4, LUI - 0.01, F3 + 1.0), (-0.4, LUI - 0.01, F3 + 2.0), (-1.6, LUI - 0.01, F3 + 2.0)])
+    box(xm, (0, (LUI + DEP) / 2, F3 + H4 / 2 + 0.16), (W - 0.4, DEP - LUI, H4))
+    quad_uv(p.bm("KinhToi"), [(0.4, LUI - 0.025, F3 + 0.2), (1.2, LUI - 0.025, F3 + 0.2), (1.2, LUI - 0.025, F3 + 2.2), (0.4, LUI - 0.025, F3 + 2.2)])
+    box(p.bm("SatDen"), (0.8, LUI - 0.04, F3 + 1.2), (0.84, 0.03, 2.04))
+    quad_uv(p.bm("KinhToi"), [(-1.6, LUI - 0.025, F3 + 1.0), (-0.4, LUI - 0.025, F3 + 1.0), (-0.4, LUI - 0.025, F3 + 2.0), (-1.6, LUI - 0.025, F3 + 2.0)])
     for zz in (1.0, 1.5, 2.0):
         box(p.bm("SatXanh"), (-1.0, LUI - 0.04, F3 + zz), (1.25, 0.02, 0.02))
     ton = p.bm("Ton", solid=0.006)

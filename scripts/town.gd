@@ -367,7 +367,7 @@ func _nha_fix(n: Node) -> void:
 func _nha_mat(nm: String, goc: Material) -> Material:
 	var t: StandardMaterial3D = null
 	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
-		"TuongTrong": ["xi_mang", 2.5, 0.9], "TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
+		"TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
 	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE]}
 	if tri.has(nm):
 		var e: Array = tri[nm]
@@ -410,6 +410,11 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		t.albedo_color = Color(0.1, 0.12, 0.13)
 		t.roughness = 0.06
 		t.metallic_specular = 0.8
+	elif nm == "TuongTrong":
+		# tường trong nhà quét vôi vàng nhạt, phẳng sạch (không vệt bẩn như mặt ngoài)
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.93, 0.86, 0.66)
+		t.roughness = 0.92
 	elif nm == "LaBui":
 		t = StandardMaterial3D.new()
 		t.albedo_texture = load(NHA_TEX + "la_bui.png")
