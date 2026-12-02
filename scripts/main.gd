@@ -501,7 +501,7 @@ const BUILDINGS: Array = [
 	{"r": [0, 0, 122, 130], "c": Color(0.0, 0.64, 0.91), "h": 7.0, "side": "e", "kind": "", "sign": ""},
 	{"r": [0, 147, 123, 268], "c": Color(0.13, 0.69, 0.3), "h": 5.0, "side": "e", "kind": "food", "sign": "QUÁN ĂN", "label": "Vào quán ăn"},
 	{"r": [0, 289, 128, 425], "c": Color(0.85, 0.7, 0.2), "h": 6.0, "side": "e", "kind": "jewelry_shop", "sign": "TIỆM VÀNG BẠC", "label": "Tiệm vàng bạc (mua bán trang sức)"},
-	{"r": [0, 447, 128, 577], "c": Color(0.0, 0.64, 0.91), "h": 6.5, "side": "e", "kind": "", "sign": ""},
+	{"r": [0, 447, 128, 577], "c": Color(0.0, 0.64, 0.91), "h": 6.5, "side": "e", "kind": "photo", "sign": "", "label": "Quán photocopy"},
 	{"r": [0, 597, 129, 720], "c": Color(0.64, 0.29, 0.64), "h": 6.0, "side": "e", "kind": "door_old", "sign": "NHÀ MÌNH", "label": "Vào nhà"},
 	{"r": [275, 0, 422, 127], "c": Color(1.0, 0.5, 0.15), "h": 5.0, "side": "s", "kind": "casino", "sign": "ĐỎ ĐEN", "label": "Chỗ đỏ đen (mở từ 14:00)"},
 	{"r": [458, 0, 603, 127], "c": Color(0.93, 0.11, 0.14), "h": 7.0, "side": "s", "kind": "creditor", "sign": "NHÀ CHỦ NỢ", "label": "Nhà chủ nợ (trả nợ)"},
@@ -637,6 +637,8 @@ const BLOCK_SPECS: Dictionary = {
 	"creditor": {"sign": "CẦM ĐỒ • CHO VAY", "sub": "Giải ngân nhanh trong ngày", "sign_bg": Color(0.12, 0.12, 0.14), "sign_fg": Color(1, 0.8, 0.2), "front": "gate", "floors": 3},
 	"casino": {"sign": "CLB BIDA • GIẢI TRÍ", "sub": "Mở cửa từ 14h", "sign_bg": Color(0.25, 0.05, 0.1), "sign_fg": Color(1, 0.3, 0.3), "front": "shop", "floors": 2},
 	"door_new": {"sign": "CHO THUÊ NHÀ", "sub": "Nhà rộng - LH: 0912 xxx xxx", "sign_bg": Color(0.85, 0.1, 0.1), "sign_fg": Color(1, 1, 1), "front": "gate", "floors": 3},
+	# quán photocopy: căn đầu dãy phía nam (cạnh khe có bụi cây thứ hai), tầng trệt mở, đi thẳng vào
+	"photo": {"main_i": 0, "main_model": "res://models/nha/quan_photo.glb", "main_rong": 4.4, "main_kieu": "photo", "di_vao": true},
 	# nhà cấp 4 mình thuê (model riêng, một tầng); bên trái: nhà bà chủ trọ
 	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
 		"trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2,
@@ -679,6 +681,12 @@ func _map_building(b: Dictionary) -> void:
 		return
 	var root: Node3D = info["root"]
 	var dl: Vector3 = info["door_local"]
+	if bool(spec.get("di_vao", false)):
+		# quán mở: không có vùng bấm cửa, khách đi thẳng vào
+		door_spots[kind] = {"pos": root.to_global(Vector3(dl.x, 1.0, dl.z + 1.5)), "yaw": yaw + PI}
+		if kind == "photo":
+			_dung_quan_photo(info)
+		return
 	# vùng tương tác vô hình ngay mặt tiền căn chính
 	var door: StaticBody3D = StaticBody3D.new()
 	var cs: CollisionShape3D = CollisionShape3D.new()
@@ -1085,6 +1093,8 @@ func _gan_than_nguoi_choi() -> void:
 		_npc_nhin(bui_nguoi, true)
 	if bui_nguoi2 != null:
 		_npc_nhin(bui_nguoi2, true)
+	if chu_photo != null:
+		_npc_nhin(chu_photo, true)
 
 
 ## Hoạt ảnh đi / đứng cho người ngoài phố (MPFB thì đổi clip, người khối cũ thì vung tay chân).
@@ -2485,6 +2495,7 @@ func _lich_ba_nam(h: int) -> Array:
 ## Cửa xếp, tivi, đèn nhà bà theo giờ: mở 6h-20h; tivi bật khi bà ngồi trong nhà; đèn bật khi trời tối.
 func _cap_nhat_nha_ba(h: int) -> void:
 	_cap_nhat_den_nha_minh(h)
+	_cap_nhat_quan_photo(h)
 	if nha_ba.is_empty():
 		return
 	var n: Node3D = nha_ba["node"]
@@ -2512,6 +2523,139 @@ func _cap_nhat_nha_ba(h: int) -> void:
 				mi.set_surface_override_material(i, dm)
 	var den: OmniLight3D = n.get_meta("den")
 	den.visible = mo and (h >= 17 or h < 7)
+
+
+# ---------------------------------------------------------------- quán photocopy
+
+var quan_photo: Dictionary = {}
+var chu_photo: Node3D = null
+const PHOTO_MO: int = 7
+const PHOTO_DONG: int = 21
+
+
+## Chị Thảo chủ quán đứng sau quầy kính, quay mặt ra cửa; biển chữ A trên vỉa hè trước quán.
+func _dung_quan_photo(info: Dictionary) -> void:
+	quan_photo = info
+	var root: Node3D = info["root"]
+	var p: Vector3 = root.to_global(info["chu"])
+	var ra: Vector3 = root.global_transform.basis * Vector3(0, 0, 1)     # hướng ra phố
+	var yaw: float = atan2(-ra.x, -ra.z)
+	var b: StaticBody3D = StaticBody3D.new()
+	add_child(b)
+	b.global_position = p
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var sh: CapsuleShape3D = CapsuleShape3D.new()
+	sh.radius = 0.24
+	sh.height = 1.6
+	cs.shape = sh
+	cs.position = Vector3(0, 0.8, 0)
+	b.add_child(cs)
+	chu_photo = _npc(b, "chu_photo", Vector3.ZERO, yaw, "dung")
+	if chu_photo == null:
+		chu_photo = _npc(b, "pho_nu_8", Vector3.ZERO, yaw, "dung")
+	b.set_meta("npc_name", "Chị Thảo")
+	b.set_meta("npc_role", "chủ quán photo")
+	_mark(b, "photo_chu", "Nói chuyện với chị Thảo (quán photo)")
+	if chu_photo != null:
+		b.set_meta("vien", chu_photo)
+	info["than_chu"] = b
+	# biển chữ A trên vỉa hè, lệch sang phải cửa
+	var sp: String = "res://models/nha/standee_photo.glb"
+	if ResourceLoader.exists(sp):
+		var st: Node3D = (load(sp) as PackedScene).instantiate()
+		root.add_child(st)
+		var l: Vector3 = info["local"]
+		st.position = Vector3(l.x + float(info["rong"]) / 2.0 - 0.7, 0, l.z + 1.1)
+		st.rotation.y = 0.35
+		town._nha_fix(st)
+		_hop_vc_nho(root, st.position + Vector3(0, 0.5, 0), Vector3(0.62, 1.0, 0.62))
+
+
+func _hop_vc_nho(root: Node3D, pos: Vector3, size: Vector3) -> void:
+	var b: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	b.add_child(cs)
+	b.position = pos
+	root.add_child(b)
+
+
+## Giờ mở cửa 7h - 21h: cửa cuốn kéo lên, đèn sáng, chị Thảo đứng quầy; ngoài giờ cửa cuốn hạ.
+func _cap_nhat_quan_photo(h: int) -> void:
+	if quan_photo.is_empty():
+		return
+	var mo: bool = h >= PHOTO_MO and h < PHOTO_DONG
+	if quan_photo.get("mo", null) == mo:
+		return
+	quan_photo["mo"] = mo
+	var n: Node3D = quan_photo["node"]
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			var nm: String = m.resource_name if m != null else ""
+			if nm == "CuaCuonMo" or nm == "CuaCuonDong":
+				var hien: bool = mo if nm == "CuaCuonMo" else not mo
+				mi.set_surface_override_material(i, null if hien else _mat_an())
+			elif nm == "DenTuyp":
+				var dm: StandardMaterial3D = StandardMaterial3D.new()
+				dm.albedo_color = Color(0.92, 0.96, 1.0) if mo else Color(0.6, 0.6, 0.6)
+				dm.emission_enabled = mo
+				dm.emission = Color(0.92, 0.96, 1.0)
+				dm.emission_energy_multiplier = 2.2
+				mi.set_surface_override_material(i, dm)
+	for d in quan_photo["den"]:
+		(d as OmniLight3D).visible = mo
+	var cua: StaticBody3D = quan_photo["cua_cuon"]
+	for c in cua.get_children():
+		(c as CollisionShape3D).disabled = mo
+	if quan_photo.has("than_chu"):
+		var b: StaticBody3D = quan_photo["than_chu"]
+		b.visible = mo
+		for c in b.get_children():
+			if c is CollisionShape3D:
+				(c as CollisionShape3D).disabled = not mo
+
+
+const PHOTO_CHAO: Array = [
+	"Em cần photo gì không? Giấy tờ để đây chị làm cho, nhanh lắm.",
+	"Hôm nay đông khách quá, sinh viên in đề cương ôn thi cả sáng.",
+	"Máy photo bên kia lại kẹt giấy, chiều thợ mới qua sửa.",
+	"In màu thì đợi chị tí, máy in ảnh thẻ đang chạy.",
+	"Em ở dãy bên kia đúng không? Chị hay thấy em đi qua.",
+]
+
+
+## Nói chuyện với chị Thảo. Chỗ "hỏi việc" là đầu mối nhiệm vụ sau này (_nhiem_vu_photo).
+func _noi_chu_photo() -> void:
+	var g = GameState
+	if chu_photo != null:
+		var ap: AnimationPlayer = chu_photo.get_meta("anim") if chu_photo.has_meta("anim") else null
+		if ap != null and ap.has_animation("dung_noi"):
+			ap.play("dung_noi", 0.3)
+	var cau: String
+	if not g.flags.has("photo_da_gap"):
+		g.flags["photo_da_gap"] = g.day
+		cau = "Chào em! Chị là Thảo, mở quán photo này cũng chục năm rồi. Cần in ấn, photo, ép plastic gì cứ qua chị nhé, hàng xóm chị lấy giá rẻ."
+	else:
+		cau = str(PHOTO_CHAO[g.rng.randi_range(0, PHOTO_CHAO.size() - 1)])
+	hud.show_menu("Chị Thảo (chủ quán photo)", cau, [
+		{"label": "Hỏi xem có việc gì làm", "cb": _nhiem_vu_photo},
+		{"label": "Thôi, em chào chị", "cb": _xong_chu_photo}])
+
+
+## Đầu mối nhiệm vụ của quán photo (sẽ bổ sung sau): hiện chỉ có lời hẹn.
+func _nhiem_vu_photo() -> void:
+	_say("Chị Thảo (chủ quán photo)", "Việc thì chị đang có mấy đầu việc cần người chạy giúp, mà chưa sắp xếp xong. Vài hôm nữa em ghé, chị nói cụ thể nhé.", _xong_chu_photo, "")
+
+
+func _xong_chu_photo() -> void:
+	if chu_photo != null:
+		var ap: AnimationPlayer = chu_photo.get_meta("anim") if chu_photo.has_meta("anim") else null
+		if ap != null and ap.has_animation("dung"):
+			ap.play("dung", 0.4)
 
 
 ## Đèn tuýp trên cửa nhà mình: bật từ 18h đến sáng.
@@ -4214,6 +4358,8 @@ func _on_interact(t: Node) -> void:
 			_ngo_bui_cay()
 		"bui_cay2":
 			_ngo_bui_cay2()
+		"photo_chu":
+			_noi_chu_photo()
 		"jewelry_shop":
 			_menu_jewelry("")
 		"site_gate":

@@ -263,7 +263,7 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 	for i in n:
 		widths[i] = float(widths[i]) / total * L
 	var kind: String = str(spec.get("kind", ""))
-	var main_i: int = n / 2
+	var main_i: int = clampi(int(spec.get("main_i", n / 2)), 0, n - 1)
 	# căn bên trái căn chính (nhìn từ phố) dựng bằng model riêng có bề ngang cố định
 	var trai_i: int = main_i - 1 if spec.has("trai_model") and main_i >= 1 and ResourceLoader.exists(str(spec["trai_model"])) else -1
 	# căn chính dựng bằng model riêng (nhà cấp 4 nhân vật thuê) cũng có bề ngang cố định
@@ -316,7 +316,10 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 			_nha_ben_model(root, str(spec["phai_model"]), cx, hw, D)
 			continue
 		if is_main and main_m:
-			result = _nha_tro_model(root, str(spec["main_model"]), cx, hw, D)
+			if str(spec.get("main_kieu", "")) == "photo":
+				result = _quan_photo_model(root, str(spec["main_model"]), cx, hw, D)
+			else:
+				result = _nha_tro_model(root, str(spec["main_model"]), cx, hw, D)
 			continue
 		var info: Dictionary = _tube_house(root, cx, hw, D, floors, opts)
 		if is_main:
@@ -414,6 +417,63 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	return {"root": root, "node": n, "door_local": Vector3(cx + 0.6, 1.2, f + 0.15), "width": 1.4}
 
 
+## Quán photocopy (tools/blender/quan_photo.py): tầng trệt mở, đi thẳng vào không cần bấm cửa.
+## Toạ độ trong model là toạ độ Blender (x, y sâu vào nhà, z lên) -> Godot (cx + x, z, mặt tiền - y).
+func _quan_photo_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> Dictionary:
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = Vector3(cx, 0, D / 2.0)
+	root.add_child(n)
+	_nha_fix(n)
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var f: float = D / 2.0
+	var IN: float = 7.6
+	var ZT: float = 3.35
+	var XI: float = hw / 2.0 - 0.2
+	# [x0, x1, y0, y1, z0, z1] theo toạ độ Blender của model
+	var khoi: Array = [
+		[-hw / 2.0, hw / 2.0, 0.0, 12.8, ZT, 11.05],             # các tầng trên
+		[-hw / 2.0, hw / 2.0, IN, 12.8, 0.0, ZT],                # phía sau tường sau quán
+		[-hw / 2.0, -XI + 0.06, -0.1, IN, 0.0, ZT],              # tường + trụ trái
+		[XI - 0.06, hw / 2.0, -0.1, IN, 0.0, ZT],                # tường + trụ phải
+		[-XI + 0.06, -0.6, 2.025, 2.575, 0.0, 1.0],              # quầy kính
+		[XI - 0.69, XI - 0.03, 1.29, 1.91, 0.0, 1.36],           # máy photo 1
+		[XI - 0.69, XI - 0.03, 2.69, 3.31, 0.0, 1.36],           # máy photo 2
+		[XI - 0.58, XI - 0.02, 4.05, 5.05, 0.0, 0.9],            # bàn ép plastic / đóng gáy
+		[0.88, XI - 0.03, 7.13, 7.57, 0.0, 2.0],                 # kệ giấy
+		[-XI, -XI + 0.66, 3.75, 5.05, 0.0, 1.2],                 # bàn in ảnh thẻ
+	]
+	for k in khoi:
+		_hop_va_cham(root, cx, f, k)
+	# cửa cuốn khi đóng: thân va chạm bật / tắt theo giờ
+	var cua: StaticBody3D = _hop_va_cham(root, cx, f, [-hw / 2.0 + 0.25, hw / 2.0 - 0.25, 0.1, 0.26, 0.0, ZT])
+	# đèn trong quán (2 bộ đèn tuýp)
+	var dens: Array = []
+	for yy in [2.0, 5.0]:
+		var den: OmniLight3D = OmniLight3D.new()
+		den.position = Vector3(0, ZT - 0.25, -yy)
+		den.light_color = Color(0.93, 0.97, 1.0)
+		den.light_energy = 0.75
+		den.omni_range = 5.5
+		den.shadow_enabled = false
+		n.add_child(den)
+		dens.append(den)
+	return {"root": root, "node": n, "door_local": Vector3(cx, 1.2, f + 0.15), "width": 1.4,
+		"chu": Vector3(cx - 1.2, 0.0, f - 2.95), "cua_cuon": cua, "den": dens, "local": Vector3(cx, 0, f), "rong": hw}
+
+
+func _hop_va_cham(root: Node3D, cx: float, f: float, k: Array) -> StaticBody3D:
+	var b: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(float(k[1]) - float(k[0]), float(k[5]) - float(k[4]), float(k[3]) - float(k[2]))
+	cs.shape = bs
+	cs.position = Vector3(cx + (float(k[0]) + float(k[1])) / 2.0, (float(k[4]) + float(k[5])) / 2.0, f - (float(k[2]) + float(k[3])) / 2.0)
+	b.add_child(cs)
+	root.add_child(b)
+	return b
+
+
 ## Nhà hàng xóm bên phải nhà mình (tools/blender/nha_ben.py): 3 tầng + tum, không tương tác.
 func _nha_ben_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> void:
 	var n: Node3D = (load(path) as PackedScene).instantiate()
@@ -467,7 +527,7 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
 		"TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
 	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE]}
-	var tex_nt: Dictionary = {"GachOp": ["gach_op", 1.0, 0.3], "SonHong": ["son_hong", 2.0, 0.9]}
+	var tex_nt: Dictionary = {"GachOp": ["gach_op", 1.0, 0.3], "SonHong": ["son_hong", 2.0, 0.9], "SonKem": ["son_kem", 2.0, 0.9]}
 	if tex_nt.has(nm):
 		var e3: Array = tex_nt[nm]
 		t = StandardMaterial3D.new()
@@ -477,13 +537,43 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		t.uv1_scale = Vector3.ONE / float(e3[1])
 		t.roughness = float(e3[2])
 		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	elif nm in ["QuangCaoTuong", "BienSoNha11", "BienCho"]:
+	elif nm in ["QuangCaoTuong", "BienSoNha11", "BienCho", "BienPhoto", "BienVay", "BangGia", "Standee"]:
 		t = StandardMaterial3D.new()
-		t.albedo_texture = load("res://textures/nha_tro/" + {"QuangCaoTuong": "quang_cao_tuong", "BienSoNha11": "bien_so_nha_11", "BienCho": "bien_cho"}[nm] + ".png")
+		t.albedo_texture = load("res://textures/nha_tro/" + {"QuangCaoTuong": "quang_cao_tuong", "BienSoNha11": "bien_so_nha_11", "BienCho": "bien_cho",
+			"BienPhoto": "bien_photo", "BienVay": "bien_vay", "BangGia": "bang_gia", "Standee": "standee"}[nm] + ".png")
+		if nm in ["BienVay", "Standee"]:
+			t.cull_mode = BaseMaterial3D.CULL_DISABLED
 		t.roughness = 0.9 if nm == "QuangCaoTuong" else 0.35
 		if nm == "QuangCaoTuong":
 			t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm == "GachLatSang":
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/phong_tro/gach_lat.png")
+		t.albedo_color = Color(1.12, 1.1, 1.06)
+		t.roughness = 0.25
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm == "TuongTrang":
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.9, 0.89, 0.85)
+		t.roughness = 0.92
+	elif nm == "KinhQuay":
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.8, 0.9, 0.9, 0.18)
+		t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		t.roughness = 0.04
+		t.metallic_specular = 0.9
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif nm == "ManHinhMay":
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.15, 0.25, 0.4)
+		t.emission_enabled = true
+		t.emission = Color(0.55, 0.72, 0.95)
+		t.emission_energy_multiplier = 1.2
+		t.roughness = 0.15
+	elif nm == "Rem":
+		t = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else StandardMaterial3D.new()
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
 	elif nm == "NhomKinh":
 		t = StandardMaterial3D.new()
 		t.albedo_color = Color(0.16, 0.26, 0.3)

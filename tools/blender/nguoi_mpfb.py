@@ -915,6 +915,8 @@ NHAN_VAT = [
     ("pho_nu_8", 0.0, 0.45, 0.42, 0.53, "young_asian_female", "bob02", ["female_elegantsuit01", "shoes03"], "eyebrow011", "eyelashes03", "pho", {}),
     ("pho_nu_9", 0.0, 0.52, 0.5, 0.52, "young_asian_female", "braid01", ["female_elegantsuit01", "shoes04"], "eyebrow010", "eyelashes02", "pho", {"head/head-oval": 0.15}),
     ("pho_nu_10", 0.0, 0.5, 0.48, 0.54, "middleage_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes02", "pho", {}),
+    # thêm ở cuối để không đổi hạt giống (seed theo thứ tự) của các nhân vật đã có
+    ("chu_photo", 0.0, 0.5, 0.5, 0.52, "young_asian_female", "ponytail01", ["female_casualsuit02", "shoes01"], "eyebrow011", "eyelashes02", "chu_photo", {"head/head-oval": 0.2}),
 ]
 TEX_NHO = {"pho": 512, "bao_ve": 512}
 # Cộng thêm vào thông số chiều cao MPFB (giống châu Á làm người thấp): nam ~1,63-1,75 m, nữ ~1,55-1,62 m,
@@ -928,7 +930,7 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
     if CHI and name not in CHI:
         continue
     bm, rig = tao_nguoi(name, macro(g, age, w, h + DH), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3,
-                        mat_day_du=kind in ("linh", "giam_doc", "vo", "chu_no", "chu_tu", "chu_tro"))
+                        mat_day_du=kind in ("linh", "giam_doc", "vo", "chu_no", "chu_tu", "chu_tro", "chu_photo"))
     if kind == "ngoi":
         anim_ngoi_go_phim(rig)
         anim_ngoi_chuot(rig)
@@ -960,6 +962,10 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
         anim_dung_noi(rig)
         anim_di_bo(rig)
         anim_ngoi_yen(rig)
+    elif kind == "chu_photo":  # chị chủ quán photo: đứng sau quầy, tay đặt trước, hay nói chuyện với khách
+        anim_dung(rig, "dan_truoc")
+        anim_dung_noi(rig)
+        anim_di_bo(rig)
     elif kind == "bui":       # người ngồi xổm trong bụi cây
         anim_ngoi_xom(rig)
         anim_dung(rig, "buong")

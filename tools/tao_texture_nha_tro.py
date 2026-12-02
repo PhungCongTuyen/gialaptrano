@@ -181,4 +181,102 @@ def bien_cho():
 
 gach_op(); son_hong(); quang_cao_tuong(); bien_so_nha("11", "bien_so_nha_11.png")
 bien_cho()
+
+
+# ---------------------------------------------------------------- quán photocopy (nhà thứ 4 cùng dãy)
+FB = "/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf"
+
+
+def _mf(sz, w=700):
+    try:
+        f = ImageFont.truetype(FB, sz)
+        f.set_variation_by_axes([w])
+        return f
+    except Exception:
+        return _font(sz, w >= 600)
+
+
+def _cu(a, ten, ri=8.0):
+    """làm cũ ảnh biển: bạc màu loang, bụi bám mép, vệt mưa nhẹ"""
+    H, W = a.shape[:2]
+    a = a * (1 + 0.06 * _n((H, W), 25, False))[..., None]
+    v = gaussian_filter(rng.normal(0, 1, (H, W)), (H / 6, 2), mode="reflect")
+    v = np.clip(v / v.std() * 0.3 - 0.15, 0, 1)
+    a = a * (1 - 0.18 * v[..., None])
+    _save(a, ten)
+
+
+def bien_photo():
+    """biển hiệu chính 4,2 x 1,1 m: nền xanh dương, PHOTO COPY trắng lớn, dịch vụ vàng, số điện thoại giả"""
+    W, H = 2048, 536
+    im = Image.new("RGB", (W, H), (16, 72, 168))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W - 1, 22], fill=(240, 200, 40))
+    d.rectangle([0, H - 23, W - 1, H - 1], fill=(240, 200, 40))
+    d.text((W / 2, 175), "PHOTO COPY", fill=(255, 255, 255), font=_mf(196, 800), anchor="mm")
+    d.text((W / 2, 335), "IN MÀU  ·  SCAN  ·  ÉP PLASTIC  ·  ĐÓNG GÁY  ·  IN ẢNH THẺ", fill=(255, 214, 60), font=_mf(66, 700), anchor="mm")
+    d.text((W / 2, 445), "Nhận đánh máy vi tính, in tài liệu, hồ sơ xin việc  —  ĐT: 0912 xxx xxx", fill=(235, 240, 250), font=_mf(46, 600), anchor="mm")
+    _cu(np.asarray(im).astype(float) / 255.0, "bien_photo.png")
+
+
+def bien_vay():
+    """biển vẫy dọc đỏ treo trên trụ: P H O T O"""
+    W, H = 256, 1024
+    im = Image.new("RGB", (W, H), (196, 28, 30))
+    d = ImageDraw.Draw(im)
+    d.rectangle([10, 10, W - 11, H - 11], outline=(255, 230, 120), width=8)
+    for k, ch in enumerate("PHOTO"):
+        d.text((W / 2, 120 + k * 175), ch, fill=(255, 255, 255), font=_mf(150, 800), anchor="mm")
+    _cu(np.asarray(im).astype(float) / 255.0, "bien_vay.png")
+
+
+def bang_gia():
+    """bảng giá dán tường (giấy trắng in, hơi ố)"""
+    W, H = 768, 1024
+    im = Image.new("RGB", (W, H), (246, 244, 236))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W - 1, 150], fill=(16, 72, 168))
+    d.text((W / 2, 78), "BẢNG GIÁ", fill=(255, 255, 255), font=_mf(84, 800), anchor="mm")
+    dong = [("Photo A4 (1 mặt)", "500đ"), ("Photo A4 (2 mặt)", "800đ"), ("Photo A3", "1.500đ"), ("In đen trắng", "1.000đ"),
+            ("In màu A4", "3.000đ"), ("Scan / trang", "2.000đ"), ("Ép plastic A4", "5.000đ"), ("Đóng gáy lò xo", "15.000đ"),
+            ("Ảnh thẻ 3x4 (6 ảnh)", "25.000đ"), ("Đánh máy / trang", "10.000đ")]
+    f = _mf(38, 600)
+    for k, (ten, gia) in enumerate(dong):
+        y = 200 + k * 78
+        d.text((48, y), ten, fill=(30, 30, 34), font=f)
+        d.text((W - 48, y), gia, fill=(190, 24, 24), font=f, anchor="ra")
+        d.line([(48, y + 60), (W - 48, y + 60)], fill=(200, 200, 196), width=2)
+    a = np.asarray(im).astype(float) / 255.0
+    o = np.clip(_n((H, W), 60, False) * 0.5, 0, 1)
+    a = a * (1 - 0.12 * o[..., None]) + np.array([0.75, 0.66, 0.42]) * 0.12 * o[..., None]
+    _save(a, "bang_gia.png")
+
+
+def standee():
+    """biển chữ A đặt trên vỉa hè"""
+    W, H = 512, 768
+    im = Image.new("RGB", (W, H), (250, 250, 248))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W - 1, 170], fill=(196, 28, 30))
+    d.text((W / 2, 90), "PHOTO", fill=(255, 255, 255), font=_mf(120, 800), anchor="mm")
+    for k, t in enumerate(["IN MÀU", "ÉP PLASTIC", "ĐÓNG GÁY", "ẢNH THẺ", "SCAN"]):
+        d.text((W / 2, 250 + k * 100), t, fill=(16, 72, 168), font=_mf(62, 700), anchor="mm")
+    _cu(np.asarray(im).astype(float) / 255.0, "standee.png")
+
+
+def son_kem():
+    """sơn nước màu kem đã cũ 2 x 2 m: loang, vệt đen dưới gờ, vài mảng mốc"""
+    N = 1024
+    base = np.array([0.9, 0.84, 0.7])
+    img = base[None, None, :] * (1.0 + 0.05 * (_n((N, N), 60) + 0.4 * _n((N, N), 8)))[..., None]
+    v = gaussian_filter(rng.normal(0, 1, (N, N)), (90, 3), mode="wrap")
+    v = np.clip(v / v.std() * 0.3 - 0.15, 0, 1) ** 1.3
+    img = img * (1 - 0.28 * v[..., None]) + np.array([0.32, 0.3, 0.27]) * 0.28 * v[..., None]
+    m = _n((N, N), 10) + _n((N, N), 30) * 0.7
+    moc = np.clip((m - np.percentile(m, 97)) / 1.2, 0, 1) * 0.35
+    img = img * (1 - moc[..., None]) + np.array([0.2, 0.22, 0.17]) * moc[..., None]
+    _save(img, "son_kem.png")
+
+
+bien_photo(); bien_vay(); bang_gia(); standee(); son_kem()
 print("xong", sorted(os.listdir(OUT)))
