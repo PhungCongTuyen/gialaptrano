@@ -297,6 +297,10 @@ const TEXT: Dictionary = {
 	"saved_fail": ["Không lưu được!", "Could not save!"],
 	"skip_hint": ["[Chuột trái]  Hiện hết câu", "[Left click]  Show all"],
 	"next_hint": ["[Chuột trái]  Tiếp", "[Left click]  Next"],
+	"debt_short": ["Nợ", "Debt"],
+	"milestone": ["Mốc ngày %d: đã trả %s", "Day %d target: %s paid"],
+	"no_save_cutscene": ["Đang trong đoạn cắt cảnh: chưa lưu được.", "In a cutscene: saving is unavailable."],
+	"confirm_leave": ["Tiến trình chưa lưu sẽ mất. Bạn chắc chứ?", "Unsaved progress will be lost. Are you sure?"],
 	"hint_menu": ["Chuột hoặc phím ↑ ↓ · Enter để chọn · Esc để quay lại", "Mouse or ↑ ↓ · Enter to select · Esc to go back"],
 }
 

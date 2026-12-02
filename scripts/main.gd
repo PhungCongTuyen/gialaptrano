@@ -104,6 +104,7 @@ func _ready() -> void:
 	hud.use_requested.connect(_use_item)
 	GameState.item_first.connect(_on_item_first)
 	hud.pause_requested.connect(_menu_pause)
+	_tao_pause_menu()
 	_build_npcs()
 	GameState.changed.connect(_apply_time)
 	# ánh sáng gián tiếp các phòng intro: nướng một lần (người chơi, nhân vật không tham gia)
@@ -149,10 +150,59 @@ func _process(delta: float) -> void:
 	if tt != null:
 		tt.trong_nha = in_room or intro_trong_nha
 		tt.theo_doi(delta, player.cam if player != null else null)
+	_cap_nhat_vien()
+	hud.cross.visible = title_menu == null      # màn hình chính: không có tâm ngắm
 	var label: String = ""
 	if is_instance_valid(player.target) and not hud.menu_open and not hud.inv_open:
 		label = str(player.target.get_meta("label", ""))
 	hud.set_prompt(label)
+
+
+# ---------------------------------------------------------------- viền trắng khi trỏ vào thứ tương tác được
+
+var _vien_t: Node = null
+var _vien_mat: StandardMaterial3D = null
+
+
+## Viền trắng quanh vật / người đang được trỏ vào (dùng stencil: chỉ vẽ đường bao ngoài, không vẽ cạnh bên trong).
+func _cap_nhat_vien() -> void:
+	var tg: Node = null
+	if is_instance_valid(player.target) and not hud.menu_open and not hud.inv_open and not hud.fading and game_live:
+		tg = player.target
+	if tg == _vien_t:
+		return
+	if is_instance_valid(_vien_t):
+		_dat_vien(_vien_t, false)
+	_vien_t = tg
+	if tg != null:
+		_dat_vien(tg, true)
+
+
+func _dat_vien(t: Node, bat: bool) -> void:
+	if _vien_mat == null:
+		_vien_mat = StandardMaterial3D.new()
+		_vien_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_vien_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_vien_mat.albedo_color = Color(1, 1, 1, 0)
+		_vien_mat.stencil_mode = BaseMaterial3D.STENCIL_MODE_OUTLINE
+		_vien_mat.stencil_color = Color(1, 1, 1, 0.95)
+		_vien_mat.stencil_outline_thickness = 0.014
+	var goc: Node = t
+	if t.has_meta("vien") and is_instance_valid(t.get_meta("vien")):
+		goc = t.get_meta("vien")
+	var ds: Array = goc.find_children("*", "MeshInstance3D", true, false)
+	if goc is MeshInstance3D:
+		ds.append(goc)
+	for n in ds:
+		var mi: MeshInstance3D = n
+		if bat:
+			# bỏ qua lưới ẩn và lưới quá lớn (cả căn nhà): chỉ viền đồ vật / người
+			if not mi.is_visible_in_tree() or mi.mesh == null or mi.mesh.get_aabb().size.length() > 7.0:
+				continue
+			if mi.material_overlay == null:
+				mi.material_overlay = _vien_mat
+		elif mi.material_overlay == _vien_mat:
+			mi.material_overlay = null
 
 
 func _update_watch() -> void:
@@ -818,13 +868,13 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(-w / 2.0 - 0.15, h / 2.0, 0))
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(w / 2.0 + 0.15, h / 2.0, 0))
 	# đồ đạc
-	_pt(root, "pt_giuong", Vector3(-2.0, 0, -1.75))
+	var giuong: Node3D = _pt(root, "pt_giuong", Vector3(-2.0, 0, -1.75))
 	_pt(root, "pt_ke_nhua", Vector3(-0.68, 0, -2.25))
 	_pt(root, "pt_quat", Vector3(-0.55, 0, -1.2), -PI / 2.0 - 0.3)
-	_pt(root, "pt_ban_may", Vector3(1.75, 0, -2.2))
+	var ban_may: Node3D = _pt(root, "pt_ban_may", Vector3(1.75, 0, -2.2))
 	_pt(root, "pt_ghe_nhua", Vector3(1.7, 0, -1.55), PI + 0.15)
 	_pt(root, "pt_tu_vai", Vector3(2.75, 0, 0.15), -PI / 2.0)
-	_pt(root, "pt_bep", Vector3(-2.7, 0, 1.5))
+	var bep: Node3D = _pt(root, "pt_bep", Vector3(-2.7, 0, 1.5))
 	_pt(root, "pt_binh_nuoc", Vector3(-2.75, 0, 0.72))
 	_pt(root, "pt_ban_an", Vector3(2.0, 0, 1.2))
 	_pt(root, "pt_ghe_dau", Vector3(2.0, 0, 0.62))
@@ -834,9 +884,11 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	var bed: StaticBody3D = _box(root, Vector3(2.0, 0.52, 1.4), Vector3(-2.0, 0.26, -1.75), Color.WHITE)
 	_an_hinh(bed)
 	_mark(bed, "bed", "Giường (ngủ, kết thúc ngày)")
+	bed.set_meta("vien", giuong)
 	var desk: StaticBody3D = _box(root, Vector3(1.2, 0.78, 0.6), Vector3(1.75, 0.39, -2.2), Color.WHITE)
 	_an_hinh(desk)
 	_mark(desk, "desk", "Bàn stream")
+	desk.set_meta("vien", ban_may)
 	_make_wife(root, Vector3(0, 0.8, -0.2))
 	(wives[wives.size() - 1] as Node3D).set_meta("bed_pos", Vector3(-2.1, 0.6, -1.45))
 	var tray: StaticBody3D = _box(root, Vector3(0.6, 0.12, 0.4), Vector3(2.0, 0.76, 1.2), Color(0.95, 0.85, 0.6))
@@ -848,6 +900,7 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	var kitchen: StaticBody3D = _box(root, Vector3(0.6, 0.92, 1.2), Vector3(-2.7, 0.46, 1.5), Color.WHITE)
 	_an_hinh(kitchen)
 	_mark(kitchen, "kitchen", "Góc bếp (uống nước, nấu mì)")
+	kitchen.set_meta("vien", bep)
 	var door: StaticBody3D = _box(root, Vector3(1.0, 2.1, 0.12), Vector3(0, 1.05, d / 2.0 - 0.06), Color.WHITE)
 	_an_hinh(door)
 	_mark(door, "door_exit", "Ra ngoài phố")
@@ -2577,6 +2630,7 @@ func _tao_bui(root: Node3D, local: Vector3, kind: String, co: float) -> Dictiona
 	sb.position = local
 	root.add_child(sb)
 	_mark(sb, kind, "Ngó vào bụi cây")
+	sb.set_meta("vien", b)
 	return out
 
 
@@ -2870,6 +2924,7 @@ func _spawn_o_nha(c: Dictionary) -> void:
 	px.set_meta("in_group", false)
 	px.set_meta("ngoi", true)
 	_mark(px, "npc", "Gọi Bà Năm (chủ nhà trọ)")
+	px.set_meta("vien", n)
 	groups.append([n])
 
 
@@ -3421,6 +3476,7 @@ func _play_live(res: Dictionary, done: Callable) -> void:
 
 const TitleMenu = preload("res://scripts/title_menu.gd")
 const OptionsPanel = preload("res://scripts/options_panel.gd")
+const UIStyle = preload("res://scripts/ui_style.gd")
 var title_menu: CanvasLayer = null
 var title_cam: Camera3D = null
 var _title_saved_min: float = -1.0
@@ -3483,45 +3539,43 @@ func _title_start() -> void:
 		_show_intro(), 0.8)
 
 
+var pause_menu: CanvasLayer = null
+
+
+## ESC: menu tạm dừng phủ kín màn hình (scripts/pause_menu.gd), dừng cả game.
 func _menu_pause() -> void:
 	if GameState.finished or title_menu != null:
 		return
-	var T: Callable = Settings.t
-	hud.show_menu(T.call("paused"), T.call("paused_body") % [GameState.day, GameState.clock_str()], [
-		{"label": T.call("resume"), "cb": _noop},
-		{"label": T.call("save"), "disabled": not game_live, "cb": _menu_save},
-		{"label": T.call("load"), "cb": _menu_load.bind(_menu_pause)},
-		{"label": T.call("options"), "cb": _pause_options},
-		{"label": T.call("to_title"), "cb": _to_title},
-		{"label": T.call("quit_game"), "cb": _quit}])
+	if pause_menu == null:
+		_tao_pause_menu()
+	pause_menu.mo(game_live)
 
 
-## Tùy chọn mở từ menu tạm dừng; đóng thì quay lại menu tạm dừng.
+func _tao_pause_menu() -> void:
+	pause_menu = preload("res://scripts/pause_menu.gd").new()
+	add_child(pause_menu)
+	pause_menu.tiep_tuc.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	pause_menu.luu.connect(_save_to)
+	pause_menu.tai.connect(_load_from)
+	pause_menu.tuy_chon.connect(_pause_options)
+	pause_menu.ve_menu.connect(_to_title)
+	pause_menu.thoat.connect(_quit)
+
+
+## Tùy chọn mở từ menu tạm dừng (game vẫn dừng); đóng thì quay lại menu tạm dừng.
 func _pause_options() -> void:
-	hud.hide_menu()
+	pause_menu.an_tam()
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.layer = 30
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(dim)
+	layer.add_child(UIStyle.backdrop(0.68))
 	var p: PanelContainer = OptionsPanel.new()
 	layer.add_child(p)
-	p.position = Vector2(330, 110)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	player.locked = true
 	p.closed.connect(func():
 		layer.queue_free()
-		_menu_pause())
-
-
-func _menu_save() -> void:
-	var opts: Array = []
-	for i in range(1, GameState.SAVE_SLOTS + 1):
-		opts.append({"label": GameState.slot_label(i), "cb": _save_to.bind(i)})
-	opts.append({"label": Settings.t("back"), "cb": _menu_pause})
-	hud.show_menu(Settings.t("save_title"), Settings.t("save_body"), opts)
+		pause_menu.hien_lai())
 
 
 func _save_to(slot: int) -> void:
@@ -3530,15 +3584,6 @@ func _save_to(slot: int) -> void:
 		hud.toast(Settings.t("saved_ok") % slot, 2.5)
 	else:
 		hud.toast(Settings.t("saved_fail"), 2.5)
-
-
-func _menu_load(back: Callable) -> void:
-	var opts: Array = []
-	for i in range(1, GameState.SAVE_SLOTS + 1):
-		var empty: bool = GameState.slot_info(i).is_empty()
-		opts.append({"label": GameState.slot_label(i), "disabled": empty, "cb": _load_from.bind(i)})
-	opts.append({"label": Settings.t("back"), "cb": back})
-	hud.show_menu(Settings.t("load_title"), Settings.t("load_body"), opts)
 
 
 func _load_from(slot: int) -> void:

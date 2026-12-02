@@ -30,6 +30,11 @@ var inv_info: Label
 
 var stats_label: Label
 var debt_label: Label
+var tien_box: VBoxContainer
+var tien_label: Label
+var moc_label: Label
+var chi_so: Control
+var cross: Label
 var prompt_label: Label
 var toast_label: Label
 var log_label: Label
@@ -79,23 +84,42 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# Bảng chỉ số góc trái
-	stats_label = _make_label(18)
-	stats_label.position = Vector2(14, 12)
+	# Góc trên trái: chỉ "NGÀY n" + gạch nhấn
+	stats_label = _make_label(26)
+	stats_label.position = Vector2(26, 18)
+	stats_label.add_theme_constant_override("outline_size", 5)
 	root.add_child(stats_label)
+	var gach: ColorRect = ColorRect.new()
+	gach.color = Color(1, 0.84, 0.35, 0.9)
+	gach.size = Vector2(34, 2)
+	gach.position = Vector2(2, 38)
+	stats_label.add_child(gach)
 
-	# Bảng nợ góc phải
-	debt_label = _make_label(18)
-	debt_label.anchor_left = 1.0
-	debt_label.anchor_right = 1.0
-	debt_label.offset_right = -14
-	debt_label.offset_top = 12
-	debt_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	debt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(debt_label)
+	# Góc trên phải: tiền + nợ còn lại + mốc phải trả
+	tien_box = VBoxContainer.new()
+	tien_box.anchor_left = 1.0
+	tien_box.anchor_right = 1.0
+	tien_box.offset_right = -26
+	tien_box.offset_top = 16
+	tien_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tien_box.add_theme_constant_override("separation", 0)
+	tien_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tien_box)
+	tien_label = _dong_phai(24, Color(1, 1, 1))
+	debt_label = _dong_phai(19, Color(1, 0.78, 0.72))
+	moc_label = _dong_phai(15, Color(0.82, 0.82, 0.82, 0.85))
+
+	# Góc dưới trái: nước / độ no / tình cảm
+	chi_so = preload("res://scripts/hud_chi_so.gd").new()
+	chi_so.anchor_top = 1.0
+	chi_so.anchor_bottom = 1.0
+	chi_so.offset_left = 22
+	chi_so.offset_top = -92
+	chi_so.offset_bottom = -12
+	root.add_child(chi_so)
 
 	# Tâm ngắm
-	var cross: Label = _make_label(22)
+	cross = _make_label(22)
 	cross.text = "+"
 	cross.anchor_left = 0.5
 	cross.anchor_right = 0.5
@@ -149,7 +173,7 @@ func _build() -> void:
 	log_label.anchor_top = 1.0
 	log_label.anchor_bottom = 1.0
 	log_label.offset_left = 14
-	log_label.offset_bottom = -12
+	log_label.offset_bottom = -104      # nằm trên dãy đồng hồ chỉ số
 	log_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	log_label.custom_minimum_size = Vector2(420, 0)
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -620,31 +644,22 @@ func refresh() -> void:
 	if stats_label == null:
 		return
 	var g = GameState
-	var house: String = "Nhà mới (rộng)" if g.new_house else "Phòng trọ (hẹp)"
-	var lines: PackedStringArray = PackedStringArray()
-	lines.append("NGÀY %d / %d  ·  Buổi %s   (Q: xem đồng hồ)" % [g.day, g.TOTAL_DAYS, g.time_name().to_lower()])
-	lines.append("Tiền:       %s" % g.fmt_money(g.money))
-	lines.append("Tình cảm:   %s %d" % [_bar(g.wife), g.wife])
-	lines.append("Độ no:      %s %d" % [_bar(int(g.hunger)), int(g.hunger)])
-	lines.append("Nước:       %s %d" % [_bar(int(g.thirst)), int(g.thirst)])
-	lines.append("Follower:   %d   (lần stream gần nhất: %d view)" % [int(g.followers), g.last_viewers])
-	lines.append("Máy: %s (độ bền %d%%)  ·  Đồ stream: %d món" % [g.pc_name(), int(g.pc_dur), g.gear.size()])
-	lines.append(house)
-	stats_label.text = "\n".join(lines)
+	stats_label.text = (Settings.t("day") % g.day).to_upper()
+	chi_so.dat(g.thirst, g.hunger, float(g.wife))
 	_refresh_items()
-
 	var m: Dictionary = g.next_milestone()
-	var short: int = maxi(0, int(m["need"]) - g.paid)
-	var dl: PackedStringArray = PackedStringArray()
-	dl.append("NỢ CÒN LẠI: %s" % g.fmt_money(g.remaining_debt()))
-	dl.append("Đã trả: %s" % g.fmt_money(g.paid))
-	dl.append("Mốc ngày %d: cần đã trả %s" % [int(m["day"]), g.fmt_money(int(m["need"]))])
-	if short > 0:
-		dl.append("Còn thiếu: %s" % g.fmt_money(short))
-	else:
-		dl.append("Đã đủ mốc này")
-	dl.append("Nguy hiểm: %s %d" % [_bar(g.danger), g.danger])
-	debt_label.text = "\n".join(dl)
+	tien_label.text = g.fmt_money(g.money)
+	debt_label.text = "%s  %s" % [Settings.t("debt_short"), g.fmt_money(g.remaining_debt())]
+	moc_label.text = Settings.t("milestone") % [int(m["day"]), g.fmt_money(int(m["need"]))]
+
+
+func _dong_phai(co: int, mau: Color) -> Label:
+	var l: Label = _make_label(co)
+	l.add_theme_color_override("font_color", mau)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tien_box.add_child(l)
+	return l
 
 
 func add_log(text: String) -> void:
@@ -734,7 +749,8 @@ func show_panels(v: bool) -> void:
 	hotbar_box.visible = v
 	held_label.visible = v
 	stats_label.visible = v
-	debt_label.visible = v
+	tien_box.visible = v
+	chi_so.visible = v
 	log_label.visible = v
 
 
