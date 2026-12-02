@@ -47,6 +47,7 @@ const LOP_GOC_NHAT: int = 4     # lớp hình 3: thân góc thứ nhất + tay c
 var _step_off: float = 0.0      # bù độ cao camera khi bước lên / xuống bậc: camera nâng hạ mượt
 var _last_y: float = 0.0
 var _lop_t: float = 0.0
+const PITCH_CUI: float = 1.1
 const THAN_LUI: float = 0.17   # lùi thân ra sau mắt một chút: cúi xuống thấy ngực, bụng, chân như người thật
 var than: Node3D = null        # bản nhìn thấy (đầu + hai tay thu về 0, không đổ bóng)
 var than_bong: Node3D = null   # bản chỉ đổ bóng (đủ đầu, tay)
@@ -376,7 +377,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens: float = SENS * Settings.mouse_sens
 		rotate_y(-event.relative.x * sens)
-		pitch = clampf(pitch - event.relative.y * sens, -1.45, 1.45)
+		pitch = clampf(pitch - event.relative.y * sens, -PITCH_CUI, 1.45)   # cúi tối đa ~63 độ: không nhìn xuyên vào trong thân
 		cam.rotation.x = pitch
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_Q:

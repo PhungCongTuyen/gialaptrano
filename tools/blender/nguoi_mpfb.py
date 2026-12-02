@@ -886,6 +886,19 @@ NHAN_VAT = [
     ("pho_nu_2", 0.0, 0.55, 0.62, 0.48, "middleage_asian_female", "bob01", ["female_casualsuit02", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.3}),
     ("pho_nu_3", 0.0, 0.4, 0.38, 0.54, "young_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes04", "pho", {}),
     ("pho_nu_4", 0.0, 0.8, 0.5, 0.45, "old_asian_female", "braid01", ["female_casualsuit02", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.3}),
+    # ---- thêm người trong khu phố (data/cu_dan.json: 30 cư dân, mỗi người một model + màu áo riêng)
+    ("pho_nam_5", 1.0, 0.4, 0.36, 0.55, "young_asian_male", "short04", ["male_casualsuit02", "shoes05"], "eyebrow001", "eyelashes02", "pho", {"head/head-oval": 0.3}),
+    ("pho_nam_6", 1.0, 0.55, 0.56, 0.5, "middleage_asian_male", "short02", ["male_casualsuit05", "shoes04"], "eyebrow003", "eyelashes01", "pho", {"head/head-square": 0.25}),
+    ("pho_nam_7", 1.0, 0.88, 0.42, 0.45, "old_asian_male", "short01", ["male_worksuit01", "shoes02"], "eyebrow005", "eyelashes01", "pho", {"head/head-age-incr": 0.35}),
+    ("pho_nam_8", 1.0, 0.45, 0.5, 0.54, "young_asian_male", "short03", ["male_elegantsuit01", "shoes04"], "eyebrow002", "eyelashes01", "pho", {}),
+    ("pho_nam_9", 1.0, 0.5, 0.75, 0.5, "middleage_asian_male", "short04", ["male_worksuit01", "shoes06"], "eyebrow004", "eyelashes01", "pho", {"head/head-fat-incr": 0.3}),
+    ("pho_nam_10", 1.0, 0.42, 0.52, 0.58, "young_asian_male", "short02", ["male_casualsuit06", "shoes05"], "eyebrow006", "eyelashes02", "pho", {"chin/chin-prominent-incr": 0.2}),
+    ("pho_nu_5", 0.0, 0.4, 0.4, 0.55, "young_asian_female", "long01", ["female_casualsuit01", "shoes01"], "eyebrow012", "eyelashes04", "pho", {"head/head-oval": 0.2}),
+    ("pho_nu_6", 0.0, 0.6, 0.6, 0.5, "middleage_asian_female", "ponytail01", ["female_casualsuit02", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.25}),
+    ("pho_nu_7", 0.0, 0.86, 0.45, 0.44, "old_asian_female", "bob01", ["female_casualsuit02", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.35}),
+    ("pho_nu_8", 0.0, 0.45, 0.42, 0.53, "young_asian_female", "bob02", ["female_elegantsuit01", "shoes03"], "eyebrow011", "eyelashes03", "pho", {}),
+    ("pho_nu_9", 0.0, 0.52, 0.5, 0.52, "young_asian_female", "braid01", ["female_elegantsuit01", "shoes04"], "eyebrow010", "eyelashes02", "pho", {"head/head-oval": 0.15}),
+    ("pho_nu_10", 0.0, 0.5, 0.48, 0.54, "middleage_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes02", "pho", {}),
 ]
 TEX_NHO = {"pho": 512, "bao_ve": 512}
 # Cộng thêm vào thông số chiều cao MPFB (giống châu Á làm người thấp): nam ~1,63-1,75 m, nữ ~1,55-1,62 m,
