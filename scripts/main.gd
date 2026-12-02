@@ -390,22 +390,25 @@ func _label(parent: Node, text: String, pos: Vector3, scale_f: float = 1.0, yaw:
 
 
 # ---------------------------------------------------------------- BẢN ĐỒ KHU PHỐ
-# Dựng theo ảnh bản đồ 603 x 735 px, 1 px = 0,1 m (khu phố ~60 x 73 m).
+# Dựng theo ảnh bản đồ 603 x 735 px, 1 px = 0,1 m, mở rộng thêm 30 m về phía đông
+# (đường dọc thứ hai + dãy nhà mặt phố bên kia đường): khu phố ~90 x 73 m.
 # Tọa độ trong các bảng dưới đây là pixel trên ảnh: [x0, y0, x1, y1].
 const PX: float = 0.1
-const MAP_W: float = 603.0
+const MAP_W: float = 903.0
 const MAP_H: float = 735.0
 const ROADS: Array = [
 	[171, 0, 221, 735],     # đường dọc (hẹp ~5 m)
-	[171, 173, 603, 223],   # đường ngang trên
-	[171, 537, 603, 587],   # đường ngang dưới
+	[171, 173, 693, 223],   # đường ngang trên (nối sang đường dọc phía đông)
+	[171, 537, 693, 587],   # đường ngang dưới
+	[643, 0, 693, 735],     # đường dọc phía đông (mới)
 ]
 ## Khoảng trống đi lại được (mặt đường + vỉa hè), mỗi ô là một hình chữ nhật thông thoáng.
 ## Người đi đường di chuyển thẳng trong một ô, chuyển ô qua phần giao nhau.
 const CORRIDORS: Array = [
 	[132, 0, 243, 735],     # 0: trục dọc
-	[132, 130, 600, 262],   # 1: trục ngang trên
-	[132, 496, 600, 622],   # 2: trục ngang dưới
+	[132, 130, 727, 262],   # 1: trục ngang trên
+	[132, 496, 727, 622],   # 2: trục ngang dưới
+	[609, 0, 727, 735],     # 3: trục dọc phía đông (mới)
 ]
 ## kind: loại tương tác ("" = nhà thường). side: mặt có cửa, hướng ra đường (e/w/n/s).
 ## style "site": công trường bỏ hoang (dựng riêng).
@@ -420,6 +423,11 @@ const BUILDINGS: Array = [
 	{"r": [268, 266, 430, 493], "c": Color(1.0, 0.95, 0.0), "h": 8.0, "side": "n", "kind": "door_new", "sign": "NHÀ CHO THUÊ", "label": "Nhà mới cho thuê"},
 	{"r": [451, 264, 603, 493], "c": Color(0.5, 0.5, 0.5), "h": 9.0, "side": "n", "kind": "", "sign": "", "style": "site"},
 	{"r": [265, 624, 589, 733], "c": Color(1.0, 0.68, 0.8), "h": 5.5, "side": "n", "kind": "shop", "sign": "ĐỒ MÁY TÍNH", "label": "Cửa hàng đồ máy tính"},
+	# dãy nhà mặt phố bên kia đường dọc phía đông (cửa quay về hướng tây, ra đường)
+	{"r": [733, 0, 868, 158], "c": Color(0.8, 0.8, 0.8), "h": 7.0, "side": "w", "kind": "", "sign": ""},
+	{"r": [733, 178, 868, 338], "c": Color(0.8, 0.8, 0.8), "h": 6.0, "side": "w", "kind": "", "sign": ""},
+	{"r": [733, 358, 868, 518], "c": Color(0.8, 0.8, 0.8), "h": 7.0, "side": "w", "kind": "", "sign": ""},
+	{"r": [733, 538, 868, 735], "c": Color(0.8, 0.8, 0.8), "h": 6.0, "side": "w", "kind": "", "sign": ""},
 ]
 
 ## Chỗ đứng ngay ngoài cửa mỗi nhà (để ra khỏi nhà): kind -> {"pos", "yaw"}
@@ -463,7 +471,8 @@ func _build_street() -> void:
 	town.scatter_leaves(walks, trees_w, holes)
 
 
-const TREE_PIXELS: Array = [[150, 135], [150, 280], [150, 440], [150, 585], [300, 255], [470, 258], [580, 600], [330, 530], [520, 530]]
+const TREE_PIXELS: Array = [[150, 135], [150, 280], [150, 440], [150, 585], [300, 255], [470, 258], [580, 600], [330, 530], [520, 530],
+	[622, 95], [622, 330], [622, 450], [622, 680], [714, 90], [714, 300], [714, 470], [714, 660]]
 
 
 func _sidewalk_rects_world() -> Array:
@@ -479,8 +488,9 @@ func _sidewalk_rects_world() -> Array:
 func _build_street_props() -> void:
 	# cột điện dọc mép đường (đèn đường gắn trên cột)
 	town.build_pole_line(_m(226, 6), _m(226, 729), 14.0, Vector3(-1, 0, 0))
-	town.build_pole_line(_m(240, 168), _m(598, 168), 14.0, Vector3(0, 0, 1))
-	town.build_pole_line(_m(240, 592), _m(598, 592), 14.0, Vector3(0, 0, -1))
+	town.build_pole_line(_m(240, 168), _m(636, 168), 14.0, Vector3(0, 0, 1))
+	town.build_pole_line(_m(240, 592), _m(636, 592), 14.0, Vector3(0, 0, -1))
+	town.build_pole_line(_m(698, 6), _m(698, 729), 14.0, Vector3(-1, 0, 0))
 	town.build_pole_line(_m(166, 230), _m(166, 530), 15.0, Vector3(1, 0, 0))
 	# xe máy dựng trước các nhà (tránh trước cửa nhà có tương tác)
 	for bs in town.bike_spots:
@@ -2092,11 +2102,15 @@ const SIDEWALKS: Array = [
 	[129, 223, 171, 537],   # dọc dãy nhà bên trái (giữa)
 	[129, 587, 171, 735],   # dọc dãy nhà bên trái (dưới)
 	[221, 0, 275, 173],     # cạnh chỗ đỏ đen
-	[275, 127, 603, 173],   # trước chỗ đỏ đen, nhà chủ nợ
-	[221, 223, 603, 264],   # trước nhà cho thuê, công trường
+	[275, 127, 643, 173],   # trước chỗ đỏ đen, nhà chủ nợ
+	[221, 223, 643, 264],   # trước nhà cho thuê, công trường
 	[221, 264, 268, 537],   # cạnh nhà cho thuê
-	[268, 493, 603, 537],   # sau nhà cho thuê, công trường
-	[221, 587, 603, 624],   # trước cửa hàng máy tính
+	[268, 493, 643, 537],   # sau nhà cho thuê, công trường
+	[221, 587, 643, 624],   # trước cửa hàng máy tính
+	[603, 0, 643, 127],     # vỉa hè tây đường dọc phía đông (cạnh nhà chủ nợ)
+	[603, 264, 643, 493],   # cạnh công trường
+	[589, 624, 643, 735],   # cạnh cửa hàng máy tính
+	[693, 0, 733, 735],     # vỉa hè trước dãy nhà phía đông
 	[221, 624, 265, 735],   # cạnh cửa hàng máy tính
 ]
 
@@ -2167,12 +2181,12 @@ func _update_world() -> void:
 	var want_groups: int = 0
 	var period: String = "night"
 	if h >= 7 and h < 18:
-		want = 9
-		want_groups = 3
+		want = 13
+		want_groups = 4
 		period = "day"
 	elif h >= 18 and h < 23:
-		want = 4
-		want_groups = 1
+		want = 6
+		want_groups = 2
 		period = "evening"
 	while walkers.size() < want:
 		walkers.append(_spawn_walker())
@@ -2315,15 +2329,43 @@ func _overlap_point(a: int, b: int) -> Vector3:
 	return Vector3(GameState.rng.randf_range(x0, maxf(x0, x1)), 0.0, GameState.rng.randf_range(z0, maxf(z0, z1)))
 
 
-## Đường đi từ p đến d, chỉ đi thẳng trong từng ô (không xuyên nhà)
+## Đường đi từ p đến d, chỉ đi thẳng trong từng ô (không xuyên nhà): tìm chuỗi ô nối nhau (BFS),
+## mỗi lần sang ô kế thì đi qua một điểm trong phần giao nhau của hai ô.
 func _plan_path(p: Vector3, d: Vector3) -> Array:
 	var ci: int = _corr_of(p)
 	var cj: int = _corr_of(d)
 	if ci == cj:
 		return [d]
-	if ci == 0 or cj == 0:
-		return [_overlap_point(ci, cj), d]
-	return [_overlap_point(ci, 0), _overlap_point(0, cj), d]
+	var prev: Dictionary = {ci: -1}
+	var q: Array = [ci]
+	while not q.is_empty():
+		var c: int = q.pop_front()
+		if c == cj:
+			break
+		for k in CORRIDORS.size():
+			if not prev.has(k) and _corr_overlap(c, k):
+				prev[k] = c
+				q.append(k)
+	if not prev.has(cj):
+		return [d]
+	var chain: Array = []
+	var cur: int = cj
+	while cur != -1:
+		chain.push_front(cur)
+		cur = prev[cur]
+	var out: Array = []
+	for i in range(1, chain.size()):
+		out.append(_overlap_point(chain[i - 1], chain[i]))
+	out.append(d)
+	return out
+
+
+func _corr_overlap(a: int, b: int) -> bool:
+	if a == b:
+		return false
+	var ra: Array = CORRIDORS[a]
+	var rb: Array = CORRIDORS[b]
+	return minf(ra[2], rb[2]) - maxf(ra[0], rb[0]) > 20.0 and minf(ra[3], rb[3]) - maxf(ra[1], rb[1]) > 20.0
 
 
 ## Chọn điểm đến mới: 25% vào quán ăn / tiệm vàng, còn lại đi dạo
@@ -2353,8 +2395,13 @@ func _spawn_walker() -> Dictionary:
 ## Nhóm 2-3 người đứng nói chuyện trên vỉa hè
 func _spawn_group() -> void:
 	var rng: RandomNumberGenerator = GameState.rng
-	var center: Vector3 = _random_sidewalk_pos()
 	var cnt: int = rng.randi_range(2, 3)
+	# chọn chỗ đứng đủ xa tường nhà, cửa nhà, gốc cây (trước đây có người đứng lọt vào tường)
+	var center: Vector3 = _random_sidewalk_pos()
+	for _try in 40:
+		if _cho_trong(center, 0.75 + 0.55):
+			break
+		center = _random_sidewalk_pos()
 	var members: Array = []
 	for i in cnt:
 		var ang: float = TAU * float(i) / float(cnt) + rng.randf() * 0.4
@@ -2367,6 +2414,23 @@ func _spawn_group() -> void:
 		_walk_anim(n, false)
 		members.append(n)
 	groups.append(members)
+
+
+## Điểm p (mặt đất) có cách mọi khối nhà ít nhất r mét, không chắn cửa nhà và gốc cây không.
+func _cho_trong(p: Vector3, r: float) -> bool:
+	for b in BUILDINGS:
+		var rr: Array = b["r"]
+		var a: Vector3 = _m(rr[0], rr[1])
+		var c: Vector3 = _m(rr[2], rr[3])
+		if p.x > a.x - r and p.x < c.x + r and p.z > a.z - r and p.z < c.z + r:
+			return false
+	for k in door_spots.keys():
+		if _flat_dist(p, door_spots[k]["pos"]) < 2.0:
+			return false
+	for t in TREE_PIXELS:
+		if _flat_dist(p, _m(t[0], t[1])) < r + 0.4:
+			return false
+	return true
 
 
 func _clear_groups() -> void:
