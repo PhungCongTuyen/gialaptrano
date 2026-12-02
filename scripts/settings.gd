@@ -115,7 +115,8 @@ const TEXT: Dictionary = {
 	"load_body": ["Chọn bản lưu:", "Choose a save:"],
 	"saved_ok": ["Đã lưu vào ô %d", "Saved to slot %d"],
 	"saved_fail": ["Không lưu được!", "Could not save!"],
-	"skip_hint": ["[Space]  Bỏ qua", "[Space]  Skip"],
+	"skip_hint": ["[Chuột trái]  Hiện hết câu", "[Left click]  Show all"],
+	"next_hint": ["[Chuột trái]  Tiếp", "[Left click]  Next"],
 	"hint_menu": ["Chuột hoặc phím ↑ ↓ · Enter để chọn · Esc để quay lại", "Mouse or ↑ ↓ · Enter to select · Esc to go back"],
 }
 

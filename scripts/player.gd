@@ -47,6 +47,7 @@ const LOP_GOC_NHAT: int = 4     # lớp hình 3: thân góc thứ nhất + tay c
 var _step_off: float = 0.0      # bù độ cao camera khi bước lên / xuống bậc: camera nâng hạ mượt
 var _last_y: float = 0.0
 var _lop_t: float = 0.0
+var _nhay_t: float = 0.0        # còn hiệu lực bao lâu cho lần bấm Space nhảy
 const PITCH_CUI: float = 1.1
 const THAN_LUI: float = 0.17   # lùi thân ra sau mắt một chút: cúi xuống thấy ngực, bụng, chân như người thật
 var than: Node3D = null        # bản nhìn thấy (đầu + hai tay thu về 0, không đổ bóng)
@@ -372,6 +373,8 @@ func teleport(pos: Vector3, yaw: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if locked:
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_SPACE:
+		_nhay_t = 0.15
 	if busy and event is InputEventMouseMotion:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -403,7 +406,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 			dir_in.x += 1.0
 		sprint = Input.is_physical_key_pressed(KEY_SHIFT)
-		jump = can_jump and Input.is_physical_key_pressed(KEY_SPACE)
+		jump = can_jump and _nhay_t > 0.0   # chỉ nhảy khi vừa bấm Space lúc đang chơi (không phải bấm để qua thoại)
 	crouching = (not locked) and not seated and Input.is_physical_key_pressed(KEY_CTRL)
 	var cam_h: float = 0.7
 	if seated:
@@ -431,6 +434,8 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= GRAVITY * delta
 		elif jump:
 			velocity.y = JUMP
+			_nhay_t = 0.0
+		_nhay_t = maxf(0.0, _nhay_t - delta)
 		_last_y = global_position.y
 		_buoc_len(delta)
 		move_and_slide()

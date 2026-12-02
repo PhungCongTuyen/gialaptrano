@@ -832,6 +832,28 @@ func _sub_advance() -> void:
 
 func _on_typed() -> void:
 	typing_done = true
+	if sub_mode:
+		skip_label.text = Settings.t("next_hint")
+
+
+## Chuột trái, Space hoặc Enter: hiện hết câu / sang câu kế (không làm nhân vật nhảy).
+func _la_bam_tiep(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		return event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	if event is InputEventKey:
+		return event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KP_ENTER_KEY]
+	return false
+
+
+const KP_ENTER_KEY: int = KEY_KP_ENTER
+
+
+## Hiện ngay toàn bộ câu đang chạy chữ.
+func _hien_het_cau() -> void:
+	if type_tween != null and type_tween.is_valid():
+		type_tween.kill()
+	body_label.visible_ratio = 1.0
+	_on_typed()
 
 
 func _process(_d: float) -> void:
@@ -1046,18 +1068,19 @@ func _input(event: InputEvent) -> void:
 		return
 	if not menu_open or fading:
 		return
+	var bam: bool = _la_bam_tiep(event)
 	if sub_mode:
-		var sk: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER]
-		if sk:
-			stop_voice()
-			_sub_advance()
+		# lần bấm đầu: hiện hết câu (giọng vẫn đọc tiếp); câu đã hiện hết: bấm sang câu kế
+		if bam:
+			if not typing_done:
+				_hien_het_cau()
+			else:
+				stop_voice()
+				_sub_advance()
 			get_viewport().set_input_as_handled()
 		return
 	if not revealed:
-		var skip: bool = false
-		if event is InputEventKey and event.pressed and not event.echo:
-			skip = event.physical_keycode in [KEY_SPACE, KEY_ENTER]
-		if skip:
+		if bam:
 			if typing_done:
 				stop_voice()
 			_reveal()
