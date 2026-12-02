@@ -38,6 +38,9 @@ var _bob_t: float = 0.0
 var _bob_amp: float = 0.0
 var _cam_y: float = 0.7
 var _life_t: float = 0.0
+const STEP_H: float = 0.3      # bước qua bậc / vật thấp (gạch vụn, mép bồn cây) không bị chặn đứng
+var _ket_t: float = 0.0        # thời gian đang cố đi mà không nhích được
+var _ket_pos: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -412,7 +415,9 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= GRAVITY * delta
 		elif jump:
 			velocity.y = JUMP
+		_buoc_len(delta)
 		move_and_slide()
+		_chong_ket(delta, want)
 	var hs: float = Vector2(velocity.x, velocity.z).length()
 	if _walk_tw != null:
 		hs = SPEED * 0.85
@@ -905,3 +910,86 @@ func _update_arms(delta: float) -> void:
 		var bob_r: Vector3 = Vector3(sin(_bob_t) * 0.012, -absf(cos(_bob_t)) * 0.016, 0.0) * _bob_amp
 		doc_node.position = RDOC_POS + bob_r + Vector3(0, breathe, 0)
 		doc_node.rotation = RDOC_ROT
+
+
+## Bước lên vật thấp (<= STEP_H) phía trước thay vì bị chặn đứng như đâm vào tường.
+func _buoc_len(delta: float) -> void:
+	floor_snap_length = STEP_H + 0.05
+	if not is_on_floor():
+		return
+	var hv: Vector3 = Vector3(velocity.x, 0.0, velocity.z) * delta
+	if hv.length() < 0.0005:
+		return
+	hv = hv.normalized() * maxf(hv.length(), 0.06)
+	var col: KinematicCollision3D = KinematicCollision3D.new()
+	if not test_move(global_transform, hv, col) or absf(col.get_normal().y) > 0.5:
+		return
+	var up: Vector3 = Vector3(0.0, STEP_H, 0.0)
+	if test_move(global_transform, up):
+		return
+	var t2: Transform3D = global_transform.translated(up)
+	if test_move(t2, hv):
+		return  # vật cao hơn bậc: là tường thật
+	var col2: KinematicCollision3D = KinematicCollision3D.new()
+	if test_move(t2.translated(hv), Vector3(0.0, -STEP_H - 0.05, 0.0), col2) and col2.get_normal().y > 0.7:
+		global_position += up
+
+
+## Chống kẹt: đang bấm đi mà hơn 1 giây không nhích được, và bị chặn gần như mọi phía
+## (kẹt giữa xe máy / người / tường) thì đưa nhân vật ra chỗ trống gần nhất.
+func _chong_ket(delta: float, want: Vector3) -> void:
+	if want.length() < 0.5 or seated or busy or locked:
+		_ket_t = 0.0
+		_ket_pos = global_position
+		return
+	if global_position.distance_to(_ket_pos) > 0.06:
+		_ket_t = 0.0
+		_ket_pos = global_position
+		return
+	_ket_t += delta
+	if _ket_t < 1.0:
+		return
+	_ket_t = 0.0
+	if _so_huong_chan(global_transform) < 6 and not _chong_lan(global_transform):
+		return  # chỉ đang đi vào tường, không phải kẹt
+	var best: Vector3 = Vector3.INF
+	var r: float = 0.3
+	while r <= 3.0 and best == Vector3.INF:
+		for i in 16:
+			var a: float = i * TAU / 16.0
+			var t: Transform3D = global_transform
+			t.origin += Vector3(sin(a), 0.0, cos(a)) * r
+			if not _chong_lan(t) and _so_huong_chan(t) <= 3:
+				best = t.origin
+				break
+		r += 0.15
+	if best != Vector3.INF:
+		global_position = best
+		velocity = Vector3.ZERO
+		print("Chống kẹt: đưa nhân vật ra chỗ trống ", best)
+
+
+func _so_huong_chan(t: Transform3D) -> int:
+	var n: int = 0
+	var t2: Transform3D = t.translated(Vector3(0.0, 0.03, 0.0))
+	for i in 8:
+		var a: float = i * PI / 4.0
+		if test_move(t2, Vector3(sin(a), 0.0, cos(a)) * 0.35):
+			n += 1
+	return n
+
+
+func _chong_lan(t: Transform3D) -> bool:
+	var cs: CollisionShape3D = null
+	for c in get_children():
+		if c is CollisionShape3D:
+			cs = c
+			break
+	if cs == null:
+		return false
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	q.shape = cs.shape
+	q.transform = t.translated(Vector3(0.0, 0.03, 0.0)) * cs.transform
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()

@@ -935,13 +935,13 @@ func build_tile_patches(holes: Array) -> void:
 			var tilt: Vector3 = Vector3(dmg_rng.randf_range(-0.12, 0.12), dmg_rng.randf() * TAU, dmg_rng.randf_range(-0.12, 0.12))
 			if k % 4 == 3:
 				tilt.x = dmg_rng.randf_range(0.35, 0.6)  # viên dựng nghiêng
-			_put(root, oct, pc + jit + Vector3(0, TILE_T + float(layer) * (TILE_T + 0.004) + absf(tilt.x) * 0.1, 0), tilt, mat(Color(0.47, 0.27, 0.24), 0.9), true)
+			_put(root, oct, pc + jit + Vector3(0, TILE_T + float(layer) * (TILE_T + 0.004) + absf(tilt.x) * 0.1, 0), tilt, mat(Color(0.47, 0.27, 0.24), 0.9))  # không va chạm: gạch vụn thấp, chân bước qua được
 		for k in loose_sq:
 			var jit2: Vector3 = Vector3(dmg_rng.randf_range(-0.3, 0.3), 0, dmg_rng.randf_range(-0.3, 0.3))
 			var rot3: Vector3 = Vector3(0, dmg_rng.randf() * TAU, 0)
 			if dmg_rng.randf() < 0.3:
 				rot3.x = PI / 2.0  # nằm nghiêng lộ thân bê tông
-			_put(root, sq, pc + jit2 + Vector3(0, TILE_T, 0), rot3, mat(Color(0.64, 0.57, 0.38), 0.9), true)
+			_put(root, sq, pc + jit2 + Vector3(0, TILE_T, 0), rot3, mat(Color(0.64, 0.57, 0.38), 0.9))
 
 
 ## Rải lá vàng rụng trên vỉa hè (MultiMesh, nhiều quanh gốc cây).
