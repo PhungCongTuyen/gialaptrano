@@ -162,6 +162,10 @@ const SIDEWALK_REPEAT_M: float = 2.4  # 8 viên x 30 cm
 const SIDEWALK_PARALLAX: float = 1.2  # độ sâu parallax (càng lớn kẽ/ô vuông càng lõm)
 
 
+## Vật liệu mặt đất (gạch vỉa hè, nhựa đường, bó vỉa): [vật liệu, độ nhám khi ướt] để thời tiết làm ướt khi mưa.
+var mat_mat_dat: Array = []
+
+
 func build_ground(size: Vector3, roads: Array, holes: Array = []) -> void:
 	var tile: StandardMaterial3D = StandardMaterial3D.new()
 	if ResourceLoader.exists(SIDEWALK_ALBEDO):
@@ -214,16 +218,21 @@ func build_ground(size: Vector3, roads: Array, holes: Array = []) -> void:
 	if sidewalk_mat == null:
 		sidewalk_mat = tile
 	_build_slabs(size, holes, tile)
+	mat_mat_dat.append([tile, 0.3])
+	if sidewalk_mat != tile:
+		mat_mat_dat.append([sidewalk_mat, 0.3])
 	# mặt đường nhựa + mép vỉa hè
 	var asph: StandardMaterial3D = StandardMaterial3D.new()
 	asph.albedo_texture = asphalt_tex
 	asph.roughness = 1.0
 	var curb: StandardMaterial3D = mat(Color(0.62, 0.6, 0.58))
+	mat_mat_dat.append([curb, 0.35])
 	for r in roads:
 		var c: Vector3 = r["center"]
 		var sz: Vector3 = r["size"]
 		var m2: StandardMaterial3D = asph.duplicate()
 		m2.uv1_scale = Vector3(sz.x / 2.0, sz.z / 2.0, 1)
+		mat_mat_dat.append([m2, 0.12])
 		deco(self, Vector3(sz.x, 0.04, sz.z), c + Vector3(0, 0.02, 0), m2)
 		# mép vỉa hè hai bên: có va chạm, bước qua thấy hơi nhấc chân
 		if sz.x > sz.z:

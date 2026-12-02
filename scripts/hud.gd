@@ -1005,8 +1005,8 @@ func transition(mid: Callable, dur: float = 0.6) -> void:
 	tw.tween_callback(_fade_done)
 
 
-func show_day_card(day: int, total: int) -> void:
-	day_card.text = "NGÀY %d\n%d ngày còn lại" % [day, total - day + 1]
+func show_day_card(day: int, total: int, phu: String = "") -> void:
+	day_card.text = "NGÀY %d\n%d ngày còn lại" % [day, total - day + 1] + ("\n" + phu if phu != "" else "")
 	var tw: Tween = create_tween()
 	tw.tween_property(day_card, "modulate:a", 1.0, 0.6)
 	tw.tween_interval(1.8)

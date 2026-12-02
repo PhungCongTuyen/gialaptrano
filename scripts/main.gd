@@ -22,7 +22,7 @@ var env_gd: Environment      # môi trường phòng giám đốc (intro)
 var gi_rooms: Array = []     # VoxelGI các phòng intro, nướng sau khi dựng xong
 var env_pt: Environment     # môi trường trong phòng trọ
 var intro_trong_nha: bool = false   # đang ở văn phòng / phòng giám đốc: không đổi trời, nắng theo giờ
-var sky_mat: ProceduralSkyMaterial
+var tt: Node3D = null               # thời tiết + bầu trời (scripts/thoi_tiet.gd)
 var env: Environment
 var lamps: Array = []
 var piles: Array = []  # đụn rác / đụn lá trên vỉa hè
@@ -146,6 +146,9 @@ func _process(delta: float) -> void:
 	if in_room and not faces.is_empty():
 		_update_faces(delta)
 	_update_watch()
+	if tt != null:
+		tt.trong_nha = in_room or intro_trong_nha
+		tt.theo_doi(delta, player.cam if player != null else null)
 	var label: String = ""
 	if is_instance_valid(player.target) and not hud.menu_open and not hud.inv_open:
 		label = str(player.target.get_meta("label", ""))
@@ -156,7 +159,15 @@ func _update_watch() -> void:
 	var g = GameState
 	var hungry: int = 100 - int(g.hunger)
 	var thirsty: int = 100 - int(g.thirst)
-	player.set_watch("%s  N%d\nĐói  %d%%\nKhát %d%%" % [g.clock_str(), g.day, hungry, thirsty])
+	player.set_watch("%s  N%d\n%s\nĐói  %d%%\nKhát %d%%" % [g.clock_str(), g.day, _ngay_am_str(), hungry, thirsty])
+
+
+## "Mùng 8 ÂL", "Rằm", "28 ÂL" theo tuổi trăng.
+func _ngay_am_str() -> String:
+	var n: int = GameState.ngay_am()
+	if n == 15:
+		return "Rằm"
+	return ("Mùng %d" % n if n <= 10 else "%d" % n) + " ÂL"
 
 
 ## Nhắc khi bắt đầu đói / khát (mỗi lần xuống ngưỡng nhắc một lần)
@@ -221,7 +232,7 @@ func _poll_state() -> void:
 
 
 func _show_new_day_card() -> void:
-	hud.show_day_card(GameState.day, GameState.TOTAL_DAYS)
+	hud.show_day_card(GameState.day, GameState.TOTAL_DAYS, GameState.ngay_duong() + "  ·  " + str(GameState.thoi_tiet()["ten"]))
 
 
 func _resume_play() -> void:
@@ -257,7 +268,7 @@ func _show_night_panel(sleep_lines: Array, outside: bool) -> void:
 
 func _night_done() -> void:
 	game_live = true
-	hud.show_day_card(GameState.day, GameState.TOTAL_DAYS)
+	hud.show_day_card(GameState.day, GameState.TOTAL_DAYS, GameState.ngay_duong() + "  ·  " + str(GameState.thoi_tiet()["ten"]))
 
 
 func _after_collapse() -> void:
@@ -275,8 +286,12 @@ func _flat_dist(a: Vector3, b: Vector3) -> float:
 func _build_environment() -> void:
 	env = Environment.new()
 	var sky: Sky = Sky.new()
-	sky_mat = ProceduralSkyMaterial.new()
-	sky.sky_material = sky_mat
+	tt = preload("res://scripts/thoi_tiet.gd").new()
+	add_child(tt)
+	sky.sky_material = tt.sky_mat
+	# trời có mây trôi + sao lấp lánh: nướng ánh sáng môi trường dần qua nhiều khung hình, độ phân giải thấp
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -327,13 +342,24 @@ func _apply_time() -> void:
 	var dusk_hor: Color = Color(0.98, 0.6, 0.38)
 	var night_top: Color = Color(0.02, 0.03, 0.08)
 	var night_hor: Color = Color(0.08, 0.09, 0.16)
-	sky_mat.sky_top_color = day_top.lerp(night_top, night)
-	sky_mat.sky_horizon_color = day_hor.lerp(dusk_hor, clampf(dusk, 0.0, 1.0) * (1.0 - night * 0.6)).lerp(night_hor, night)
-	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	sky_mat.ground_bottom_color = Color(0.2, 0.18, 0.16).lerp(Color(0.02, 0.02, 0.03), night)
-	env.ambient_light_energy = lerpf(0.7, 0.3, night)
+	var top: Color = day_top.lerp(night_top, night)
+	var hor: Color = day_hor.lerp(dusk_hor, clampf(dusk, 0.0, 1.0) * (1.0 - night * 0.6)).lerp(night_hor, night)
+	# thời tiết: mây che bớt nắng (bóng đổ mờ đi), mưa thì tối và mù hơn; đêm sáng theo pha trăng
+	var w: Dictionary = tt.cap_nhat_troi(h, night, dusk, top, hor, sun.light_color)
+	var may: float = float(w["may"])
+	var mua: float = float(w["mua"])
+	var che: float = smoothstep(0.35, 0.95, may)
+	sun.light_energy *= (1.0 - 0.72 * che) * (1.0 - 0.25 * mua)
+	sun.shadow_opacity = 1.0 - 0.6 * che
+	sun.visible = sun.light_energy > 0.002
+	var xam: Color = Color(0.62, 0.65, 0.68).lerp(Color(0.07, 0.07, 0.08), night)
+	env.ambient_light_energy = lerpf(0.7, 0.3, night) + 0.12 * che * (1.0 - night) + 0.1 * float(w["sang_trang"]) * (1.0 - may) * night - 0.08 * mua
 	env.ambient_light_color = Color(0.86, 0.81, 0.74).lerp(Color(0.45, 0.5, 0.68), night).lerp(Color(0.95, 0.75, 0.6), clampf(dusk, 0.0, 1.0) * (1.0 - night) * 0.5)
-	env.fog_light_color = sky_mat.sky_horizon_color
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.78, 0.8, 0.82).lerp(Color(0.4, 0.42, 0.5), night), che * 0.5)
+	env.fog_density = 0.0025 + 0.002 * che + 0.014 * mua
+	# sương mù chỉ phủ nhẹ lên bầu trời (để thấy mây, trăng, sao); mưa thì trời mờ đặc hơn
+	env.fog_sky_affect = 0.12 + 0.55 * mua
+	env.fog_light_color = hor.lerp(xam, clampf(che * 0.6 + mua * 0.5, 0.0, 1.0))
 	town.set_night(night)
 
 
@@ -470,6 +496,8 @@ func _build_street() -> void:
 	avoid.append(_m(255, 240))
 	var holes: Array = town.plan_holes(walks, avoid, 9)
 	town.build_ground(Vector3(MAP_W * PX, 1.0, MAP_H * PX), roads_w, holes)
+	for e in town.mat_mat_dat:
+		tt.them_mat_uot(e[0], float(e[1]))
 	_build_street_props()
 	town.build_tile_patches(holes)
 	var trees_w: Array = []
@@ -3995,7 +4023,7 @@ func _day1_begin_mid() -> void:
 	creditor_npc.visible = false
 	_enter_room(false)
 	hud.show_panels(true)
-	hud.show_day_card(GameState.day, GameState.TOTAL_DAYS)
+	hud.show_day_card(GameState.day, GameState.TOTAL_DAYS, GameState.ngay_duong() + "  ·  " + str(GameState.thoi_tiet()["ten"]))
 	hud.set_hint("Q: đồng hồ  ·  E: tương tác  ·  Tab: túi đồ  ·  1-5: chọn đồ  ·  F: dùng  ·  Ngồi vào bàn máy tính để stream")
 	get_tree().create_timer(12.0).timeout.connect(hud.set_hint.bind(""))
 	game_live = true

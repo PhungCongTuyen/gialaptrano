@@ -215,7 +215,7 @@ func reset() -> void:
 	night_warn_pending = false
 	pc_dur = 70.0
 	new_house = false
-	flags = {}
+	flags = {"tt_seed": randi() % 1000000}
 	scav_today = 0
 	total_stream_income = 0
 	loan_taken = 0
@@ -225,6 +225,128 @@ func reset() -> void:
 	finished = false
 	ending_id = ""
 	changed.emit()
+
+
+# ---------------------------------------------------------------- lịch, trăng, thời tiết
+
+## Ngày 1 trong game là thứ Sáu 11/9/2026 (gần ngày sóc: mùng 1 tháng 8 âm lịch, rằm Trung thu rơi vào ngày 15).
+const NGAY_1: Array = [2026, 9, 11]
+const THANG_SOC: float = 29.530588853          # chu kỳ trăng (ngày)
+const SOC_GOC_JD: float = 2451550.1             # một lần trăng non đã biết: 06/01/2000 18:14 UTC
+
+
+static func _jd(y: int, m: int, d: int) -> float:
+	if m <= 2:
+		y -= 1
+		m += 12
+	var a: int = y / 100
+	var b: int = 2 - a + a / 4
+	return floorf(365.25 * float(y + 4716)) + floorf(30.6001 * float(m + 1)) + float(d + b) - 1524.5
+
+
+## Ngày Julius của một thời điểm trong game (giờ Hà Nội UTC+7).
+func jd_luc(ngay: int, phut: float) -> float:
+	return _jd(NGAY_1[0], NGAY_1[1], NGAY_1[2]) + float(ngay - 1) + phut / 1440.0 - 7.0 / 24.0
+
+
+## Pha trăng 0..1: 0 = trăng non (sóc), 0,5 = trăng tròn (vọng).
+func pha_trang(ngay: int = -1, phut: float = -1.0) -> float:
+	if ngay < 0:
+		ngay = day
+	if phut < 0.0:
+		phut = minutes
+	return fposmod((jd_luc(ngay, phut) - SOC_GOC_JD) / THANG_SOC, 1.0)
+
+
+## Ngày âm lịch xấp xỉ theo tuổi trăng (đúng ±1 ngày): 1..30. Mùng 1 là ngày có điểm sóc (tính đến hết ngày).
+func ngay_am(ngay: int = -1) -> int:
+	if ngay < 0:
+		ngay = day
+	return int(pha_trang(ngay, 24 * 60 - 1) * THANG_SOC) + 1
+
+
+## Ngày dương lịch "thứ, dd/mm".
+func ngay_duong(ngay: int = -1) -> String:
+	if ngay < 0:
+		ngay = day
+	var d: Dictionary = Time.get_date_dict_from_unix_time(int((jd_luc(ngay, 12 * 60) - 2440587.5) * 86400.0))
+	var thu: Array = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
+	return "%s, %02d/%02d" % [thu[int(d["weekday"])], int(d["day"]), int(d["month"])]
+
+
+const THOI_TIET_TEN: Dictionary = {"nang": "Trời nắng", "it_may": "Trời ít mây", "nhieu_may": "Trời âm u",
+	"mua_rao": "Chiều có mưa rào", "mua": "Trời mưa", "giong": "Mưa giông"}
+
+
+## Thời tiết của một ngày (cố định theo hạt giống của ván chơi): kiểu, độ phủ mây 0..1,
+## các đợt mưa [phút bắt đầu, phút kết thúc, cường độ 0..1], gió.
+## Hà Nội cuối thu: nhiều ngày nắng / ít mây, chiều hay có mưa rào, thỉnh thoảng mưa giông hoặc mưa dầm.
+func thoi_tiet(ngay: int = -1) -> Dictionary:
+	if ngay < 0:
+		ngay = day
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = hash(int(flags.get("tt_seed", 1234)) * 1000 + ngay)
+	var x: float = r.randf()
+	var kieu: String = "nang"
+	if flags.has("mua_ca_ngay_%d" % ngay):
+		kieu = "mua"
+	elif x < 0.32:
+		kieu = "nang"
+	elif x < 0.57:
+		kieu = "it_may"
+	elif x < 0.72:
+		kieu = "nhieu_may"
+	elif x < 0.87:
+		kieu = "mua_rao"
+	elif x < 0.94:
+		kieu = "giong"
+	else:
+		kieu = "mua"
+	var may: float = {"nang": 0.12, "it_may": 0.38, "nhieu_may": 0.78, "mua_rao": 0.4, "giong": 0.45, "mua": 0.95}[kieu]
+	may = clampf(may + r.randf_range(-0.08, 0.08), 0.0, 1.0)
+	var dot: Array = []
+	match kieu:
+		"mua_rao":
+			var bd: float = r.randf_range(13.5, 16.5) * 60.0
+			dot.append([bd, bd + r.randf_range(35.0, 80.0), r.randf_range(0.45, 0.8)])
+		"giong":
+			var bd2: float = r.randf_range(14.0, 18.0) * 60.0
+			dot.append([bd2, bd2 + r.randf_range(50.0, 110.0), r.randf_range(0.85, 1.0)])
+		"mua":
+			if flags.has("mua_ca_ngay_%d" % ngay):
+				dot.append([0.0, 1440.0, r.randf_range(0.6, 0.9)])
+			else:
+				var bd3: float = r.randf_range(5.0, 9.0) * 60.0
+				dot.append([bd3, bd3 + r.randf_range(4.0, 9.0) * 60.0, r.randf_range(0.3, 0.6)])
+				if r.randf() < 0.5:
+					var bd4: float = r.randf_range(17.0, 20.0) * 60.0
+					dot.append([bd4, bd4 + r.randf_range(90.0, 200.0), r.randf_range(0.25, 0.55)])
+	return {"kieu": kieu, "may": may, "mua": dot, "gio": r.randf_range(0.0, TAU), "ten": THOI_TIET_TEN[kieu]}
+
+
+## Trạng thái trời lúc này: {"may": độ phủ mây, "mua": cường độ mưa, "giong": có sấm sét không}.
+## Mây dày lên trước cơn mưa ~1,5 giờ và tan dần sau mưa; cuối ngày chuyển dần sang trời của ngày hôm sau.
+func troi_luc(ngay: int = -1, phut: float = -1.0) -> Dictionary:
+	if ngay < 0:
+		ngay = day
+	if phut < 0.0:
+		phut = minutes
+	var tt: Dictionary = thoi_tiet(ngay)
+	var may: float = float(tt["may"])
+	var mua: float = 0.0
+	for d in tt["mua"]:
+		var a: float = float(d[0])
+		var b: float = float(d[1])
+		var k: float = float(d[2])
+		# mây kéo đến / tan đi quanh cơn mưa
+		var gan: float = clampf(1.0 - maxf(a - phut, phut - b) / 90.0, 0.0, 1.0)
+		may = maxf(may, lerpf(may, 0.97, gan))
+		if phut >= a and phut <= b:
+			mua = maxf(mua, k * clampf(minf(phut - a, b - phut) / 15.0, 0.0, 1.0))
+	if phut > 21.0 * 60.0:
+		var mai: Dictionary = thoi_tiet(ngay + 1)
+		may = lerpf(may, float(mai["may"]), clampf((phut - 21.0 * 60.0) / 180.0, 0.0, 1.0))
+	return {"may": may, "mua": mua, "giong": tt["kieu"] == "giong" and mua > 0.3, "gio": tt["gio"]}
 
 
 # ---------------------------------------------------------------- tiện ích
@@ -588,6 +710,8 @@ func roll_morning_event() -> Dictionary:
 		ev = _pick_weighted(pool)
 	if not ev.is_empty():
 		flags["seen_" + str(ev["id"])] = true
+		if str(ev["id"]) == "rain":
+			flags["mua_ca_ngay_%d" % day] = true    # sự kiện "trời mưa như trút": cả ngày mưa thật
 		last_event = str(ev["id"])
 	return ev
 
