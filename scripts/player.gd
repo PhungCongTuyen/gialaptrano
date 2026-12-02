@@ -42,6 +42,11 @@ const STEP_H: float = 0.3      # bước qua bậc / vật thấp (gạch vụn,
 var _ket_t: float = 0.0        # thời gian đang cố đi mà không nhích được
 var _ket_pos: Vector3 = Vector3.ZERO
 # ---- thân thể đầy đủ (models/nguoi/toi.glb, cao ~1,68 m, mắt 1,58 m)
+const LOP_THAN_DU: int = 2      # lớp hình 2: thân đủ đầu (bóng, gương)
+const LOP_GOC_NHAT: int = 4     # lớp hình 3: thân góc thứ nhất + tay cầm đồ (gương không vẽ)
+var _step_off: float = 0.0      # bù độ cao camera khi bước lên / xuống bậc: camera nâng hạ mượt
+var _last_y: float = 0.0
+var _lop_t: float = 0.0
 const THAN_LUI: float = 0.17   # lùi thân ra sau mắt một chút: cúi xuống thấy ngực, bụng, chân như người thật
 var than: Node3D = null        # bản nhìn thấy (đầu + hai tay thu về 0, không đổ bóng)
 var than_bong: Node3D = null   # bản chỉ đổ bóng (đủ đầu, tay)
@@ -407,7 +412,8 @@ func _physics_process(delta: float) -> void:
 	elif dig_time >= 0.0:
 		cam_h = 0.25  # cúi người xuống bới
 	_cam_y = lerpf(_cam_y, cam_h, minf(1.0, delta * 8.0))
-	cam.position.y = _cam_y
+	_step_off = move_toward(_step_off, 0.0, delta * maxf(0.6, absf(_step_off) * 9.0))
+	cam.position.y = _cam_y + _step_off
 	cam.position.z = lerpf(cam.position.z, -0.28 if dig_time >= 0.0 else 0.0, minf(1.0, delta * 8.0))  # chồm về phía trước
 	var d: Vector3 = (transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)).normalized()
 	var spd: float = SPRINT if sprint else SPEED
@@ -424,8 +430,12 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= GRAVITY * delta
 		elif jump:
 			velocity.y = JUMP
+		_last_y = global_position.y
 		_buoc_len(delta)
 		move_and_slide()
+		var dy: float = global_position.y - _last_y
+		if is_on_floor() and absf(dy) > 0.004 and absf(dy) < STEP_H + 0.1:
+			_step_off = clampf(_step_off - dy, -0.35, 0.35)   # thân lên/xuống bậc ngay, mắt theo sau mượt
 		_chong_ket(delta, want)
 	var hs: float = Vector2(velocity.x, velocity.z).length()
 	if _walk_tw != null:
@@ -1019,12 +1029,21 @@ func gan_than(nhin: Node3D, bong: Node3D) -> void:
 			for nm in a.get_animation_list():
 				a.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
 			_than_aps.append(a)
+	# Bản đủ đầu, tay (lớp 2): camera người chơi không vẽ nhưng vẫn đổ bóng và hiện trong gương.
 	for node in bong.find_children("*", "GeometryInstance3D", true, false):
-		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var gi: GeometryInstance3D = node
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		gi.layers = LOP_THAN_DU
+	# Bản góc thứ nhất (lớp 3): gương không vẽ. Vẽ cả mặt trong để nhìn qua cổ áo không thấy thân rỗng.
 	for node in nhin.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = LOP_GOC_NHAT
 		mi.extra_cull_margin = 0.5
+		for i in mi.mesh.get_surface_count():
+			var am: Material = mi.get_active_material(i)
+			if am != null:
+				mi.set_surface_override_material(i, _hai_mat(am))
 		var an: bool = false
 		for i in mi.mesh.get_surface_count():
 			var m: Material = mi.mesh.surface_get_material(i)
@@ -1038,7 +1057,26 @@ func gan_than(nhin: Node3D, bong: Node3D) -> void:
 		var md: SkeletonModifier3D = preload("res://scripts/than_an.gd").new()
 		(sk as Skeleton3D).add_child(md)
 		_than_md.append(md)
+	cam.cull_mask = 0xFFFFF & ~LOP_THAN_DU
 	_than_chon("dung", 1.0)
+
+
+var _hai_mat_cache: Dictionary = {}
+
+
+## Bản sao vật liệu vẽ cả hai mặt (cổ áo, ống tay nhìn từ trên xuống không lộ khoảng rỗng bên trong).
+func _hai_mat(m: Material) -> Material:
+	if _hai_mat_cache.has(m):
+		return _hai_mat_cache[m]
+	var c: Material = m.duplicate()
+	if c is BaseMaterial3D:
+		(c as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif c is ShaderMaterial and (c as ShaderMaterial).shader != null:
+		var sh: Shader = Shader.new()
+		sh.code = (c as ShaderMaterial).shader.code.replace("cull_back", "cull_disabled")
+		(c as ShaderMaterial).shader = sh
+	_hai_mat_cache[m] = c
+	return c
 
 
 func _than_chon(a: String, sp: float) -> void:
@@ -1090,6 +1128,11 @@ func _tay_hien(delta: float) -> void:
 		var h: float = 1.0 - _smooth(w)
 		arm.position += Vector3(0.0, -0.42 * h, 0.12 * h)   # hạ xuống dưới khung hình khi không dùng
 		arm.visible = w > 0.01
+	_lop_t -= delta
+	if _lop_t <= 0.0 and than != null:
+		_lop_t = 0.4
+		for g in cam.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).layers = LOP_GOC_NHAT
 	for md in _than_md:
 		md.an_phai = _w_tay_r > 0.01
 		md.an_trai = _w_tay_l > 0.01

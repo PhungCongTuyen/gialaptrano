@@ -1,6 +1,6 @@
 extends SkeletonModifier3D
 ## Thân nhân vật chính nhìn từ góc thứ nhất (chạy sau hoạt ảnh):
-## - luôn thu đầu (từ cổ) về 0 để camera không thấy mặt trong của đầu;
+## - luôn thu đầu về 0 (giữ cổ để lấp cổ áo) để camera không thấy mặt trong của đầu;
 ## - thu cánh tay bên nào đang dùng tay góc nhìn thứ nhất (xem đồng hồ, cầm đồ) để không bị hai tay chồng nhau.
 
 var an_trai: bool = false
@@ -15,7 +15,7 @@ func _process_modification() -> void:
 	if sk == null:
 		return
 	if _co == -2:
-		_co = sk.find_bone("neck_01")
+		_co = sk.find_bone("head")
 		_trai = sk.find_bone("upperarm_l")
 		_phai = sk.find_bone("upperarm_r")
 	var nho: Vector3 = Vector3.ONE * 0.001

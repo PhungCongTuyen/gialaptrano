@@ -198,9 +198,10 @@ func build_ground(size: Vector3, roads: Array, holes: Array = []) -> void:
 		tile.uv1_scale = Vector3.ONE / 1.2
 		tile.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		tile.roughness = 0.95
-	# va chạm mặt đất (phẳng ở y = 0, kể cả chỗ hố bong gạch)
+	# va chạm nền cát dưới lớp gạch (y = -6 cm); mặt gạch có va chạm riêng (_build_slabs) nên chỗ hố
+	# bong gạch thấp xuống thật, chân bước hụt xuống hố rồi bước lên lại
 	var gb: StaticBody3D = StaticBody3D.new()
-	gb.position = Vector3(0, -0.5, 0)
+	gb.position = Vector3(0, -0.5 - TILE_T, 0)
 	var gcs: CollisionShape3D = CollisionShape3D.new()
 	var gsh: BoxShape3D = BoxShape3D.new()
 	gsh.size = Vector3(size.x, 1.0, size.z)
@@ -224,13 +225,13 @@ func build_ground(size: Vector3, roads: Array, holes: Array = []) -> void:
 		var m2: StandardMaterial3D = asph.duplicate()
 		m2.uv1_scale = Vector3(sz.x / 2.0, sz.z / 2.0, 1)
 		deco(self, Vector3(sz.x, 0.04, sz.z), c + Vector3(0, 0.02, 0), m2)
-		# mép vỉa hè hai bên (chỉ để nhìn)
+		# mép vỉa hè hai bên: có va chạm, bước qua thấy hơi nhấc chân
 		if sz.x > sz.z:
 			for s in [-1.0, 1.0]:
-				deco(self, Vector3(sz.x, 0.08, 0.18), c + Vector3(0, 0.04, s * (sz.z / 2.0 + 0.09)), curb)
+				solid(self, Vector3(sz.x, 0.08, 0.18), c + Vector3(0, 0.04, s * (sz.z / 2.0 + 0.09)), curb)
 		else:
 			for s in [-1.0, 1.0]:
-				deco(self, Vector3(0.18, 0.08, sz.z), c + Vector3(s * (sz.x / 2.0 + 0.09), 0.04, 0), curb)
+				solid(self, Vector3(0.18, 0.08, sz.z), c + Vector3(s * (sz.x / 2.0 + 0.09), 0.04, 0), curb)
 
 
 # ====================================================================== dãy nhà ống
@@ -757,6 +758,9 @@ func _sand_mat() -> StandardMaterial3D:
 	return _sand
 
 
+var _slab_rects: Array = []
+
+
 ## Lát mặt gạch thành các tấm chữ nhật, chừa ra hình chữ nhật của từng hố.
 func _build_slabs(size: Vector3, holes: Array, tile: Material) -> void:
 	var x0: float = -size.x / 2.0
@@ -794,10 +798,21 @@ func _build_slabs(size: Vector3, holes: Array, tile: Material) -> void:
 	mi.mesh = st.commit()
 	mi.material_override = tile
 	add_child(mi)
+	# va chạm từng tấm gạch (mặt trên y = 0)
+	var sb: StaticBody3D = StaticBody3D.new()
+	for r in _slab_rects:
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var bs: BoxShape3D = BoxShape3D.new()
+		bs.size = Vector3(r.size.x, TILE_T, r.size.y)
+		cs.shape = bs
+		cs.position = Vector3(r.get_center().x, -TILE_T / 2.0, r.get_center().y)
+		sb.add_child(cs)
+	add_child(sb)
 
 
 ## Một tấm gạch chữ nhật: mặt trên (UV theo toạ độ thế giới để khớp texture) + 4 mặt bên dày 6 cm.
 func _slab(st: SurfaceTool, xa: float, xb: float, za: float, zb: float) -> void:
+	_slab_rects.append(Rect2(xa, za, xb - xa, zb - za))
 	var k: float = 1.0 / SIDEWALK_REPEAT_M
 	var y0: float = -TILE_T
 	_quad(st, [Vector3(xa, 0, za), Vector3(xb, 0, za), Vector3(xb, 0, zb), Vector3(xa, 0, zb)], Vector3.UP, k)
@@ -877,6 +892,18 @@ func _put(parent: Node3D, ps: PackedScene, pos: Vector3, rot: Vector3, top: Mate
 			(c as MeshInstance3D).set_surface_override_material(0, top)
 
 
+## Va chạm một ô gạch còn nằm trong vùng hố (mặt trên y = 0).
+func _o_gach(parent: Node3D, c: Vector3) -> void:
+	var b: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(TILE_P, TILE_T, TILE_P)
+	cs.shape = bs
+	b.position = c + Vector3(0, -TILE_T / 2.0, 0)
+	b.add_child(cs)
+	parent.add_child(b)
+
+
 ## Dựng các viên gạch 3D trong vùng hố: gạch còn lại, gạch lỏng quanh hố, đống gạch bị cạy chất bên cạnh.
 func build_tile_patches(holes: Array) -> void:
 	if holes.is_empty() or not ResourceLoader.exists(TILE_OCT_MODEL) or not ResourceLoader.exists(TILE_SQ_MODEL):
@@ -903,6 +930,7 @@ func build_tile_patches(holes: Array) -> void:
 					c.y += dmg_rng.randf_range(-0.014, 0.01)
 					rot = Vector3(dmg_rng.randf_range(-0.06, 0.06), dmg_rng.randf_range(-0.04, 0.04), dmg_rng.randf_range(-0.06, 0.06))
 				_put(root, oct, c, rot, sidewalk_mat)
+				_o_gach(root, Vector3(c.x, 0, c.z))
 		var loose_sq: int = 0
 		for i in cw + 1:
 			for j in cd + 1:
@@ -935,13 +963,13 @@ func build_tile_patches(holes: Array) -> void:
 			var tilt: Vector3 = Vector3(dmg_rng.randf_range(-0.12, 0.12), dmg_rng.randf() * TAU, dmg_rng.randf_range(-0.12, 0.12))
 			if k % 4 == 3:
 				tilt.x = dmg_rng.randf_range(0.35, 0.6)  # viên dựng nghiêng
-			_put(root, oct, pc + jit + Vector3(0, TILE_T + float(layer) * (TILE_T + 0.004) + absf(tilt.x) * 0.1, 0), tilt, mat(Color(0.47, 0.27, 0.24), 0.9))  # không va chạm: gạch vụn thấp, chân bước qua được
+			_put(root, oct, pc + jit + Vector3(0, TILE_T + float(layer) * (TILE_T + 0.004) + absf(tilt.x) * 0.1, 0), tilt, mat(Color(0.47, 0.27, 0.24), 0.9), true)  # có va chạm: nhân vật bước lên đống gạch (bước <= 30 cm)
 		for k in loose_sq:
 			var jit2: Vector3 = Vector3(dmg_rng.randf_range(-0.3, 0.3), 0, dmg_rng.randf_range(-0.3, 0.3))
 			var rot3: Vector3 = Vector3(0, dmg_rng.randf() * TAU, 0)
 			if dmg_rng.randf() < 0.3:
 				rot3.x = PI / 2.0  # nằm nghiêng lộ thân bê tông
-			_put(root, sq, pc + jit2 + Vector3(0, TILE_T, 0), rot3, mat(Color(0.64, 0.57, 0.38), 0.9))
+			_put(root, sq, pc + jit2 + Vector3(0, TILE_T, 0), rot3, mat(Color(0.64, 0.57, 0.38), 0.9), true)
 
 
 ## Rải lá vàng rụng trên vỉa hè (MultiMesh, nhiều quanh gốc cây).

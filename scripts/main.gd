@@ -37,6 +37,7 @@ var boss_paper: StaticBody3D
 var linh: Node3D
 ## Đồng hồ chỉ chạy khi đã vào game thật (sau intro và mở đầu ngày 1)
 var game_live: bool = false
+var guong_pt: Node3D = null   # gương trong phòng trọ
 var wives: Array = []        # mô hình vợ trong phòng trọ và nhà mới
 var creditor_npc: Node3D     # chủ nợ đứng trước cửa (ngày 1)
 var site_gate: StaticBody3D  # cổng khóa khu công trường
@@ -735,6 +736,11 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	var h: float = sz.y
 	var d: float = sz.z
 	_pt(root, "pt_phong", Vector3.ZERO, 0.0, false)
+	# gương nhỏ cạnh cửa: phản chiếu thật (scripts/guong.gd), đặt sát trước mặt kính trong model
+	guong_pt = preload("res://scripts/guong.gd").new()
+	guong_pt.position = Vector3(-1.0, 1.5, d / 2.0 - 0.031)
+	guong_pt.rotation.y = PI
+	root.add_child(guong_pt)
 	# va chạm vỏ phòng (tường, sàn, trần)
 	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, -0.1, 0))
 	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, h + 0.15, 0))
@@ -949,6 +955,8 @@ func _gan_than_nguoi_choi() -> void:
 	AnhSang.loai_khoi_gi(nhin)
 	AnhSang.loai_khoi_gi(bong)
 	player.gan_than(nhin, bong)
+	if guong_pt != null:
+		guong_pt.nguon = player.cam
 
 
 ## Hoạt ảnh đi / đứng cho người ngoài phố (MPFB thì đổi clip, người khối cũ thì vung tay chân).
@@ -2576,9 +2584,9 @@ func _collect_start() -> void:
 func _collect_door() -> void:
 	var spot: Dictionary = door_spots["door_old" if not GameState.new_house else "door_new"]
 	var yaw: float = float(spot["yaw"])
-	creditor_npc.position = Vector3(spot["pos"].x, 0.8, spot["pos"].z) + Vector3(-sin(yaw), 0, -cos(yaw)) * 1.8
-	creditor_npc.visible = true
-	player.teleport(spot["pos"], float(spot["yaw"]))
+	player.teleport(spot["pos"], yaw)
+	player.set_pitch(0.02)
+	_chu_no_doi_dien()
 	in_room = false
 	var g = GameState
 	var r: Dictionary = g.creditor_collect()
@@ -3253,21 +3261,66 @@ func _day1_begin() -> void:
 	hud.transition(_day1_wife_home, 0.8)
 
 
-## Vợ đi làm về, nhắc tiền nhà
+## Vợ đi làm về: mở cửa bước vào, đi tới đứng trước mặt (cách ~1,5 m) rồi mới nói, nhắc tiền nhà
 func _day1_wife_home() -> void:
 	var origin: Vector3 = OLD_ORIGIN
 	var w: Node3D = wives[0]
-	w.visible = true
-	w.position = Vector3(0.6, 0.8, OLD_SIZE.z / 2.0 - 0.9)
+	var d: float = OLD_SIZE.z
 	player.teleport(origin + Vector3(0.2, 1.0, -0.6), PI)
-	_say("Vợ", "Tiền nhà tháng này sắp phải đóng rồi, mà giờ không có tiền thì chúng mình làm sao đây?", _day1_knock, "day1_03")
+	player.set_pitch(-0.05)
+	w.visible = true
+	w.position = Vector3(0.0, 0.8, d / 2.0 - 0.45)     # vừa bước qua cửa
+	w.rotation = Vector3.ZERO      # mặt hướng vào phòng (-Z)
+	_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, false)
+	_npc_di(w, [Vector3(0.1, 0.8, 1.2), Vector3(0.3, 0.8, 0.95)], 1.05, func():
+		_npc_quay_ve(w, player.global_position)
+		_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, true)
+		_say("Vợ", "Tiền nhà tháng này sắp phải đóng rồi, mà giờ không có tiền thì chúng mình làm sao đây?", _day1_knock, "day1_03"))
 
 
-## Có người đập cửa
+## Có người đập cửa: vợ giật mình quay ra cửa, lùi sang một bên; mình cũng nhìn ra cửa
 func _day1_knock() -> void:
-	(wives[0] as Node3D).position = wives[0].get_meta("home_pos")
+	var w: Node3D = wives[0]
 	hud.play_sfx("res://sfx/knock.wav")
+	_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, false)
+	var cua: Vector3 = OLD_ORIGIN + Vector3(0.0, 1.5, OLD_SIZE.z / 2.0)
+	_npc_di(w, [Vector3(1.05, 0.8, 0.55)], 1.2, func(): _npc_quay_ve(w, cua))
+	player._look_at_point(cua, 0.6)
 	_say("Tôi (nghĩ thầm)", "Ai mà đập cửa mạnh thế này?", _day1_door, "day1_04")
+
+
+## NPC (thân StaticBody có meta "npc") tự đi qua các điểm (toạ độ trong node cha), quay mặt theo hướng đi.
+func _npc_di(n: Node3D, pts: Array, speed: float = 1.1, cb: Callable = Callable()) -> void:
+	if n.has_meta("di_tw"):
+		var old: Tween = n.get_meta("di_tw")
+		if old != null and old.is_valid():
+			old.kill()
+	var tw: Tween = create_tween()
+	n.set_meta("di_tw", tw)
+	var cur: Vector3 = n.position
+	var yaw: float = n.rotation.y
+	_walk_anim(n, true, speed)
+	for p in pts:
+		var q: Vector3 = p
+		var dv: Vector3 = q - cur
+		var want: float = atan2(-dv.x, -dv.z)
+		var to_yaw: float = yaw + wrapf(want - yaw, -PI, PI)
+		tw.tween_property(n, "rotation:y", to_yaw, 0.3).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(n, "position", q, Vector2(dv.x, dv.z).length() / speed)
+		cur = q
+		yaw = to_yaw
+	tw.tween_callback(func():
+		_walk_anim(n, false)
+		if cb.is_valid():
+			cb.call())
+
+
+## Quay thân NPC (mặt nhìn về -Z khi yaw = 0) về phía một điểm thế giới, xoay mượt.
+func _npc_quay_ve(n: Node3D, p: Vector3) -> void:
+	var dv: Vector3 = p - n.global_position
+	var want: float = atan2(-dv.x, -dv.z) - (n.get_parent() as Node3D).global_rotation.y
+	var tw: Tween = create_tween()
+	tw.tween_property(n, "rotation:y", n.rotation.y + wrapf(want - n.rotation.y, -PI, PI), 0.45).set_trans(Tween.TRANS_SINE)
 
 
 func _day1_door() -> void:
@@ -3276,9 +3329,36 @@ func _day1_door() -> void:
 
 func _day1_door_mid() -> void:
 	var spot: Dictionary = door_spots["door_old"]
-	creditor_npc.visible = true
 	player.teleport(spot["pos"], float(spot["yaw"]))
+	player.set_pitch(0.02)
+	_chu_no_doi_dien()
 	_say("Chủ nợ", "Còn 2 tháng nữa phải đóng hết số tiền 100 triệu. Lo mà trả đi, không thì mày và vợ mày tới công chuyện với tao.", _day1_reply, "day1_05")
+
+
+## Chủ nợ đứng chắn trước mặt (cách ~1,2 m), mặt hằm hằm nhìn thẳng vào mình, tay chỉ thẳng mặt.
+func _chu_no_doi_dien() -> void:
+	var f: Vector3 = -player.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var p: Vector3 = player.global_position + f * 1.2
+	creditor_npc.global_position = Vector3(p.x, 0.8, p.z)
+	var dv: Vector3 = player.global_position - creditor_npc.global_position
+	creditor_npc.rotation.y = atan2(-dv.x, -dv.z)
+	creditor_npc.visible = true
+	for c in creditor_npc.get_children():
+		if c is Label3D:
+			(c as Label3D).visible = false   # đang đối mặt: không cần bảng tên lơ lửng
+	var o: Node3D = creditor_npc.get_meta("npc") if creditor_npc.has_meta("npc") else null
+	if o == null:
+		return
+	_npc_nhin(o, true)
+	creditor_npc.set_meta("idle_anim", "dung_noi")
+	_npc_play(o, "dung_noi", 0.3)
+	if not o.has_meta("mat"):
+		# nhíu mày, mắt híp gườm gườm, môi mím trễ xuống, nhếch môi trên (hằm hằm)
+		_npc_face(o, "Chủ nợ", {"browDownLeft": 1.0, "browDownRight": 1.0, "eyeSquintLeft": 0.5, "eyeSquintRight": 0.5,
+			"mouthFrownLeft": 0.7, "mouthFrownRight": 0.7, "mouthPressLeft": 0.35, "mouthPressRight": 0.35,
+			"mouthUpperUpLeft": 0.18, "cheekSquintLeft": 0.25, "cheekSquintRight": 0.15, "eyeWideLeft": 0.0})
 
 
 func _day1_reply() -> void:
