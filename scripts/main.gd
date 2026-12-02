@@ -41,7 +41,8 @@ var guong_pt: Node3D = null   # gương trong phòng trọ
 var nha_ba: Dictionary = {}    # nhà bà chủ trọ (town._nha_model): node, ghế, tivi, cửa
 var bui_cay_node: Node3D = null
 var bui_nguoi: Node3D = null
-var bui_nguoi2: Node3D = null      # cùng ông đó, chuyển sang bụi cuối khe thứ hai sau khi bị bắt gặp
+var bui_nguoi2: Node3D = null
+var nha_minh: Node3D = null        # model nhà cấp 4 mình thuê (đèn tuýp trên cửa bật buổi tối)      # cùng ông đó, chuyển sang bụi cuối khe thứ hai sau khi bị bắt gặp
 var wives: Array = []        # mô hình vợ trong phòng trọ và nhà mới
 var creditor_npc: Node3D     # chủ nợ đứng trước cửa (ngày 1)
 var site_gate: StaticBody3D  # cổng khóa khu công trường
@@ -531,7 +532,9 @@ const BLOCK_SPECS: Dictionary = {
 	"creditor": {"sign": "CẦM ĐỒ • CHO VAY", "sub": "Giải ngân nhanh trong ngày", "sign_bg": Color(0.12, 0.12, 0.14), "sign_fg": Color(1, 0.8, 0.2), "front": "gate", "floors": 3},
 	"casino": {"sign": "CLB BIDA • GIẢI TRÍ", "sub": "Mở cửa từ 14h", "sign_bg": Color(0.25, 0.05, 0.1), "sign_fg": Color(1, 0.3, 0.3), "front": "shop", "floors": 2},
 	"door_new": {"sign": "CHO THUÊ NHÀ", "sub": "Nhà rộng - LH: 0912 xxx xxx", "sign_bg": Color(0.85, 0.1, 0.1), "sign_fg": Color(1, 1, 1), "front": "gate", "floors": 3},
-	"door_old": {"front": "gate", "floors": 2, "trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2},   # bên trái: nhà bà chủ trọ
+	# nhà cấp 4 mình thuê (model riêng, một tầng); bên trái: nhà bà chủ trọ
+	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
+		"trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2},
 }
 
 
@@ -582,6 +585,8 @@ func _map_building(b: Dictionary) -> void:
 	door.rotation = Vector3(0, yaw, 0)
 	_mark(door, kind, str(b.get("label", "")))
 	door_spots[kind] = {"pos": root.to_global(Vector3(dl.x, 1.0, dl.z + 1.5)), "yaw": yaw + PI}
+	if info.has("node") and kind == "door_old":
+		nha_minh = info["node"]
 	if info.has("trai"):
 		# nhà bà chủ trọ ngay bên trái: chỗ bà đứng trước cửa
 		var tl: Vector3 = info["trai"]["local"]
@@ -2370,6 +2375,7 @@ func _lich_ba_nam(h: int) -> Array:
 
 ## Cửa xếp, tivi, đèn nhà bà theo giờ: mở 6h-20h; tivi bật khi bà ngồi trong nhà; đèn bật khi trời tối.
 func _cap_nhat_nha_ba(h: int) -> void:
+	_cap_nhat_den_nha_minh(h)
 	if nha_ba.is_empty():
 		return
 	var n: Node3D = nha_ba["node"]
@@ -2397,6 +2403,28 @@ func _cap_nhat_nha_ba(h: int) -> void:
 				mi.set_surface_override_material(i, dm)
 	var den: OmniLight3D = n.get_meta("den")
 	den.visible = mo and (h >= 17 or h < 7)
+
+
+## Đèn tuýp trên cửa nhà mình: bật từ 18h đến sáng.
+func _cap_nhat_den_nha_minh(h: int) -> void:
+	if not is_instance_valid(nha_minh):
+		return
+	var bat: bool = h >= 18 or h < 6
+	if nha_minh.has_meta("bat") and nha_minh.get_meta("bat") == bat:
+		return
+	nha_minh.set_meta("bat", bat)
+	var dm: StandardMaterial3D = StandardMaterial3D.new()
+	dm.albedo_color = Color(0.92, 0.96, 1.0) if bat else Color(0.62, 0.63, 0.62)
+	dm.emission_enabled = bat
+	dm.emission = Color(0.92, 0.96, 1.0)
+	dm.emission_energy_multiplier = 4.0
+	for node in nha_minh.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			if m != null and m.resource_name == "DenTuyp":
+				mi.set_surface_override_material(i, dm)
+	(nha_minh.get_meta("den") as OmniLight3D).visible = bat
 
 
 var _tv_cache: Dictionary = {}

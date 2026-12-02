@@ -256,14 +256,23 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 	var main_i: int = n / 2
 	# căn bên trái căn chính (nhìn từ phố) dựng bằng model riêng có bề ngang cố định
 	var trai_i: int = main_i - 1 if spec.has("trai_model") and main_i >= 1 and ResourceLoader.exists(str(spec["trai_model"])) else -1
+	# căn chính dựng bằng model riêng (nhà cấp 4 nhân vật thuê) cũng có bề ngang cố định
+	var main_m: bool = kind != "" and spec.has("main_model") and ResourceLoader.exists(str(spec["main_model"]))
+	var co_dinh: Dictionary = {}
 	if trai_i >= 0:
-		var rong: float = float(spec.get("trai_rong", 4.2))
+		co_dinh[trai_i] = float(spec.get("trai_rong", 4.2))
+	if main_m:
+		co_dinh[main_i] = float(spec.get("main_rong", 4.0))
+	if not co_dinh.is_empty():
 		var con: float = 0.0
+		var rong_cd: float = 0.0
 		for i in n:
-			if i != trai_i:
+			if co_dinh.has(i):
+				rong_cd += float(co_dinh[i])
+			else:
 				con += float(widths[i])
 		for i in n:
-			widths[i] = rong if i == trai_i else float(widths[i]) / con * (L - rong)
+			widths[i] = float(co_dinh[i]) if co_dinh.has(i) else float(widths[i]) / maxf(con, 0.001) * (L - rong_cd)
 	var x: float = -L / 2.0
 	var result: Dictionary = {}
 	var result_trai: Dictionary = {}
@@ -288,6 +297,9 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 				opts = {"front": "gate"}
 		if i == trai_i:
 			result_trai = _nha_model(root, str(spec["trai_model"]), cx, hw, D)
+			continue
+		if is_main and main_m:
+			result = _nha_tro_model(root, str(spec["main_model"]), cx, hw, D)
 			continue
 		var info: Dictionary = _tube_house(root, cx, hw, D, floors, opts)
 		if is_main:
@@ -344,6 +356,47 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.48, 0.98, -1.5), "cua": Vector3(0.0, 1.3, -0.18)}
 
 
+## Nhà cấp 4 nhân vật chính thuê (tools/blender/nha_tro.py): một tầng, tường chắn mái cao 3,95 m, cửa đi lệch phải.
+## Trả về như _tube_house: "door_local" (vùng tương tác cửa), "root", "width".
+func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> Dictionary:
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = Vector3(cx, 0, D / 2.0)
+	root.add_child(n)
+	_nha_fix(n)
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var f: float = D / 2.0
+	var sau: float = 12.8
+	# thân nhà, thềm, thùng xốp hành, ghế nhựa, xô (toạ độ Blender (x, y, z) -> Godot (x, z, -y))
+	var khoi: Array = [
+		[Vector3(hw, 3.95, sau), Vector3(cx, 3.95 / 2.0, f - sau / 2.0)],
+		[Vector3(2.3, 0.15, 0.44), Vector3(cx + 0.35, 0.075, f + 0.22)],
+		[Vector3(0.55, 0.42, 0.36), Vector3(cx - 1.0, 0.21, f + 0.28)],
+		[Vector3(0.32, 0.45, 0.32), Vector3(cx + 1.55, 0.225, f + 0.45)],
+		[Vector3(0.3, 0.32, 0.3), Vector3(cx + 1.85, 0.16, f + 0.22)],
+	]
+	for k in khoi:
+		var b: StaticBody3D = StaticBody3D.new()
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var bs: BoxShape3D = BoxShape3D.new()
+		bs.size = k[0]
+		cs.shape = bs
+		cs.position = k[1]
+		b.add_child(cs)
+		root.add_child(b)
+	# đèn tuýp trên cửa (bật buổi tối)
+	var den: OmniLight3D = OmniLight3D.new()
+	den.position = Vector3(0.6, 2.25, 0.45)
+	den.light_color = Color(0.92, 0.96, 1.0)
+	den.light_energy = 1.2
+	den.omni_range = 5.0
+	den.shadow_enabled = false
+	den.visible = false
+	n.add_child(den)
+	n.set_meta("den", den)
+	return {"root": root, "node": n, "door_local": Vector3(cx + 0.6, 1.2, f + 0.15), "width": 1.4}
+
+
 const NHA_TEX: String = "res://textures/nha_chu_tro/"
 
 
@@ -369,7 +422,29 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
 		"TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
 	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE]}
-	if tri.has(nm):
+	if nm == "VoiXanh":
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/nha_tro/voi_xanh.png")
+		t.uv1_triplanar = true
+		t.uv1_world_triplanar = true
+		t.uv1_scale = Vector3.ONE / 2.0
+		t.roughness = 0.93
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm == "BienSoNha":
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/nha_tro/bien_so_nha.png")
+		t.roughness = 0.35
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm == "KinhMo":
+		# kính mờ (kính hoa) cũ: sáng đục, hơi bóng
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.5, 0.57, 0.55)
+		t.roughness = 0.3
+		t.metallic_specular = 0.7
+	elif nm in ["Ton", "TonGi"]:
+		t = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else StandardMaterial3D.new()
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif tri.has(nm):
 		var e: Array = tri[nm]
 		t = StandardMaterial3D.new()
 		t.albedo_texture = load(NHA_TEX + str(e[0]) + ".png")
