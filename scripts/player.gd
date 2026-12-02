@@ -42,11 +42,14 @@ const STEP_H: float = 0.3      # bước qua bậc / vật thấp (gạch vụn,
 var _ket_t: float = 0.0        # thời gian đang cố đi mà không nhích được
 var _ket_pos: Vector3 = Vector3.ZERO
 # ---- thân thể đầy đủ (models/nguoi/toi.glb, cao ~1,68 m, mắt 1,58 m)
-const THAN_LUI: float = 0.22   # lùi thân ra sau mắt một chút: cúi xuống thấy ngực, bụng, chân như người thật
+const THAN_LUI: float = 0.17   # lùi thân ra sau mắt một chút: cúi xuống thấy ngực, bụng, chân như người thật
 var than: Node3D = null        # bản nhìn thấy (đầu + hai tay thu về 0, không đổ bóng)
 var than_bong: Node3D = null   # bản chỉ đổ bóng (đủ đầu, tay)
 var _than_aps: Array = []
 var _than_anim: String = ""
+var _than_md: Array = []       # các SkeletonModifier3D than_an.gd (ẩn đầu / tay của thân)
+var _w_tay_l: float = 0.0      # 0..1: tay trái góc nhìn thứ nhất đang được dùng (xem đồng hồ, bới)
+var _w_tay_r: float = 0.0      # 0..1: tay phải đang được dùng (cầm đồ, giấy tờ, nhặt, ăn uống, bới)
 
 
 func _ready() -> void:
@@ -847,6 +850,7 @@ func _process(delta: float) -> void:
 			use_time = -1.0
 	_update_arms(delta)
 	_update_pick(delta)
+	_tay_hien(delta)
 
 
 func _update_arms(delta: float) -> void:
@@ -1033,6 +1037,7 @@ func gan_than(nhin: Node3D, bong: Node3D) -> void:
 	for sk in nhin.find_children("*", "Skeleton3D", true, false):
 		var md: SkeletonModifier3D = preload("res://scripts/than_an.gd").new()
 		(sk as Skeleton3D).add_child(md)
+		_than_md.append(md)
 	_than_chon("dung", 1.0)
 
 
@@ -1066,3 +1071,25 @@ func _cap_nhat_than(hs: float) -> void:
 	var lui: float = THAN_LUI + (0.12 if a == "ngoi_xom" else 0.0)
 	for n in [than, than_bong]:
 		n.position.z = lerpf(n.position.z, lui, 0.2)
+
+
+## Tay góc nhìn thứ nhất chỉ hiện khi đang làm gì đó bằng tay; lúc thường người chơi chỉ thấy thân thật
+## (tay buông hai bên, vung theo bước chân). Tay nào được dùng thì đưa từ dưới lên, tay thật bên đó thu lại.
+func _tay_hien(delta: float) -> void:
+	var can_r: bool = held_id != "" or doc_kind != "" or pick_time >= 0.0 or use_time >= 0.0 or dig_time >= 0.0
+	var can_l: bool = watch_raised or dig_time >= 0.0
+	if than == null:
+		can_r = true
+		can_l = true
+	var k: float = minf(1.0, delta * 9.0) if delta > 0.0 else 1.0
+	_w_tay_r = move_toward(_w_tay_r, 1.0 if can_r else 0.0, k)
+	_w_tay_l = move_toward(_w_tay_l, 1.0 if can_l else 0.0, k)
+	for e in [[arm_r, _w_tay_r], [wrist, _w_tay_l]]:
+		var arm: Node3D = e[0]
+		var w: float = e[1]
+		var h: float = 1.0 - _smooth(w)
+		arm.position += Vector3(0.0, -0.42 * h, 0.12 * h)   # hạ xuống dưới khung hình khi không dùng
+		arm.visible = w > 0.01
+	for md in _than_md:
+		md.an_phai = _w_tay_r > 0.01
+		md.an_trai = _w_tay_l > 0.01
