@@ -29,13 +29,33 @@
      "di"
     ],
     [
+     9,
+     11,
+     "di"
+    ],
+    [
      11,
      13,
      "di"
     ],
     [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
      16,
      18,
+     "di"
+    ],
+    [
+     18,
+     19,
      "di"
     ],
     [
@@ -165,6 +185,16 @@
      "tra_da"
     ],
     [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
      15,
      18,
      "tan_gau",
@@ -222,6 +252,11 @@
      "di"
     ],
     [
+     12,
+     13,
+     "di"
+    ],
+    [
      13,
      18,
      "di"
@@ -273,6 +308,11 @@
    ],
    "lich": [
     [
+     6,
+     8,
+     "di"
+    ],
+    [
      7,
      22,
      "ban",
@@ -323,13 +363,28 @@
    ],
    "lich": [
     [
+     7,
+     8,
+     "di"
+    ],
+    [
      8,
      12,
      "di"
     ],
     [
+     12,
+     13,
+     "di"
+    ],
+    [
      13,
      20,
+     "di"
+    ],
+    [
+     20,
+     21,
      "di"
     ]
    ],
@@ -350,53 +405,90 @@
   },
   {
    "id": "nam",
-   "ten": "Ông Năm",
-   "gioi": "nam",
+   "ten": "Bà Năm",
+   "gioi": "nu",
    "tuoi": "gia",
-   "nghe": "chủ dãy trọ",
-   "model": "pho_nam_7",
+   "nghe": "chủ nhà trọ",
+   "model": "chu_tro",
    "ao": [
     0.55,
-    0.6,
+    0.42,
     0.62
    ],
    "quan": [
-    0.3,
-    0.28,
-    0.25
+    0.18,
+    0.16,
+    0.18
    ],
-   "toc_do": 0.75,
+   "toc_do": 0.7,
    "hay_den": [
     "jewelry_shop",
     "food"
    ],
    "lich": [
     [
-     8,
+     6,
+     10,
+     "ban",
+     "nha_chu_tro"
+    ],
+    [
+     10,
      11,
      "di"
     ],
     [
-     16,
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
      19,
-     "tan_gau",
-     "tra_da"
+     "ban",
+     "nha_chu_tro"
+    ],
+    [
+     19,
+     21,
+     "ban",
+     "nha_chu_tro"
     ]
    ],
-   "gioi_thieu": "Ông là Năm, chủ mấy dãy trọ trong ngõ này. Cháu ở phòng nào, ông nhớ mặt rồi đấy.",
+   "gioi_thieu": "Bà là Năm, chủ dãy trọ cháu đang ở đấy. Nhà bà ngay bên cạnh, cái nhà vàng có ban công cửa chớp xanh.",
    "thoai": [
-    "Tiền nhà thì đúng mùng năm ông thu, chậm vài hôm ông thông cảm, chậm cả tháng là ông không chịu đâu.",
-    "Ông cho thuê trọ ba mươi năm, chưa thấy năm nào người thuê khó khăn như năm nay.",
-    "Điện nước tăng, ông cũng phải tăng tiền phòng chút ít, cháu đừng trách ông.",
-    "Đám cưới con gái ông tháng sau, cháu rảnh thì đến chung vui.",
-    "Đừng có câu điện câu nước gì trong phòng, chập cháy ra thì khổ cả dãy.",
-    "Người trẻ bây giờ cứ làm việc trên máy tính, ông nhìn chẳng hiểu kiếm tiền kiểu gì.",
-    "Vợ cháu chăm lắm, sáng nào cũng thấy dậy sớm quét sân."
+    "Tiền nhà bà thu đúng mùng năm. Chậm vài hôm bà thông cảm, chứ chậm cả tháng là bà khó xử lắm.",
+    "Bà cho thuê trọ ba mươi năm rồi, chưa năm nào thấy người ở trọ khó khăn như năm nay.",
+    "Điện nước lên giá, bà cũng phải tăng tiền phòng chút ít, cháu đừng trách bà nhé.",
+    "Ông nhà bà mất đã mười năm, con cái đi nước ngoài hết, bà ở một mình với dãy trọ này.",
+    "Cái nhà bà xây từ thời bao cấp đấy, cửa chớp gỗ lim, ban công con tiện, giờ chẳng ai làm thế nữa.",
+    "Vợ cháu chăm lắm, sáng nào cũng thấy dậy sớm quét sân. Đàn ông phải thương vợ vào.",
+    "Đừng câu điện trong phòng nhé, chập cháy ra thì khổ cả dãy.",
+    "Sáng nào bà cũng ngồi trước cửa nhìn người qua lại, già rồi chỉ có thú vui ấy."
    ],
-   "sang": [],
-   "toi": [],
-   "fan": "Nghe đâu cháu kiếm tiền bằng cái trò chơi điện tử trên mạng à? Thế thì tiền nhà đóng sớm cho ông nhé, hà hà.",
-   "nguy_hiem": "Có người đến hỏi ông cháu ở phòng nào. Ông không nói. Nhưng cháu dính nợ nần gì thì giải quyết đi, đừng để lụy cả dãy trọ."
+   "sang": [
+    "Sáng ra bà pha ấm trà ngồi trước cửa, cháu có muốn làm chén không?"
+   ],
+   "toi": [
+    "Tối rồi khóa cổng cẩn thận cho bà, dạo này trộm nhiều lắm."
+   ],
+   "fan": "Nghe bảo cháu kiếm tiền bằng cái trò chơi trên mạng à? Thế thì tiền nhà đóng sớm cho bà nhé, hà hà.",
+   "nguy_hiem": "Có mấy người lạ hỏi bà cháu ở phòng nào. Bà không nói. Nhưng cháu dính nợ nần thì giải quyết đi, đừng để lụy cả dãy trọ."
   },
   {
    "id": "khoa",
@@ -423,13 +515,28 @@
    ],
    "lich": [
     [
+     7,
+     9,
+     "di"
+    ],
+    [
      9,
      12,
      "di"
     ],
     [
+     12,
+     14,
+     "di"
+    ],
+    [
      14,
      17,
+     "di"
+    ],
+    [
+     17,
+     18,
      "di"
     ],
     [
@@ -478,6 +585,21 @@
     "casino"
    ],
    "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     10,
+     "di"
+    ],
     [
      9,
      13,
@@ -534,6 +656,26 @@
    ],
    "lich": [
     [
+     7,
+     9,
+     "di"
+    ],
+    [
+     10,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
      14,
      17,
      "di"
@@ -543,6 +685,11 @@
      19,
      "tan_gau",
      "tra_da"
+    ],
+    [
+     19,
+     21,
+     "di"
     ],
     [
      21,
@@ -595,14 +742,39 @@
      "di"
     ],
     [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     10,
+     "di"
+    ],
+    [
      11,
      13,
      "tan_gau",
      "tra_da"
     ],
     [
+     13,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
      17,
      20,
+     "di"
+    ],
+    [
+     20,
+     22,
      "di"
     ]
    ],
@@ -644,8 +816,23 @@
    ],
    "lich": [
     [
+     7,
+     9,
+     "di"
+    ],
+    [
      8,
      9,
+     "di"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
      "di"
     ],
     [
@@ -654,8 +841,23 @@
      "di"
     ],
     [
+     13,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
      17,
      20,
+     "di"
+    ],
+    [
+     20,
+     22,
      "di"
     ]
    ],
@@ -702,6 +904,11 @@
      "di"
     ],
     [
+     11,
+     13,
+     "di"
+    ],
+    [
      13,
      17,
      "di"
@@ -711,6 +918,11 @@
      19,
      "tan_gau",
      "tra_da"
+    ],
+    [
+     19,
+     21,
+     "di"
     ]
    ],
    "gioi_thieu": "Thành, điện nước. Nhà cháu bóng đèn hỏng hay ống nước rò thì gọi chú.",
@@ -755,13 +967,38 @@
      "di"
     ],
     [
+     8,
+     10,
+     "di"
+    ],
+    [
      10,
      12,
      "di"
     ],
     [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
      16,
      19,
+     "di"
+    ],
+    [
+     19,
+     21,
      "di"
     ]
    ],
@@ -815,10 +1052,30 @@
      "tra_da"
     ],
     [
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
      15,
      18,
      "tan_gau",
      "tra_da"
+    ],
+    [
+     19,
+     21,
+     "di"
     ]
    ],
    "gioi_thieu": "Ông là Lực, bộ đội về hưu, giờ làm trưởng ban an ninh khu phố.",
@@ -864,8 +1121,38 @@
      "food"
     ],
     [
+     10,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
      15,
      17,
+     "di"
+    ],
+    [
+     17,
+     19,
+     "di"
+    ],
+    [
+     20,
+     21,
      "di"
     ]
    ],
@@ -914,10 +1201,25 @@
      "di"
     ],
     [
+     11,
+     13,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
      15,
      18,
      "tan_gau",
      "pho"
+    ],
+    [
+     18,
+     19,
+     "di"
     ],
     [
      19,
@@ -964,13 +1266,38 @@
    ],
    "lich": [
     [
+     6,
+     8,
+     "di"
+    ],
+    [
      7,
      12,
      "di"
     ],
     [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
      14,
      19,
+     "di"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ],
+    [
+     20,
+     22,
      "di"
     ]
    ],
@@ -1013,13 +1340,33 @@
    ],
    "lich": [
     [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     10,
+     "di"
+    ],
+    [
      9,
      12,
      "di"
     ],
     [
+     12,
+     14,
+     "di"
+    ],
+    [
      14,
      18,
+     "di"
+    ],
+    [
+     18,
+     19,
      "di"
     ],
     [
@@ -1072,13 +1419,38 @@
      "di"
     ],
     [
+     9,
+     10,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
      12,
      13,
      "di"
     ],
     [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
      18,
      20,
+     "di"
+    ],
+    [
+     20,
+     22,
      "di"
     ]
    ],
@@ -1124,13 +1496,33 @@
      "di"
     ],
     [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
      11,
      13,
      "di"
     ],
     [
+     16,
+     17,
+     "di"
+    ],
+    [
      17,
      20,
+     "di"
+    ],
+    [
+     20,
+     21,
      "di"
     ]
    ],
@@ -1171,16 +1563,31 @@
    ],
    "lich": [
     [
+     7,
+     9,
+     "di"
+    ],
+    [
      10,
      14,
      "ban",
      "food"
     ],
     [
+     14,
+     16,
+     "di"
+    ],
+    [
      17,
      21,
      "ban",
      "food"
+    ],
+    [
+     22,
+     23,
+     "di"
     ]
    ],
    "gioi_thieu": "Chị Hằng, quán cơm đầu ngõ là của chị. Đói thì vào ăn, cơm bình dân mà đầy đặn.",
@@ -1226,8 +1633,28 @@
      "di"
     ],
     [
+     9,
+     11,
+     "di"
+    ],
+    [
      12,
      13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
+     17,
+     19,
      "di"
     ],
     [
@@ -1274,8 +1701,18 @@
    ],
    "lich": [
     [
+     7,
+     8,
+     "di"
+    ],
+    [
      8,
      11,
+     "di"
+    ],
+    [
+     13,
+     15,
      "di"
     ],
     [
@@ -1283,6 +1720,21 @@
      18,
      "tan_gau",
      "pho"
+    ],
+    [
+     18,
+     19,
+     "di"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ],
+    [
+     20,
+     21,
+     "di"
     ]
    ],
    "gioi_thieu": "Cô Liên, thợ may cuối ngõ. Quần áo rách, sửa gấu, thay khóa kéo thì mang qua cô.",
@@ -1323,8 +1775,33 @@
    ],
    "lich": [
     [
+     7,
+     8,
+     "di"
+    ],
+    [
      8,
      10,
+     "di"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     15,
+     16,
      "di"
     ],
     [
@@ -1332,6 +1809,16 @@
      18,
      "tan_gau",
      "pho"
+    ],
+    [
+     18,
+     20,
+     "di"
+    ],
+    [
+     20,
+     21,
+     "di"
     ]
    ],
    "gioi_thieu": "Chị Nhung, nhà ở ngay dãy giữa. Chị ở nhà trông hai đứa nhỏ, chồng chị chạy xe khách đường dài.",
@@ -1377,13 +1864,53 @@
      "di"
     ],
     [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     9,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
      14,
      15,
      "di"
     ],
     [
+     18,
+     19,
+     "di"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ],
+    [
      22,
      23,
+     "di"
+    ],
+    [
+     23,
+     24,
      "di"
     ]
    ],
@@ -1429,6 +1956,16 @@
      10,
      "tan_gau",
      "pho"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
     ],
     [
      15,
@@ -1481,8 +2018,33 @@
      "di"
     ],
     [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
      16,
      18,
+     "di"
+    ],
+    [
+     18,
+     19,
      "di"
     ]
    ],
@@ -1526,6 +2088,26 @@
     [
      6,
      7,
+     "di"
+    ],
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     10,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
      "di"
     ],
     [
@@ -1577,10 +2159,40 @@
      "di"
     ],
     [
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
      16,
      18,
      "tan_gau",
      "pho"
+    ],
+    [
+     18,
+     20,
+     "di"
+    ],
+    [
+     20,
+     22,
+     "di"
     ]
    ],
    "gioi_thieu": "Cô Thúy bán rau ở chợ đầu phố. Rau nhà trồng, sạch lắm, bảo vợ cháu ra mua.",
@@ -1596,6 +2208,1890 @@
    "toi": [],
    "fan": "Cháu lên mạng nổi tiếng thì quảng cáo hộ cô hàng rau sạch, cô biếu cháu rau ăn cả tháng.",
    "nguy_hiem": "Cô nghe ở chợ người ta bảo có bọn đòi nợ đang tìm nhà cháu. Cẩn thận đấy cháu ơi."
+  },
+  {
+   "id": "toan",
+   "ten": "Anh Toàn",
+   "gioi": "nam",
+   "tuoi": "tre",
+   "nghe": "bán bánh mì xe đẩy",
+   "model": "pho_nam_3",
+   "ao": [
+    0.95,
+    0.9,
+    0.85
+   ],
+   "quan": [
+    0.3,
+    0.32,
+    0.38
+   ],
+   "toc_do": 1.0,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     6,
+     10,
+     "ban",
+     "pho"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     15,
+     19,
+     "ban",
+     "pho"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Anh Toàn bánh mì đây. Pa tê nhà làm, trứng ốp la, ăn một cái no đến trưa.",
+   "thoai": [
+    "Ba giờ sáng anh đã đi lấy bánh ở lò, về là đẩy xe ra luôn.",
+    "Bánh mì mười lăm nghìn, thêm trứng hai mươi, anh để giá sinh viên.",
+    "Vợ anh làm pa tê ngon lắm, khách quen toàn khen.",
+    "Có hôm mưa to anh đứng cả buổi không bán được cái nào.",
+    "Nghe bảo có máy bán bánh mì tự động ở trung tâm, anh không tin máy làm ngon bằng tay.",
+    "Ăn đi rồi hẵng lo, bụng đói thì nghĩ gì cũng tắc."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Em làm streamer hả? Hôm nào quảng cáo xe bánh mì anh một câu nhé, anh khao.",
+   "nguy_hiem": "Sáng nay có mấy thằng mua bánh mì hỏi nhà em, nói chuyện không ra gì. Cẩn thận em ạ."
+  },
+  {
+   "id": "hai",
+   "ten": "Chú Hải",
+   "gioi": "nam",
+   "tuoi": "trung",
+   "nghe": "chở hàng xe ba gác",
+   "model": "pho_nam_9",
+   "ao": [
+    0.4,
+    0.35,
+    0.3
+   ],
+   "quan": [
+    0.2,
+    0.2,
+    0.2
+   ],
+   "toc_do": 1.0,
+   "hay_den": [
+    "shop",
+    "food",
+    "tra_da"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     13,
+     17,
+     "di"
+    ],
+    [
+     17,
+     19,
+     "tan_gau",
+     "tra_da"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chú Hải, chở hàng ba gác. Chuyển nhà, chở đồ cồng kềnh cứ gọi chú.",
+   "thoai": [
+    "Chở cái tủ lạnh lên tầng bốn không thang máy, lưng chú gãy đôi.",
+    "Bây giờ người ta thuê xe tải nhỏ qua ứng dụng, ba gác như chú ít việc hẳn.",
+    "Vợ chú bán hàng nước ở bến xe, hai vợ chồng chạy ăn từng bữa.",
+    "Cháu mà chuyển nhà thì báo chú, chú lấy giá người quen.",
+    "Hồi trẻ chú vác gạo ở chợ Long Biên, giờ vẫn còn sức chán.",
+    "Đường phố bây giờ cấm ba gác nhiều giờ quá, chú toàn phải chạy lúc sáng sớm."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Thằng con chú bảo cháu nổi tiếng trên mạng. Nổi rồi thì nhớ người quen nhé.",
+   "nguy_hiem": "Có mấy thằng hỏi chú nhà cháu. Chú bảo không biết. Mặt bọn nó dữ lắm."
+  },
+  {
+   "id": "duc",
+   "ten": "Anh Đức",
+   "gioi": "nam",
+   "tuoi": "trung",
+   "nghe": "kỹ sư xây dựng",
+   "model": "pho_nam_8",
+   "ao": [
+    0.85,
+    0.85,
+    0.82
+   ],
+   "quan": [
+    0.25,
+    0.28,
+    0.32
+   ],
+   "toc_do": 1.2,
+   "hay_den": [
+    "food",
+    "shop"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     16,
+     18,
+     "di"
+    ],
+    [
+     17,
+     20,
+     "di"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Đức, kỹ sư công trình. Tôi làm ở dự án chung cư bên kia sông.",
+   "thoai": [
+    "Công trường bỏ hoang trong ngõ là dự án cũ của công ty khác, móng làm ẩu lắm.",
+    "Bây giờ bản vẽ có AI dựng, nhưng ra công trường vẫn phải người đội nắng.",
+    "Vợ tôi đang mang bầu đứa thứ hai, tôi phải cố thêm việc ngoài giờ.",
+    "Ông cần sửa nhà thì đừng thuê thợ không rõ nguồn, tôi giới thiệu cho.",
+    "Tối nào về cũng tắc đường một tiếng, đời dân công trình là thế.",
+    "Đi làm xa nhà, cả tuần chỉ gặp con được bữa tối."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Ông stream vui đấy, mấy anh em công trường giờ nghỉ hay mở xem.",
+   "nguy_hiem": "Ông đang dính chuyện gì à? Tôi thấy có người đứng canh trước nhà ông."
+  },
+  {
+   "id": "tung",
+   "ten": "Em Tùng",
+   "gioi": "nam",
+   "tuoi": "tre",
+   "nghe": "sinh viên y",
+   "model": "pho_nam_5",
+   "ao": [
+    0.9,
+    0.92,
+    0.95
+   ],
+   "quan": [
+    0.3,
+    0.3,
+    0.32
+   ],
+   "toc_do": 1.3,
+   "hay_den": [
+    "food",
+    "shop"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     8,
+     9,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
+     17,
+     18,
+     "di"
+    ],
+    [
+     18,
+     21,
+     "tan_gau",
+     "tra_da"
+    ]
+   ],
+   "gioi_thieu": "Em là Tùng, sinh viên y năm tư. Em ở trọ cùng dãy với Huy ạ.",
+   "thoai": [
+    "Năm nay em đi trực viện, có đêm không được chợp mắt.",
+    "Thức khuya nhiều thì nhớ ngủ bù anh ạ, tim mạch không đùa được đâu.",
+    "Sách y cái nào cũng dày như cục gạch, mua mới thì không có tiền.",
+    "Bố mẹ em ở quê bán rau nuôi em học, em không dám bỏ.",
+    "AI chẩn đoán giờ giỏi thật, nhưng thầy em bảo người bệnh cần bác sĩ nắm tay.",
+    "Em hay ra trà đá với Huy, nghe nó than đồ án cả tối."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh ơi em xem anh stream lúc trực đêm, xem xong tỉnh ngủ hẳn!",
+   "nguy_hiem": "Anh ơi nếu ai đánh anh thì vào viện ngay, đừng chịu đựng ở nhà. Em thấy có người lạ rình nhà anh."
+  },
+  {
+   "id": "binh",
+   "ten": "Anh Bình",
+   "gioi": "nam",
+   "tuoi": "trung",
+   "nghe": "tài xế xe công nghệ",
+   "model": "pho_nam_6",
+   "ao": [
+    0.1,
+    0.45,
+    0.3
+   ],
+   "quan": [
+    0.15,
+    0.15,
+    0.18
+   ],
+   "toc_do": 1.15,
+   "hay_den": [
+    "food",
+    "tra_da"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
+     10,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ],
+    [
+     20,
+     24,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Bình, chạy xe công nghệ bốn bánh. Ngày ngủ đêm chạy cho đỡ tắc đường.",
+   "thoai": [
+    "Xe này tôi trả góp, tháng nào cũng phải chạy đủ chỉ tiêu mới đủ tiền ngân hàng.",
+    "Nghe nói hãng sắp thử xe tự lái, tài xế như tôi lo lắm.",
+    "Đêm chở khách say đủ loại, có ông còn ngủ quên trên xe.",
+    "Vợ tôi bảo bỏ nghề, mà bỏ thì lấy gì trả nợ xe.",
+    "Đêm khuya đường ngang dưới kia hay có đứa chặn xe, tôi toàn đi đường vòng.",
+    "Ông cần đi đâu đêm thì gọi tôi, đi bộ khuya không an toàn đâu."
+   ],
+   "sang": [],
+   "toi": [
+    "Tôi chuẩn bị đi ca đêm, giờ này khách quán nhậu bắt đầu gọi xe."
+   ],
+   "fan": "Hôm qua khách lên xe mở live của ông, tôi nghe mà cười suốt quãng đường.",
+   "nguy_hiem": "Ông nợ ai à? Đêm qua tôi thấy xe máy đỗ trước nhà ông lâu lắm, hai thằng hút thuốc."
+  },
+  {
+   "id": "khai",
+   "ten": "Ông Khải",
+   "gioi": "nam",
+   "tuoi": "gia",
+   "nghe": "thợ sửa đồng hồ",
+   "model": "pho_nam_4",
+   "ao": [
+    0.5,
+    0.5,
+    0.45
+   ],
+   "quan": [
+    0.3,
+    0.28,
+    0.25
+   ],
+   "toc_do": 0.75,
+   "hay_den": [
+    "jewelry_shop"
+   ],
+   "lich": [
+    [
+     8,
+     11,
+     "ban",
+     "jewelry_shop"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     17,
+     "ban",
+     "jewelry_shop"
+    ],
+    [
+     18,
+     19,
+     "di"
+    ],
+    [
+     19,
+     21,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Ông Khải, sửa đồng hồ ngồi cạnh tiệm vàng năm mươi năm nay.",
+   "thoai": [
+    "Đồng hồ cháu đeo là đồng hồ điện tử à? Ông chỉ sửa đồng hồ cơ thôi.",
+    "Bây giờ ai cũng xem giờ trên điện thoại, cả ngày ông sửa được hai cái.",
+    "Cái đồng hồ cơ tốt đeo được ba đời người, đồ bây giờ hai năm là hỏng.",
+    "Mắt ông kém rồi, phải đeo kính lúp mới thấy bánh răng.",
+    "Thời gian là thứ quý nhất cháu ạ, mất tiền còn kiếm lại được.",
+    "Con trai ông không theo nghề, nghề này chắc hết ở đời ông."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Cháu nổi tiếng rồi thì đeo cái đồng hồ cho tử tế, ông sửa cho một cái cơ cũ mà đẹp.",
+   "nguy_hiem": "Ông ngồi đây nhìn thấy hết, mấy đứa lạ cứ đi qua đi lại trước nhà cháu. Cháu cẩn thận."
+  },
+  {
+   "id": "lam",
+   "ten": "Anh Lâm",
+   "gioi": "nam",
+   "tuoi": "tre",
+   "nghe": "nhạc công đám cưới",
+   "model": "pho_nam_10",
+   "ao": [
+    0.15,
+    0.12,
+    0.12
+   ],
+   "quan": [
+    0.12,
+    0.12,
+    0.14
+   ],
+   "toc_do": 1.1,
+   "hay_den": [
+    "food",
+    "casino",
+    "tra_da"
+   ],
+   "lich": [
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
+     10,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
+     18,
+     "di"
+    ],
+    [
+     19,
+     21,
+     "di"
+    ],
+    [
+     20,
+     23,
+     "tan_gau",
+     "tra_da"
+    ]
+   ],
+   "gioi_thieu": "Lâm, chơi đàn organ đám cưới. Mùa cưới anh chạy ba bốn đám một ngày.",
+   "thoai": [
+    "Giờ đám cưới thuê loa với nhạc thu sẵn nhiều, anh em nhạc công ít show hẳn.",
+    "Hôm qua đám cưới nhà ông Năm, à nhầm, nhà bà Năm cho con gái... thôi anh nhớ nhầm rồi.",
+    "Anh chơi đàn từ năm tám tuổi, giờ chỉ được mỗi nghề này.",
+    "Mùa mưa ít đám, anh đi dạy đàn cho trẻ con thêm.",
+    "Có hôm anh đánh đàn mà cô dâu chú rể cãi nhau ngay trên sân khấu, khổ.",
+    "Chú stream thì cần nhạc nền không? Anh làm cho mấy bài không bản quyền."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Hôm nào chú live anh vào đánh đàn làm khách mời nhé, đảm bảo đông người xem.",
+   "nguy_hiem": "Ở quán bi-a anh nghe mấy đứa nói chuyện đi đòi nợ ai đó trong ngõ mình, nghe như nhà chú."
+  },
+  {
+   "id": "hoa_qua",
+   "ten": "Chú Hòa",
+   "gioi": "nam",
+   "tuoi": "trung",
+   "nghe": "bán hoa quả",
+   "model": "pho_nam_2",
+   "ao": [
+    0.75,
+    0.55,
+    0.25
+   ],
+   "quan": [
+    0.25,
+    0.22,
+    0.2
+   ],
+   "toc_do": 0.9,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     7,
+     12,
+     "ban",
+     "pho"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     15,
+     20,
+     "ban",
+     "pho"
+    ],
+    [
+     22,
+     23,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chú Hòa bán hoa quả xe đẩy. Xoài cát, ổi, dưa hấu, ngọt lịm.",
+   "thoai": [
+    "Xoài hôm nay ngọt lắm, chú bán rẻ cho cháu.",
+    "Hàng hoa quả bây giờ khách đặt trên mạng nhiều, chú bán chậm hẳn.",
+    "Vợ chú ở quê trồng ổi, mùa nào chú chở ra bán mùa ấy.",
+    "Nắng thế này mà đứng cả ngày, chú đen như cột nhà cháy.",
+    "Mua quả gì về cho vợ đi cháu, đàn ông phải biết mua quà vặt cho vợ.",
+    "Chiều nào chú cũng ra đây, khách quen toàn mua chịu."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Hôm nào cháu live thì ăn hoa quả chú bán nhé, chú tặng một cân xoài.",
+   "nguy_hiem": "Có mấy đứa mua ổi hỏi chú cháu ở đâu, chú thấy không phải người tốt. Cẩn thận đấy."
+  },
+  {
+   "id": "kien",
+   "ten": "Em Kiên",
+   "gioi": "nam",
+   "tuoi": "tre",
+   "nghe": "nhân viên giao gas",
+   "model": "pho_nam_1",
+   "ao": [
+    0.2,
+    0.35,
+    0.65
+   ],
+   "quan": [
+    0.2,
+    0.22,
+    0.28
+   ],
+   "toc_do": 1.45,
+   "hay_den": [
+    "shop",
+    "food"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     8,
+     12,
+     "di"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     14,
+     19,
+     "di"
+    ],
+    [
+     19,
+     21,
+     "di"
+    ],
+    [
+     22,
+     23,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Em là Kiên, giao gas cho cả khu này. Nhà anh hết gas cứ gọi em.",
+   "thoai": [
+    "Vác bình gas lên tầng năm mà không có thang máy, chân em run cầm cập.",
+    "Giá gas tăng mấy lần rồi, khách cứ hỏi em như em quyết được giá.",
+    "Em định học thêm sửa điện lạnh, có nghề phụ cho chắc.",
+    "Người yêu em ở quê, em gom tiền cuối năm về cưới.",
+    "Bếp nhà anh mà có mùi gas là khóa van mở cửa ngay nhé, đừng bật quạt.",
+    "Hôm nay em giao hai mươi bình rồi, còn năm bình nữa."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh là streamer phải không? Em xem anh chơi game hôm trước, anh chơi lầy thật!",
+   "nguy_hiem": "Anh ơi em đi giao gas thấy có hai người đứng trước nhà anh mãi không đi."
+  },
+  {
+   "id": "vinh",
+   "ten": "Anh Vinh",
+   "gioi": "nam",
+   "tuoi": "trung",
+   "nghe": "công an khu vực",
+   "model": "pho_nam_8",
+   "ao": [
+    0.35,
+    0.42,
+    0.3
+   ],
+   "quan": [
+    0.3,
+    0.35,
+    0.28
+   ],
+   "toc_do": 1.0,
+   "hay_den": [
+    "food",
+    "jewelry_shop",
+    "casino"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     8,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     17,
+     "di"
+    ],
+    [
+     19,
+     22,
+     "di"
+    ],
+    [
+     23,
+     24,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Vinh, cảnh sát khu vực phường này. Có việc gì về an ninh cứ báo tôi.",
+   "thoai": [
+    "Dạo này khu mình có mấy vụ trấn lột ban đêm ở đường ngang dưới, anh đi lại cẩn thận.",
+    "Vay tín dụng đen là trái luật đấy, bị đe dọa thì báo công an ngay, đừng giấu.",
+    "Phường đang lắp thêm camera đầu ngõ, chắc tháng sau xong.",
+    "Vợ tôi làm y tá, hai vợ chồng đều trực đêm, con gửi ông bà.",
+    "Đừng mua đồ không rõ nguồn gốc, nhiều đồ trộm cắp bán rẻ lắm.",
+    "Câu lạc bộ bi-a cuối phố chúng tôi đang để ý, có gì anh báo."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh nổi trên mạng rồi đấy, phát ngôn cẩn thận, nói đúng pháp luật nhé.",
+   "nguy_hiem": "Tôi nghe dân phản ánh có người đe dọa nhà anh. Anh lên phường trình báo, chúng tôi xử lý."
+  },
+  {
+   "id": "dat",
+   "ten": "Ông Đạt",
+   "gioi": "nam",
+   "tuoi": "gia",
+   "nghe": "xem tướng đầu ngõ",
+   "model": "pho_nam_7",
+   "ao": [
+    0.6,
+    0.15,
+    0.12
+   ],
+   "quan": [
+    0.2,
+    0.18,
+    0.16
+   ],
+   "toc_do": 0.7,
+   "hay_den": [
+    "tra_da"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     8,
+     12,
+     "ban",
+     "tra_da"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
+     18,
+     "ban",
+     "tra_da"
+    ],
+    [
+     18,
+     20,
+     "di"
+    ],
+    [
+     20,
+     21,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Ông Đạt, xem tướng đầu ngõ. Ngồi xuống ông xem cho, không lấy tiền.",
+   "thoai": [
+    "Tướng cháu trán cao, sau này giàu, nhưng phải qua một cái hạn lớn đã.",
+    "Ông xem tướng bốn mươi năm, giờ người ta xem bói trên điện thoại hết.",
+    "Năm nay cháu phạm tuổi gì không biết, nhưng thấy mặt cháu lo nghĩ nhiều quá.",
+    "Tiền đến rồi tiền đi, người còn là còn tất cả.",
+    "Bà nhà ông bảo ông nói dối kiếm tiền, ông bảo ông nói cho người ta có hy vọng.",
+    "Cháu đi đường tối nay đừng qua đường ngang dưới kia, ông thấy không lành."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Ông đã bảo mà, tướng cháu là tướng nổi danh. Nổi rồi nhớ ông nhé.",
+   "nguy_hiem": "Ông xem sắc mặt cháu có sát khí đè lên. Có người đang nhắm vào nhà cháu đấy, đề phòng."
+  },
+  {
+   "id": "son",
+   "ten": "Anh Sơn",
+   "gioi": "nam",
+   "tuoi": "trung",
+   "nghe": "đầu bếp nhà hàng",
+   "model": "pho_nam_9",
+   "ao": [
+    0.95,
+    0.95,
+    0.95
+   ],
+   "quan": [
+    0.15,
+    0.15,
+    0.17
+   ],
+   "toc_do": 1.1,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     9,
+     10,
+     "di"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "tan_gau",
+     "tra_da"
+    ],
+    [
+     17,
+     19,
+     "di"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ],
+    [
+     22,
+     24,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Sơn, đầu bếp nhà hàng ở phố trên. Ca chiều tối, khuya mới về.",
+   "thoai": [
+    "Nhà hàng chỗ anh vừa mua rô-bốt rửa bát, phụ bếp nghỉ hai người.",
+    "Nấu ăn cả ngày cho khách mà về nhà toàn ăn mì tôm, buồn cười không.",
+    "Vợ anh bảo anh nấu ở nhà hàng ngon mà ở nhà thì lười.",
+    "Bếp nóng năm mươi độ, đứng tám tiếng là người bã ra.",
+    "Muốn ăn ngon mà rẻ thì ra quán chị Hằng, anh là đầu bếp mà vẫn khen.",
+    "Anh đang để dành tiền mở quán phở riêng, chắc vài năm nữa."
+   ],
+   "sang": [],
+   "toi": [
+    "Anh vừa tan ca, khuya rồi mà mùi bếp vẫn bám đầy người."
+   ],
+   "fan": "Lúc nào stream nấu ăn thì gọi anh, anh dạy món đặc biệt.",
+   "nguy_hiem": "Đi làm khuya về anh thấy có người đứng trong bóng tối trước nhà chú. Cẩn thận đấy."
+  },
+  {
+   "id": "loi",
+   "ten": "Chú Lợi",
+   "gioi": "nam",
+   "tuoi": "gia",
+   "nghe": "lái xe buýt về hưu",
+   "model": "pho_nam_4",
+   "ao": [
+    0.3,
+    0.4,
+    0.55
+   ],
+   "quan": [
+    0.25,
+    0.25,
+    0.27
+   ],
+   "toc_do": 0.85,
+   "hay_den": [
+    "tra_da",
+    "food"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "tan_gau",
+     "tra_da"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
+     16,
+     18,
+     "di"
+    ],
+    [
+     18,
+     19,
+     "di"
+    ],
+    [
+     19,
+     21,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chú Lợi, lái xe buýt ba mươi năm, mới về hưu năm ngoái.",
+   "thoai": [
+    "Tuyến xe buýt chú chạy giờ thành xe điện rồi, còn nghe nói sắp tự lái.",
+    "Ba mươi năm cầm vô lăng, giờ ngồi không chân tay cứ bứt rứt.",
+    "Cháu đi xe buýt mà tiết kiệm, đừng đi xe ôm suốt tốn tiền.",
+    "Vợ chú dắt chú đi tập dưỡng sinh mỗi sáng, chú lười mà không dám trốn.",
+    "Ngày xưa xe buýt đông như nêm, giờ thanh niên toàn đi xe máy.",
+    "Ván cờ chiều nay chú hẹn ông Tâm, cháu ra xem không?"
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Cháu chú bảo cháu nổi tiếng trên mạng. Hay đấy, chú cũng tập xem thử.",
+   "nguy_hiem": "Chú thấy có thằng lạ chụp ảnh nhà cháu. Chú quát nó thì nó bỏ đi."
+  },
+  {
+   "id": "thu",
+   "ten": "Chị Thu",
+   "gioi": "nu",
+   "tuoi": "trung",
+   "nghe": "bán nước mía",
+   "model": "pho_nu_6",
+   "ao": [
+    0.3,
+    0.6,
+    0.35
+   ],
+   "quan": [
+    0.25,
+    0.25,
+    0.28
+   ],
+   "toc_do": 1.0,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     9,
+     "di"
+    ],
+    [
+     9,
+     13,
+     "ban",
+     "pho"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     14,
+     19,
+     "ban",
+     "pho"
+    ],
+    [
+     19,
+     20,
+     "di"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chị Thu bán nước mía. Mía ép tắc, mát rượi, mười nghìn một cốc.",
+   "thoai": [
+    "Trời nóng thì chị bán chạy, trời mưa thì ngồi chơi cả ngày.",
+    "Máy ép mía chị mua trả góp, còn sáu tháng nữa mới hết nợ.",
+    "Chồng chị đi phụ hồ, hai vợ chồng góp gạo thổi cơm chung.",
+    "Uống cốc nước mía đi em, mặt em mệt mỏi lắm.",
+    "Mía phải lấy ở Hòa Bình mới ngọt, mía chỗ khác nhạt thếch.",
+    "Con chị học lớp sáu, nó bảo lớn lên làm streamer, chị lo lắm."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Em là streamer à? Con chị mê em lắm, hôm nào cho nó chụp ảnh nhé.",
+   "nguy_hiem": "Có hai người uống nước mía cứ hỏi chị nhà em, chị thấy sợ. Em có nợ ai không?"
+  },
+  {
+   "id": "duyen",
+   "ten": "Cô Duyên",
+   "gioi": "nu",
+   "tuoi": "trung",
+   "nghe": "bán quần áo ở chợ",
+   "model": "pho_nu_9",
+   "ao": [
+    0.8,
+    0.3,
+    0.5
+   ],
+   "quan": [
+    0.2,
+    0.2,
+    0.24
+   ],
+   "toc_do": 1.0,
+   "hay_den": [
+    "jewelry_shop",
+    "food"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     9,
+     "di"
+    ],
+    [
+     9,
+     10,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
+     16,
+     18,
+     "di"
+    ],
+    [
+     17,
+     20,
+     "di"
+    ],
+    [
+     20,
+     21,
+     "di"
+    ],
+    [
+     23,
+     24,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Cô Duyên, sạp quần áo ở chợ đầu phố. Cháu cần áo sơ mi tử tế thì qua cô.",
+   "thoai": [
+    "Bây giờ người ta mua quần áo trên mạng, sạp cô vắng như chùa bà đanh.",
+    "Cô cũng tập livestream bán hàng mà nói được dăm câu là cứng họng.",
+    "Chồng cô làm thợ mộc, nhà cô toàn bàn ghế ông ấy tự đóng.",
+    "Quần áo rẻ trên mạng mặc vài lần là bai, cháu đừng ham.",
+    "Cuối năm cô nhập hàng Tết, phải vay vốn mới đủ.",
+    "Cháu dạy cô làm livestream được không? Cô trả công."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Cháu live hay thế, hôm nào giới thiệu sạp cô một câu nhé, cô biếu cái áo.",
+   "nguy_hiem": "Ở chợ người ta đồn có bọn đòi nợ đang tìm cháu. Cẩn thận nhé cháu."
+  },
+  {
+   "id": "ha",
+   "ten": "Em Hà",
+   "gioi": "nu",
+   "tuoi": "tre",
+   "nghe": "sinh viên sư phạm",
+   "model": "pho_nu_8",
+   "ao": [
+    0.98,
+    0.95,
+    0.85
+   ],
+   "quan": [
+    0.3,
+    0.35,
+    0.55
+   ],
+   "toc_do": 1.25,
+   "hay_den": [
+    "food",
+    "shop"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     8,
+     10,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
+     17,
+     21,
+     "tan_gau",
+     "tra_da"
+    ]
+   ],
+   "gioi_thieu": "Em là Hà, sinh viên sư phạm toán. Em đi gia sư buổi tối anh ạ.",
+   "thoai": [
+    "Em dạy kèm hai bé lớp chín, phụ huynh trả lương theo buổi.",
+    "Bây giờ học sinh hỏi máy cách giải, em phải dạy các em tự nghĩ trước.",
+    "Em định ra trường về quê dạy học, ở thành phố đắt đỏ quá.",
+    "Tối nào em cũng ra trà đá ngồi với Vy, nghe nó kể chuyện livestream.",
+    "Mẹ em bảo con gái đi dạy là ổn định nhất, em cũng mong thế.",
+    "Anh có biết chỗ nào bán sách cũ không? Sách tham khảo mới đắt lắm."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh là streamer mà Vy hay nhắc đúng không? Em xem rồi, vui thật!",
+   "nguy_hiem": "Anh ơi, em đi dạy về thấy có hai người đứng nhìn vào nhà anh, em sợ quá."
+  },
+  {
+   "id": "loan",
+   "ten": "Chị Loan",
+   "gioi": "nu",
+   "tuoi": "trung",
+   "nghe": "thợ làm tóc",
+   "model": "pho_nu_10",
+   "ao": [
+    0.9,
+    0.55,
+    0.7
+   ],
+   "quan": [
+    0.15,
+    0.15,
+    0.18
+   ],
+   "toc_do": 1.05,
+   "hay_den": [
+    "jewelry_shop",
+    "food"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     8,
+     10,
+     "di"
+    ],
+    [
+     9,
+     10,
+     "di"
+    ],
+    [
+     12,
+     14,
+     "tan_gau",
+     "pho"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     16,
+     18,
+     "di"
+    ],
+    [
+     19,
+     21,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chị Loan, tiệm tóc cuối ngõ. Tóc em dài rồi đấy, qua chị cắt cho gọn.",
+   "thoai": [
+    "Cắt tóc nam ba mươi nghìn, gội đầu thêm hai mươi, rẻ nhất phố.",
+    "Ngồi tiệm tóc là nghe đủ chuyện thiên hạ, chị biết hết.",
+    "Chồng chị đi xuất khẩu lao động Nhật, năm năm mới về một lần.",
+    "Lên hình mà tóc tai bù xù là khán giả bỏ đi đấy em.",
+    "Bây giờ có ứng dụng thử kiểu tóc trên điện thoại, khách mang đến bảo chị cắt y hệt.",
+    "Vợ em hay qua chị gội đầu, cô ấy hiền mà ít nói lắm."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Lên hình nhiều thì qua chị cắt tóc miễn phí, đổi lại nhắc tên tiệm chị nhé.",
+   "nguy_hiem": "Khách ngồi tiệm chị kể có bọn đòi nợ thuê đang tìm nhà ai trong ngõ. Chị nghĩ là em đấy."
+  },
+  {
+   "id": "tam_ba",
+   "ten": "Bà Tám",
+   "gioi": "nu",
+   "tuoi": "gia",
+   "nghe": "nhặt ve chai",
+   "model": "pho_nu_7",
+   "ao": [
+    0.5,
+    0.48,
+    0.42
+   ],
+   "quan": [
+    0.3,
+    0.28,
+    0.25
+   ],
+   "toc_do": 0.65,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     5,
+     9,
+     "di"
+    ],
+    [
+     10,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
+     16,
+     "di"
+    ],
+    [
+     16,
+     19,
+     "di"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Bà Tám nhặt ve chai. Nhà cháu có vỏ chai, giấy vụn thì để dành cho bà nhé.",
+   "thoai": [
+    "Bà nhặt cả buổi được ba chục nghìn, đủ mua gạo.",
+    "Chú Tư ve chai mua giá công bằng lắm, bà toàn bán cho chú ấy.",
+    "Con bà mất sớm, bà nuôi đứa cháu nội đang đi học.",
+    "Đống rác đầu ngõ hay có đồ người ta vứt mà vẫn dùng được, cháu thử bới xem.",
+    "Bà đi bộ cả ngày quen rồi, ngồi một chỗ lại ốm.",
+    "Thời buổi khó khăn, ai cũng phải chịu khó thôi cháu ạ."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Cháu nổi tiếng rồi mà vẫn chào bà, cháu ngoan lắm.",
+   "nguy_hiem": "Bà đi nhặt ve chai đêm qua thấy hai thằng rình trước nhà cháu. Bà sợ không dám đi qua."
+  },
+  {
+   "id": "oanh",
+   "ten": "Chị Oanh",
+   "gioi": "nu",
+   "tuoi": "trung",
+   "nghe": "xe ôm công nghệ",
+   "model": "pho_nu_10",
+   "ao": [
+    0.1,
+    0.55,
+    0.2
+   ],
+   "quan": [
+    0.15,
+    0.15,
+    0.17
+   ],
+   "toc_do": 1.4,
+   "hay_den": [
+    "food",
+    "tra_da"
+   ],
+   "lich": [
+    [
+     7,
+     11,
+     "di"
+    ],
+    [
+     16,
+     21,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chị Oanh, chạy xe ôm công nghệ. Phụ nữ chạy xe nhưng không thua đàn ông đâu nhé.",
+   "thoai": [
+    "Chồng chị ốm nằm nhà hai năm nay, chị chạy xe nuôi cả nhà.",
+    "Khách nữ hay chọn chị vì yên tâm hơn, nên chị cũng có đơn đều.",
+    "Mưa thì chị mặc áo mưa chạy tiếp, nghỉ một ngày là thiếu tiền thuốc cho chồng.",
+    "Ứng dụng cứ cắt chiết khấu, chạy nhiều mà tiền về chẳng bao nhiêu.",
+    "Em đừng nản, chị khổ hơn em nhiều mà vẫn sống được.",
+    "Anh Hùng xe ôm truyền thống cứ trêu chị là cướp khách, hehe."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Khách lên xe chị toàn bàn về em, em nổi thật rồi đấy.",
+   "nguy_hiem": "Chị chở khách qua thấy có người đứng rình nhà em, chị chụp được biển số xe rồi, cần thì chị đưa."
+  },
+  {
+   "id": "my",
+   "ten": "Em My",
+   "gioi": "nu",
+   "tuoi": "tre",
+   "nghe": "nhân viên siêu thị",
+   "model": "pho_nu_3",
+   "ao": [
+    0.9,
+    0.2,
+    0.2
+   ],
+   "quan": [
+    0.15,
+    0.15,
+    0.18
+   ],
+   "toc_do": 1.2,
+   "hay_den": [
+    "food",
+    "jewelry_shop"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     15,
+     16,
+     "di"
+    ],
+    [
+     16,
+     17,
+     "di"
+    ],
+    [
+     18,
+     19,
+     "di"
+    ],
+    [
+     20,
+     21,
+     "di"
+    ],
+    [
+     21,
+     23,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Em là My, thu ngân siêu thị mini đầu phố ạ.",
+   "thoai": [
+    "Siêu thị em mới lắp quầy tự thanh toán, em sợ sắp bị cho nghỉ.",
+    "Ca tối em về lúc mười giờ, đi qua ngõ tối sợ lắm.",
+    "Em gửi tiền về quê cho em trai đi học, còn lại không đủ tiêu.",
+    "Hàng giảm giá cuối ngày ở siêu thị rẻ lắm, anh ghé mua đi.",
+    "Em đang học kế toán buổi tối, mong có việc ổn định hơn.",
+    "Khách khó tính mắng em vì máy quẹt thẻ lỗi, em cũng đâu làm gì được."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh là streamer đúng không ạ? Đồng nghiệp em mê anh lắm!",
+   "nguy_hiem": "Anh ơi tối qua em về muộn thấy có người cầm gậy đứng gần nhà anh. Anh báo công an đi."
+  },
+  {
+   "id": "hien",
+   "ten": "Cô Hiền",
+   "gioi": "nu",
+   "tuoi": "trung",
+   "nghe": "chủ tạp hóa",
+   "model": "pho_nu_2",
+   "ao": [
+    0.65,
+    0.75,
+    0.5
+   ],
+   "quan": [
+    0.25,
+    0.22,
+    0.25
+   ],
+   "toc_do": 0.95,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     12,
+     "tan_gau",
+     "pho"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
+     15,
+     20,
+     "tan_gau",
+     "pho"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ],
+    [
+     22,
+     23,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Cô Hiền, tạp hóa đầu dãy. Mì tôm, nước mắm, trứng, cái gì cũng có.",
+   "thoai": [
+    "Cửa hàng tiện lợi mở bên kia đường, tạp hóa cô vắng hẳn.",
+    "Cô cho cả xóm ghi sổ nợ, nhiều nhà nợ cả năm chưa trả.",
+    "Chồng cô ngồi trông hàng thì toàn ngủ gật, cô phải tự làm hết.",
+    "Mì tôm dạo này bán chạy lắm, ai cũng thắt lưng buộc bụng.",
+    "Cháu cần gì cứ lấy trước, cuối tháng trả cô cũng được.",
+    "Hồi xưa cả phố mua hàng chỗ cô, giờ toàn đặt trên mạng."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Hôm nào cháu stream thì cầm gói mì của tạp hóa cô lên hình nhé, hihi.",
+   "nguy_hiem": "Có người đến tạp hóa hỏi cô cháu đi làm về lúc mấy giờ. Cô không nói, nhưng cháu cẩn thận."
+  },
+  {
+   "id": "ngan",
+   "ten": "Chị Ngân",
+   "gioi": "nu",
+   "tuoi": "tre",
+   "nghe": "môi giới bất động sản",
+   "model": "pho_nu_5",
+   "ao": [
+    0.95,
+    0.95,
+    0.95
+   ],
+   "quan": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "toc_do": 1.3,
+   "hay_den": [
+    "jewelry_shop",
+    "food"
+   ],
+   "lich": [
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     10,
+     "di"
+    ],
+    [
+     10,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
+     17,
+     19,
+     "di"
+    ],
+    [
+     19,
+     21,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Ngân, môi giới nhà đất. Anh muốn thuê nhà rộng hơn thì để em tìm cho.",
+   "thoai": [
+    "Nhà mặt phố bên kia đang cho thuê, rộng gấp đôi phòng trọ anh mà giá mềm.",
+    "Thị trường dạo này đóng băng, cả tháng em chưa chốt được căn nào.",
+    "Em đi xem nhà với khách cả ngày, đôi giày cao gót mòn vẹt.",
+    "Giá đất khu này lên mạnh lắm, ai có nhà ở đây là giàu rồi.",
+    "Bà Năm chủ trọ của anh có cả dãy trọ, bà ấy giàu ngầm đấy.",
+    "Khi nào anh kiếm được tiền, em giới thiệu căn hộ trả góp."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh nổi tiếng thì dọn ra nhà mặt phố đi, em lo hết thủ tục cho!",
+   "nguy_hiem": "Anh ơi có người hỏi em về nhà anh, bảo là đến xiết đồ. Anh có chuyện gì thế?"
+  },
+  {
+   "id": "chin",
+   "ten": "Bà Chín",
+   "gioi": "nu",
+   "tuoi": "gia",
+   "nghe": "bán chè",
+   "model": "pho_nu_4",
+   "ao": [
+    0.75,
+    0.65,
+    0.4
+   ],
+   "quan": [
+    0.25,
+    0.22,
+    0.2
+   ],
+   "toc_do": 0.7,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     13,
+     15,
+     "di"
+    ],
+    [
+     14,
+     21,
+     "ban",
+     "pho"
+    ]
+   ],
+   "gioi_thieu": "Bà Chín bán chè. Chè đỗ đen, chè bưởi, chè khúc bạch, ăn một cốc cho mát.",
+   "thoai": [
+    "Bà bán chè từ năm mười tám tuổi, giờ đã bảy mươi.",
+    "Chè bà nấu bằng đường phèn, không dùng đường hóa học đâu.",
+    "Chiều nào học sinh tan học cũng ghé, bà vui lắm.",
+    "Con gái bà bảo bà nghỉ đi, nhưng nghỉ thì bà buồn chết.",
+    "Ăn chè đỗ đen mát gan, cháu thức khuya ăn vào cho đỡ nóng.",
+    "Ông nhà bà ngày xưa cũng đi bộ đội cùng ông Lực đấy."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Cháu nổi tiếng rồi đấy à? Ăn chè bà mời, không lấy tiền.",
+   "nguy_hiem": "Mấy đứa lạ ăn chè chỗ bà cứ hỏi nhà cháu. Bà thấy chúng nó không tử tế."
+  },
+  {
+   "id": "thu_spa",
+   "ten": "Em Thư",
+   "gioi": "nu",
+   "tuoi": "tre",
+   "nghe": "nhân viên spa",
+   "model": "pho_nu_1",
+   "ao": [
+    0.95,
+    0.75,
+    0.85
+   ],
+   "quan": [
+    0.9,
+    0.9,
+    0.92
+   ],
+   "toc_do": 1.2,
+   "hay_den": [
+    "jewelry_shop",
+    "food"
+   ],
+   "lich": [
+    [
+     6,
+     7,
+     "di"
+    ],
+    [
+     7,
+     8,
+     "di"
+    ],
+    [
+     8,
+     10,
+     "di"
+    ],
+    [
+     9,
+     10,
+     "di"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     13,
+     "di"
+    ],
+    [
+     13,
+     14,
+     "di"
+    ],
+    [
+     14,
+     15,
+     "di"
+    ],
+    [
+     15,
+     17,
+     "di"
+    ],
+    [
+     17,
+     18,
+     "di"
+    ],
+    [
+     18,
+     20,
+     "di"
+    ],
+    [
+     20,
+     22,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Em là Thư, làm ở tiệm spa trên phố ạ.",
+   "thoai": [
+    "Spa em giờ có máy massage tự động, khách lại thích người làm hơn.",
+    "Đứng làm cả ngày, tối về em chỉ muốn nằm.",
+    "Em đang tiết kiệm học thêm chứng chỉ chăm sóc da.",
+    "Thức khuya nhiều da xấu lắm anh, anh nhìn quầng thâm mắt kìa.",
+    "Mẹ em bán bún ở quê, em lên thành phố được ba năm.",
+    "Tiệm em có khuyến mãi gội đầu dưỡng sinh, anh rủ chị nhà qua thử."
+   ],
+   "sang": [],
+   "toi": [],
+   "fan": "Anh là streamer phải không? Đồng nghiệp em xem anh cả tối!",
+   "nguy_hiem": "Có mấy anh xăm trổ hỏi em về nhà anh, em sợ không dám trả lời."
+  },
+  {
+   "id": "dung_lc",
+   "ten": "Chị Dung",
+   "gioi": "nu",
+   "tuoi": "trung",
+   "nghe": "lao công quét đường",
+   "model": "pho_nu_6",
+   "ao": [
+    0.95,
+    0.55,
+    0.1
+   ],
+   "quan": [
+    0.95,
+    0.55,
+    0.1
+   ],
+   "toc_do": 0.85,
+   "hay_den": [
+    "food"
+   ],
+   "lich": [
+    [
+     5,
+     7,
+     "di"
+    ],
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     10,
+     11,
+     "di"
+    ],
+    [
+     11,
+     12,
+     "di"
+    ],
+    [
+     12,
+     14,
+     "di"
+    ],
+    [
+     14,
+     16,
+     "di"
+    ],
+    [
+     16,
+     18,
+     "di"
+    ],
+    [
+     18,
+     19,
+     "di"
+    ],
+    [
+     19,
+     24,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Chị Dung, công nhân vệ sinh. Đêm nào chị cũng quét con phố này.",
+   "thoai": [
+    "Đêm chị quét đường từ bảy giờ tối đến nửa đêm, sáng lại đi chợ cho cả nhà.",
+    "Người ta vứt rác bừa bãi lắm em ạ, quét chỗ này chỗ kia lại bẩn.",
+    "Nghe bảo sắp có xe quét đường tự động, chị không biết rồi làm gì.",
+    "Chồng chị bán xôi sáng với chị Lan đấy, à không, chồng chị làm bảo vệ.",
+    "Đêm khuya đường ngang dưới kia có bọn trấn lột, chị quét đến đó là sợ.",
+    "Em đi về sớm đi, khuya rồi ngoài đường không an toàn đâu."
+   ],
+   "sang": [],
+   "toi": [
+    "Chị bắt đầu ca quét rồi, đêm nay gió to rác bay đầy đường."
+   ],
+   "fan": "Chị quét đường mà nghe tiếng em stream từ nhà vọng ra, vui ghê.",
+   "nguy_hiem": "Đêm qua chị quét đường thấy hai đứa đứng rình nhà em đến tận khuya. Báo công an đi em."
   }
  ]
 }

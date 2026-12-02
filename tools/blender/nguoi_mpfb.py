@@ -876,6 +876,7 @@ NHAN_VAT = [
     ("chu_no", 1.0, 0.55, 0.85, 0.55, "middleage_asian_male", "short02", ["male_casualsuit05", "shoes04"], "eyebrow004", "eyelashes01", "chu_no", {"head/head-square": 0.45, "head/head-fat-incr": 0.35}),
     ("chu_tu", 1.0, 0.88, 0.35, 0.47, "old_asian_male", "short01", ["male_worksuit01", "shoes02", "fedora01"], "eyebrow005", "eyelashes01", "chu_tu", {"head/head-age-incr": 0.4}),
     ("bao_ve", 1.0, 0.5, 0.6, 0.55, "middleage_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow003", "eyelashes01", "bao_ve", {"head/head-square": 0.3}),
+    ("chu_tro", 0.0, 0.84, 0.62, 0.46, "old_asian_female", "bob01", ["female_elegantsuit01", "shoes06"], "eyebrow008", "eyelashes01", "chu_tro", {"head/head-age-incr": 0.45, "head/head-round": 0.3}),
     ("tran_lot", 1.0, 0.42, 0.45, 0.56, "young_asian_male", "short03", ["male_casualsuit06", "shoes02"], "eyebrow006", "eyelashes01", "pho", {"chin/chin-prominent-incr": 0.3}),
     ("toi", 1.0, 0.4, 0.46, 0.56, "young_asian_male", "short02", ["male_casualsuit03", "shoes04"], "eyebrow002", "eyelashes01", "toi", {}),
     ("pho_nam_1", 1.0, 0.42, 0.4, 0.53, "young_asian_male", "short02", ["male_casualsuit02", "shoes05"], "eyebrow002", "eyelashes01", "pho", {}),
@@ -883,9 +884,9 @@ NHAN_VAT = [
     ("pho_nam_3", 1.0, 0.4, 0.38, 0.55, "young_asian_male", "short04", ["male_casualsuit06", "shoes01"], "eyebrow001", "eyelashes02", "pho", {}),
     ("pho_nam_4", 1.0, 0.75, 0.5, 0.49, "old_asian_male", "short03", ["male_casualsuit03", "shoes04", "fedora_cocked"], "eyebrow005", "eyelashes01", "pho", {}),
     ("pho_nu_1", 0.0, 0.42, 0.4, 0.52, "young_asian_female", "long01", ["female_casualsuit01", "shoes01"], "eyebrow011", "eyelashes03", "pho", {}),
-    ("pho_nu_2", 0.0, 0.55, 0.62, 0.48, "middleage_asian_female", "bob01", ["female_casualsuit02", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.3}),
+    ("pho_nu_2", 0.0, 0.55, 0.62, 0.48, "middleage_asian_female", "bob01", ["female_elegantsuit01", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.3}),
     ("pho_nu_3", 0.0, 0.4, 0.38, 0.54, "young_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes04", "pho", {}),
-    ("pho_nu_4", 0.0, 0.8, 0.5, 0.45, "old_asian_female", "braid01", ["female_casualsuit02", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.3}),
+    ("pho_nu_4", 0.0, 0.8, 0.5, 0.45, "old_asian_female", "braid01", ["female_elegantsuit01", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.3}),
     # ---- thêm người trong khu phố (data/cu_dan.json: 30 cư dân, mỗi người một model + màu áo riêng)
     ("pho_nam_5", 1.0, 0.4, 0.36, 0.55, "young_asian_male", "short04", ["male_casualsuit02", "shoes05"], "eyebrow001", "eyelashes02", "pho", {"head/head-oval": 0.3}),
     ("pho_nam_6", 1.0, 0.55, 0.56, 0.5, "middleage_asian_male", "short02", ["male_casualsuit05", "shoes04"], "eyebrow003", "eyelashes01", "pho", {"head/head-square": 0.25}),
@@ -894,8 +895,8 @@ NHAN_VAT = [
     ("pho_nam_9", 1.0, 0.5, 0.75, 0.5, "middleage_asian_male", "short04", ["male_worksuit01", "shoes06"], "eyebrow004", "eyelashes01", "pho", {"head/head-fat-incr": 0.3}),
     ("pho_nam_10", 1.0, 0.42, 0.52, 0.58, "young_asian_male", "short02", ["male_casualsuit06", "shoes05"], "eyebrow006", "eyelashes02", "pho", {"chin/chin-prominent-incr": 0.2}),
     ("pho_nu_5", 0.0, 0.4, 0.4, 0.55, "young_asian_female", "long01", ["female_casualsuit01", "shoes01"], "eyebrow012", "eyelashes04", "pho", {"head/head-oval": 0.2}),
-    ("pho_nu_6", 0.0, 0.6, 0.6, 0.5, "middleage_asian_female", "ponytail01", ["female_casualsuit02", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.25}),
-    ("pho_nu_7", 0.0, 0.86, 0.45, 0.44, "old_asian_female", "bob01", ["female_casualsuit02", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.35}),
+    ("pho_nu_6", 0.0, 0.6, 0.6, 0.5, "middleage_asian_female", "ponytail01", ["female_elegantsuit01", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.25}),
+    ("pho_nu_7", 0.0, 0.86, 0.45, 0.44, "old_asian_female", "bob01", ["female_elegantsuit01", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.35}),
     ("pho_nu_8", 0.0, 0.45, 0.42, 0.53, "young_asian_female", "bob02", ["female_elegantsuit01", "shoes03"], "eyebrow011", "eyelashes03", "pho", {}),
     ("pho_nu_9", 0.0, 0.52, 0.5, 0.52, "young_asian_female", "braid01", ["female_elegantsuit01", "shoes04"], "eyebrow010", "eyelashes02", "pho", {"head/head-oval": 0.15}),
     ("pho_nu_10", 0.0, 0.5, 0.48, 0.54, "middleage_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes02", "pho", {}),
@@ -910,7 +911,7 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
     if CHI and name not in CHI:
         continue
     bm, rig = tao_nguoi(name, macro(g, age, w, h + DH), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3,
-                        mat_day_du=kind in ("linh", "giam_doc", "vo", "chu_no", "chu_tu"))
+                        mat_day_du=kind in ("linh", "giam_doc", "vo", "chu_no", "chu_tu", "chu_tro"))
     if kind == "ngoi":
         anim_ngoi_go_phim(rig)
         anim_ngoi_chuot(rig)
@@ -935,6 +936,10 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
         anim_di_bo(rig)
     elif kind == "chu_tu":
         anim_dung(rig, "buong", cui=0.18)
+        anim_dung_noi(rig)
+        anim_di_bo(rig)
+    elif kind == "chu_tro":   # bà chủ nhà trọ: lưng hơi còng, tay đan trước bụng
+        anim_dung(rig, "dan_truoc", cui=0.12)
         anim_dung_noi(rig)
         anim_di_bo(rig)
     elif kind == "bao_ve":

@@ -1,0 +1,148 @@
+# -*- coding: utf-8 -*-
+"""Texture nhà bà chủ trọ (nhà ống cũ Hà Nội): vữa sơn vàng ố mốc, vữa xi măng xám, sơn xanh lá cũ trên gỗ
+(cửa chớp), bạt sọc che nắng, gạch hoa xi măng, biển cho thuê trọ. Chạy: python3 tools/tao_texture_nha_chu_tro.py"""
+import os
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy.ndimage import gaussian_filter
+
+GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(GOC, "textures", "nha_chu_tro")
+os.makedirs(OUT, exist_ok=True)
+rng = np.random.default_rng(1985)
+
+
+def _font(sz, bold=False):
+    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf" % ("-Bold" if bold else ""),
+              "C:/Windows/Fonts/arial%s.ttf" % ("bd" if bold else "")]:
+        if os.path.exists(p):
+            return ImageFont.truetype(p, sz)
+    return ImageFont.load_default()
+
+
+def _save(a, name):
+    Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, name))
+
+
+def _n(shape, s, wrap=True):
+    """nhiễu mịn đã chuẩn hoá (độ lệch chuẩn = 1) để trộn các tầng nhiễu theo đúng tỉ lệ"""
+    a = gaussian_filter(rng.normal(0, 1, shape), s, mode="wrap" if wrap else "reflect")
+    return a / (a.std() + 1e-9)
+
+
+def vua_vang():
+    """vữa sơn vàng 2 x 2 m (1024 px): loang màu, vệt mưa chảy dọc, mảng tróc lộ xi măng, mốc đen chân tường"""
+    N = 1024
+    y, x = np.mgrid[0:N, 0:N] / N
+    base = np.array([0.86, 0.66, 0.26])
+    loang = _n((N, N), 40) * 1.0 + _n((N, N), 8) * 0.35 + _n((N, N), 1.5) * 0.15
+    img = base[None, None, :] * (1.0 + 0.07 * loang[..., None])
+    # vệt bẩn chảy dọc (mưa) - nhiễu kéo dài theo trục đứng
+    v = gaussian_filter(rng.normal(0, 1, (N, N)), (60, 2.5), mode="wrap")
+    v = np.clip(v / v.std() * 0.45, 0, 1) ** 1.5
+    img = img * (1.0 - 0.28 * v[..., None]) + np.array([0.28, 0.24, 0.18]) * 0.28 * v[..., None]
+    # mảng sơn tróc: lộ vữa xám, viền tối
+    t = _n((N, N), 45) + _n((N, N), 7) * 0.35 + _n((N, N), 2) * 0.08
+    troc = t > np.percentile(t, 95.5)
+    vien = (t > np.percentile(t, 94.3)) & ~troc
+    xam = np.array([0.6, 0.58, 0.54]) * (1 + 0.05 * _n((N, N), 2)[..., None])
+    img = np.where(troc[..., None], xam, img)
+    img = np.where(vien[..., None], img * 0.78, img)
+    # rêu mốc ở phần dưới ảnh (lặp theo tầng nên nhẹ)
+    moc = np.clip(_n((N, N), 15) * 0.4 + (y - 0.75) * 4, 0, 1) * 0.35
+    img = img * (1 - moc[..., None]) + np.array([0.22, 0.24, 0.16]) * moc[..., None]
+    _save(img, "vua_vang.png")
+    # độ nhám (tróc nhám hơn)
+    r = 0.88 + 0.03 * _n((N, N), 3) + 0.05 * troc
+    _save(np.repeat(r[..., None], 3, 2), "vua_vang_rough.png")
+
+
+def xi_mang():
+    N = 1024
+    img = np.array([0.6, 0.59, 0.56])[None, None, :] * (1 + 0.06 * (_n((N, N), 30) + 0.4 * _n((N, N), 3)))[..., None]
+    v = gaussian_filter(rng.normal(0, 1, (N, N)), (70, 3), mode="wrap")
+    v = np.clip(v / v.std() * 0.4, 0, 1)
+    img = img * (1 - 0.35 * v[..., None])
+    _save(img, "xi_mang.png")
+
+
+def son_xanh_go():
+    """sơn xanh lá cũ trên gỗ: vân gỗ theo chiều dọc, sơn bạc màu, tróc lộ gỗ nâu ở mép"""
+    N = 512
+    y, x = np.mgrid[0:N, 0:N] / N
+    van = np.sin(x * 140 + _n((N, N), 12) * 1.2) * 0.5 + 0.5
+    xanh = np.array([0.14, 0.42, 0.3]) * (0.9 + 0.12 * van[..., None] + 0.05 * _n((N, N), 20)[..., None])
+    t = gaussian_filter(rng.normal(0, 1, (N, N)), (12, 3), mode="wrap")
+    troc = t > np.percentile(t, 92)
+    go = np.array([0.42, 0.3, 0.2]) * (0.85 + 0.2 * van[..., None])
+    img = np.where(troc[..., None], go, xanh)
+    bac = np.clip(_n((N, N), 30) * 0.5, 0, 1) * 0.25
+    img = img * (1 - bac[..., None]) + np.array([0.55, 0.62, 0.55]) * bac[..., None]
+    _save(img, "son_xanh_go.png")
+
+
+def bat_soc():
+    """bạt che nắng sọc xanh dương - trắng (UV: u ngang, v xuôi dốc), có vết bẩn"""
+    W, H = 1024, 512
+    x = np.arange(W)[None, :].repeat(H, 0)
+    soc = ((x // 64) % 2 == 0)
+    img = np.where(soc[..., None], np.array([0.12, 0.32, 0.62]), np.array([0.9, 0.9, 0.86]))
+    img = img * (1 + 0.04 * _n((H, W), 6)[..., None])
+    ban = np.clip(_n((H, W), 20) * 0.5, 0, 1) * 0.3
+    img = img * (1 - ban[..., None]) + np.array([0.35, 0.32, 0.25]) * ban[..., None]
+    _save(img, "bat_soc.png")
+
+
+def gach_hoa():
+    """gạch hoa xi măng 20 cm (512 px = 0,4 m: 2 x 2 viên) họa tiết bông hoa đỏ - vàng - xám"""
+    N = 512
+    t = N // 2
+    im = Image.new("RGB", (N, N), (190, 180, 160))
+    d = ImageDraw.Draw(im)
+    for i in range(2):
+        for j in range(2):
+            ox, oy = i * t, j * t
+            d.rectangle([ox, oy, ox + t - 1, oy + t - 1], fill=(196, 186, 164))
+            c = (ox + t // 2, oy + t // 2)
+            for k in range(4):
+                import math
+                a = k * math.pi / 2
+                px, py = c[0] + math.cos(a) * t * 0.22, c[1] + math.sin(a) * t * 0.22
+                d.ellipse([px - t * 0.14, py - t * 0.14, px + t * 0.14, py + t * 0.14], fill=(150, 60, 45))
+            d.ellipse([c[0] - t * 0.09, c[1] - t * 0.09, c[0] + t * 0.09, c[1] + t * 0.09], fill=(210, 170, 70))
+            for (cx, cy) in ((ox, oy), (ox + t, oy), (ox, oy + t), (ox + t, oy + t)):
+                d.pieslice([cx - t * 0.2, cy - t * 0.2, cx + t * 0.2, cy + t * 0.2], 0, 360, fill=(90, 95, 90))
+            d.rectangle([ox, oy, ox + t - 1, oy + t - 1], outline=(120, 112, 100), width=3)
+    a = np.asarray(im).astype(float) / 255.0
+    a = a * (1 + 0.04 * _n((N, N), 4)[..., None]) * (1 - 0.15 * np.clip(_n((N, N), 25) * 0.5, 0, 1)[..., None])
+    _save(a, "gach_hoa.png")
+
+
+def bien_cho_thue():
+    im = Image.new("RGB", (1024, 320), (200, 20, 25))
+    d = ImageDraw.Draw(im)
+    d.rectangle([10, 10, 1013, 309], outline=(250, 230, 90), width=8)
+    f1, f2 = _font(110, True), _font(58, True)
+    for txt, f, yy, col in (("CHO THUÊ PHÒNG TRỌ", f1, 40, (255, 240, 120)), ("Giá rẻ - Có chỗ để xe - LH: 0912 xxx xxx", f2, 200, (255, 255, 255))):
+        w = d.textlength(txt, font=f)
+        if w > 980:
+            f = _font(int(f.size * 980 / w), True)
+            w = d.textlength(txt, font=f)
+        d.text(((1024 - w) / 2, yy), txt, font=f, fill=col)
+    a = np.asarray(im).astype(float) / 255.0
+    a = a * (1 - 0.18 * np.clip(_n((320, 1024), 18, False) * 0.5, 0, 1)[..., None])
+    _save(a, "bien_cho_thue.png")
+
+
+def lich_ban_tho():
+    """giấy đỏ câu đối / tranh treo trong nhà (thấy qua cửa xếp)"""
+    im = Image.new("RGB", (256, 512), (170, 20, 20))
+    d = ImageDraw.Draw(im)
+    d.rectangle([12, 12, 243, 499], outline=(230, 190, 60), width=6)
+    f = _font(150, True)
+    d.text((60, 160), "福", font=_font(180, True) if os.path.exists("C:/Windows/Fonts/msyh.ttc") else f, fill=(240, 200, 70))
+    _save(np.asarray(im).astype(float) / 255.0, "tranh_do.png")
+
+
+vua_vang(); xi_mang(); son_xanh_go(); bat_soc(); gach_hoa(); bien_cho_thue(); lich_ban_tho()
+print("xong", sorted(os.listdir(OUT)))

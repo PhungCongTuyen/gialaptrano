@@ -527,7 +527,7 @@ const BLOCK_SPECS: Dictionary = {
 	"creditor": {"sign": "CẦM ĐỒ • CHO VAY", "sub": "Giải ngân nhanh trong ngày", "sign_bg": Color(0.12, 0.12, 0.14), "sign_fg": Color(1, 0.8, 0.2), "front": "gate", "floors": 3},
 	"casino": {"sign": "CLB BIDA • GIẢI TRÍ", "sub": "Mở cửa từ 14h", "sign_bg": Color(0.25, 0.05, 0.1), "sign_fg": Color(1, 0.3, 0.3), "front": "shop", "floors": 2},
 	"door_new": {"sign": "CHO THUÊ NHÀ", "sub": "Nhà rộng - LH: 0912 xxx xxx", "sign_bg": Color(0.85, 0.1, 0.1), "sign_fg": Color(1, 1, 1), "front": "gate", "floors": 3},
-	"door_old": {"front": "gate", "floors": 2},
+	"door_old": {"front": "gate", "floors": 2, "trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2},   # bên trái: nhà bà chủ trọ
 }
 
 
@@ -578,6 +578,10 @@ func _map_building(b: Dictionary) -> void:
 	door.rotation = Vector3(0, yaw, 0)
 	_mark(door, kind, str(b.get("label", "")))
 	door_spots[kind] = {"pos": root.to_global(Vector3(dl.x, 1.0, dl.z + 1.5)), "yaw": yaw + PI}
+	if info.has("trai"):
+		# nhà bà chủ trọ ngay bên trái: chỗ bà đứng trước cửa
+		var tl: Vector3 = info["trai"]["local"]
+		door_spots["nha_chu_tro"] = {"pos": root.to_global(Vector3(tl.x, 1.0, tl.z + 1.1)), "yaw": yaw + PI}
 
 
 func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
@@ -1204,6 +1208,8 @@ const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4", "pho
 const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4", "pho_nu_5", "pho_nu_6", "pho_nu_8", "pho_nu_9", "pho_nu_10"]
 ## tên trên đầu -> người MPFB
 const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": "vo"}
+# mức bạc tóc của người già (0..1)
+const TOC_BAC: Dictionary = {"chu_tro": 0.9, "pho_nu_4": 0.75, "pho_nu_7": 0.85, "pho_nam_4": 0.6, "pho_nam_7": 0.85, "chu_tu": 0.7}
 const TOC_MAU: Dictionary = {"nv_nu_3": Color(0.42, 0.3, 0.22), "nv_nam_4": Color(0.3, 0.29, 0.28), "nv_nu_4": Color(0.36, 0.28, 0.22)}
 var _nv_nam_i: int = 0
 var _nv_nu_i: int = 0
@@ -1377,6 +1383,17 @@ func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: Stri
 				mi.set_surface_override_material(i, _ao_mat(m as BaseMaterial3D, tpd, ao_key))
 				continue
 			var key: String = "npc_" + nm + ("_" + who if TOC_MAU.has(who) else "")
+			if TOC_BAC.has(who) and _la_toc(nm):
+				# người già: tóc bạc (shaders/toc_bac.gdshader giữ độ trong của sợi tóc)
+				var kb: String = "tocbac_" + who + "_" + nm
+				if not _vp_cache.has(kb):
+					var sb: ShaderMaterial = ShaderMaterial.new()
+					sb.shader = preload("res://shaders/toc_bac.gdshader")
+					sb.set_shader_parameter("tex_albedo", (m as BaseMaterial3D).albedo_texture)
+					sb.set_shader_parameter("bac", float(TOC_BAC[who]))
+					_vp_cache[kb] = sb
+				mi.set_surface_override_material(i, _vp_cache[kb])
+				continue
 			if not _vp_cache.has(key):
 				var c: BaseMaterial3D = (m as BaseMaterial3D).duplicate()
 				c.vertex_color_use_as_albedo = false   # màu đỉnh chỉ dùng làm mặt nạ quần áo
@@ -1426,6 +1443,13 @@ func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: Stri
 					c.cull_mode = BaseMaterial3D.CULL_DISABLED
 				_vp_cache[key] = c
 			mi.set_surface_override_material(i, _vp_cache[key])
+
+
+func _la_toc(nm: String) -> bool:
+	for h in ["short0", "long0", "bob0", "ponytail0", "braid0"]:
+		if nm.find(h) >= 0:
+			return true
+	return false
 
 
 ## Vật liệu quần áo tô lại màu (shaders/quan_ao.gdshader) theo bảng TRANG_PHUC.
@@ -2450,7 +2474,7 @@ func _spawn_ban_hang(c: Dictionary, noi: String) -> void:
 		yaw = float(sp["yaw"])
 		var f: Vector3 = Vector3(-sin(yaw), 0, -cos(yaw))
 		var side: Vector3 = Vector3(f.z, 0, -f.x)
-		p = Vector3(sp["pos"].x, 0.0, sp["pos"].z) + f * 0.6 + side * 1.7
+		p = Vector3(sp["pos"].x, 0.0, sp["pos"].z) + (f * 0.2 + side * 0.5 if noi == "nha_chu_tro" else f * 0.6 + side * 1.7)
 	else:
 		p = _cho_dung_quanh(noi, 0.6)
 	var n: StaticBody3D = _make_cu_dan(p, c)
