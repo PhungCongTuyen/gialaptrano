@@ -90,6 +90,7 @@ func _ready() -> void:
 	var ps: GDScript = preload("res://scripts/player.gd")
 	player = ps.new()
 	add_child(player)
+	_gan_than_nguoi_choi()
 	var hs: GDScript = preload("res://scripts/hud.gd")
 	hud = hs.new()
 	add_child(hud)
@@ -934,6 +935,22 @@ func _gan_nguoi(body: Node3D, model: String, y_off: float, anim: String = "dung"
 	return o
 
 
+## Thân thể đầy đủ cho nhân vật chính (models/nguoi/toi.glb): một bản nhìn thấy khi cúi xuống, một bản đổ bóng.
+func _gan_than_nguoi_choi() -> void:
+	var path: String = NGUOI + "toi.glb"
+	if not ResourceLoader.exists(path):
+		return
+	var ps: PackedScene = load(path)
+	var tp: Dictionary = TRANG_PHUC_NHA["toi"]
+	var nhin: Node3D = ps.instantiate()
+	var bong: Node3D = ps.instantiate()
+	_npc_mats(nhin, "toi", tp, "toi")
+	_npc_mats(bong, "toi", tp, "toi")
+	AnhSang.loai_khoi_gi(nhin)
+	AnhSang.loai_khoi_gi(bong)
+	player.gan_than(nhin, bong)
+
+
 ## Hoạt ảnh đi / đứng cho người ngoài phố (MPFB thì đổi clip, người khối cũ thì vung tay chân).
 func _walk_anim(n: Node3D, moving: bool, speed: float = 1.25, phase: float = 0.0) -> void:
 	if n == null:
@@ -1164,6 +1181,7 @@ const TRANG_PHUC: Dictionary = {
 	"linh": {"ao": [Color(0.95, 0.93, 0.87), 0.18], "quan": [Color(0.08, 0.09, 0.16), 0.3]},
 }
 const TRANG_PHUC_NHA: Dictionary = {
+	"toi": {"ao": [Color(0.17, 0.22, 0.34), 0.25], "quan": [Color(0.13, 0.13, 0.15), 0.2]},   # nhân vật chính: sơ mi xanh than (khớp ống tay góc nhìn thứ nhất), quần tối
 	"vo": {"ao": [Color(0.86, 0.62, 0.66), 0.12], "quan": [Color(0.3, 0.32, 0.4), 0.2]},          # bộ đồ mặc nhà
 	"chu_no": {"ao": Vector3(0.0, 0.15, 0.35), "quan": [Color(0.05, 0.05, 0.06), 0.3]},            # áo khoác đen
 	"chu_tu": {"ao": [Color(0.42, 0.38, 0.3), 0.35], "quan": [Color(0.3, 0.27, 0.22), 0.35]},      # đồ bảo hộ bạc màu

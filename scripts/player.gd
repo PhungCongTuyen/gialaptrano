@@ -41,6 +41,12 @@ var _life_t: float = 0.0
 const STEP_H: float = 0.3      # bước qua bậc / vật thấp (gạch vụn, mép bồn cây) không bị chặn đứng
 var _ket_t: float = 0.0        # thời gian đang cố đi mà không nhích được
 var _ket_pos: Vector3 = Vector3.ZERO
+# ---- thân thể đầy đủ (models/nguoi/toi.glb, cao ~1,68 m, mắt 1,58 m)
+const THAN_LUI: float = 0.22   # lùi thân ra sau mắt một chút: cúi xuống thấy ngực, bụng, chân như người thật
+var than: Node3D = null        # bản nhìn thấy (đầu + hai tay thu về 0, không đổ bóng)
+var than_bong: Node3D = null   # bản chỉ đổ bóng (đủ đầu, tay)
+var _than_aps: Array = []
+var _than_anim: String = ""
 
 
 func _ready() -> void:
@@ -394,7 +400,7 @@ func _physics_process(delta: float) -> void:
 	if seated:
 		cam_h = SEAT_CAM_Y
 	elif crouching:
-		cam_h = 0.15
+		cam_h = 0.09   # mắt khi ngồi xổm ~0,97 m
 	elif dig_time >= 0.0:
 		cam_h = 0.25  # cúi người xuống bới
 	_cam_y = lerpf(_cam_y, cam_h, minf(1.0, delta * 8.0))
@@ -421,6 +427,7 @@ func _physics_process(delta: float) -> void:
 	var hs: float = Vector2(velocity.x, velocity.z).length()
 	if _walk_tw != null:
 		hs = SPEED * 0.85
+	_cap_nhat_than(hs)
 	_bob_amp = lerpf(_bob_amp, clampf(hs / SPEED, 0.0, 1.6) if is_on_floor() else 0.0, minf(1.0, delta * 8.0))
 	_bob_t += delta * (hs * 3.9 + 0.5)   # ~1,8 bước/giây khi đi bộ
 	# đầu nhún theo bước chân và lắc nhẹ sang hai bên
@@ -612,7 +619,7 @@ func _make_doc(kind: String) -> void:
 
 
 # ---------------------------------------------------------------- nhặt / đặt giấy tờ, tự đi, ngồi (kịch bản intro)
-const SEAT_CAM_Y: float = 0.28        # mắt khi ngồi ghế khách ~1,15 m
+const SEAT_CAM_Y: float = 0.4         # mắt khi ngồi ghế ~1,27 m (khớp thân ngồi models/nguoi/toi.glb)
 const REACH_ROT: Vector3 = Vector3(-0.62, 0.18, -0.12)   # tay phải úp xuống, ngón chúc về trước để nhón giấy
 var busy: bool = false
 var seated: bool = false
@@ -993,3 +1000,69 @@ func _chong_lan(t: Transform3D) -> bool:
 	q.collision_mask = collision_mask
 	q.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Gắn thân thể cho nhân vật chính. nhin / bong: hai bản dựng từ cùng một model (đã chỉnh vật liệu).
+func gan_than(nhin: Node3D, bong: Node3D) -> void:
+	than = nhin
+	than_bong = bong
+	for n in [nhin, bong]:
+		add_child(n)
+		n.position = Vector3(0.0, -STAND_Y, THAN_LUI)
+		n.rotation = Vector3(0.0, PI, 0.0)   # model nhìn về +Z, nhân vật nhìn về -Z
+		for ap in n.find_children("*", "AnimationPlayer", true, false):
+			var a: AnimationPlayer = ap
+			for nm in a.get_animation_list():
+				a.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
+			_than_aps.append(a)
+	for node in bong.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for node in nhin.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 0.5
+		var an: bool = false
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			var nm: String = m.resource_name if m != null else ""
+			for k in ["short0", "long0", "bob0", "ponytail", "braid", "eyebrow", "eyelash", "low-poly", "teeth", "tongue", "fedora"]:
+				if nm.find(k) >= 0:
+					an = true
+		if an or mi.mesh.get_aabb().size.length() < 0.05:
+			mi.visible = false
+	for sk in nhin.find_children("*", "Skeleton3D", true, false):
+		var md: SkeletonModifier3D = preload("res://scripts/than_an.gd").new()
+		(sk as Skeleton3D).add_child(md)
+	_than_chon("dung", 1.0)
+
+
+func _than_chon(a: String, sp: float) -> void:
+	for ap in _than_aps:
+		var p: AnimationPlayer = ap
+		p.speed_scale = sp
+		if _than_anim != a and p.has_animation(a):
+			p.play(a, 0.3)
+	_than_anim = a
+
+
+## Chọn hoạt ảnh cho thân theo trạng thái: ngồi ghế / ngồi xổm / chạy / đi / đứng.
+func _cap_nhat_than(hs: float) -> void:
+	if than == null:
+		return
+	var a: String = "dung"
+	var sp: float = 1.0
+	if seated:
+		a = "ngoi_yen"
+	elif crouching or dig_time >= 0.0:
+		a = "ngoi_xom"
+	elif hs > 2.3:
+		a = "chay"
+		sp = clampf(hs / 3.2, 0.7, 1.3)
+	elif hs > 0.15:
+		a = "di_bo"
+		sp = clampf(hs / 1.3, 0.45, 1.5)
+	_than_chon(a, sp)
+	# ngồi xổm: thân lùi thêm để đầu gối không chắn hết tầm nhìn
+	var lui: float = THAN_LUI + (0.12 if a == "ngoi_xom" else 0.0)
+	for n in [than, than_bong]:
+		n.position.z = lerpf(n.position.z, lui, 0.2)

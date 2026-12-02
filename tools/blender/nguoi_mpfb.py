@@ -760,8 +760,104 @@ def xuat(name, rig, max_tex=1024):
     LOG.append("%s: %.1f MB" % (name, os.path.getsize(path) / 1e6))
 
 
+# ------------------------------------------------------------------ nhân vật chính "toi" (góc nhìn thứ nhất, thân thể đầy đủ)
+def anim_ngoi_yen(rig):
+    """ngồi ghế, cẳng tay đặt lên đùi, thở đều 6 giây"""
+    act = new_action(rig, "ngoi_yen")
+    def tay_dui(rig):
+        for s_, side in ((1, "l"), (-1, "r")):
+            aim(rig, "upperarm_" + side, (s_ * 0.12, -0.25, -0.96))
+            aim(rig, "lowerarm_" + side, (-s_ * 0.12, -1, -0.12))
+            aim(rig, "hand_" + side, (-s_ * 0.1, -1, -0.35))
+    for f in range(0, 145, 24):
+        _ngoi(rig, tay_dui, (0.02 * math.sin(f / 20.0), -0.1, 1), 0.05, f, 0.45)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_yen")
+
+
+def anim_ngoi_xom(rig):
+    """ngồi xổm (bới đồ, cúi người): đùi gập sát, gót chạm đất, người đổ về trước"""
+    act = new_action(rig, "ngoi_xom")
+    for f in range(0, 97, 24):
+        reset(rig)
+        h = hip_z(rig)
+        move(rig, "pelvis", (0, 0.12, -h * 0.58))
+        for s_, side in ((1, "l"), (-1, "r")):
+            aim(rig, "thigh_" + side, (s_ * 0.32, -0.94, 0.12))
+            aim(rig, "calf_" + side, (s_ * 0.08, 0.42, -0.9))
+            aim(rig, "foot_" + side, (s_ * 0.1, -1, -0.15))
+            aim(rig, "ball_" + side, (0, -1, 0))
+        for b, k in (("spine_01", 0.5), ("spine_02", 0.8), ("spine_03", 1.0)):
+            aim(rig, b, (0, -0.55 * k - tho(f, 96, 0.02), 1))
+        for s_, side in ((1, "l"), (-1, "r")):
+            aim(rig, "upperarm_" + side, (s_ * 0.2, -0.7, -0.7))
+            aim(rig, "lowerarm_" + side, (-s_ * 0.1, -0.8, -0.6))
+            aim(rig, "hand_" + side, (-s_ * 0.1, -0.7, -0.7))
+        aim(rig, "neck_01", (0, -0.3, 1))
+        aim(rig, "head", (0, -0.2, 1))
+        ngon_tay(rig, 0.4)
+        key_all(rig, f)
+    push_nla(rig, act, "ngoi_xom")
+
+
+def anim_chay(rig):
+    """chạy bộ: chu kỳ 0,67 giây (16 khung), gối gập nhiều, khuỷu tay vuông góc vung mạnh, người đổ trước"""
+    act = new_action(rig, "chay")
+    A = 0.62
+    for f in range(0, 17, 2):
+        p = 2 * math.pi * f / 16
+        reset(rig)
+        move(rig, "pelvis", (0, 0, -0.03 - 0.03 * math.cos(2 * p)))
+        rotz(rig, "pelvis", 0.1 * math.sin(p))
+        for s_, side, ph in ((1, "l", 0.0), (-1, "r", math.pi)):
+            q = p + ph
+            a = A * math.sin(q)
+            lui = max(0.0, math.cos(q))
+            b = 0.25 + 1.6 * lui ** 1.3
+            aim(rig, "thigh_" + side, (s_ * 0.03, -math.sin(a), -math.cos(a)))
+            aim(rig, "calf_" + side, (s_ * 0.01, -math.sin(a - b), -math.cos(a - b)))
+            sau = max(0.0, -a / A)
+            aim(rig, "foot_" + side, (0, -1, -(0.35 + 0.6 * sau)))
+        for b_, k in (("spine_01", 0.4), ("spine_02", 0.8), ("spine_03", 1.0)):
+            aim(rig, b_, (0, -0.16 * k, 1))
+        rotz(rig, "spine_03", -0.2 * math.sin(p))
+        for s_, side in ((1, "l"), (-1, "r")):
+            c = -0.6 * math.sin(p) * s_
+            aim(rig, "upperarm_" + side, (s_ * 0.15, -math.sin(c), -math.cos(c)))
+            aim(rig, "lowerarm_" + side, (s_ * 0.1, -math.cos(c * 0.5) * 0.95, 0.35 + 0.3 * math.sin(c)))
+            aim(rig, "hand_" + side, (s_ * 0.05, -0.9, 0.4 + 0.3 * math.sin(c)))
+        aim(rig, "neck_01", (0, -0.02, 1))
+        aim(rig, "head", (0, 0.12, 1))
+        ngon_tay(rig, 0.8, 0.5)
+        key_all(rig, f)
+    push_nla(rig, act, "chay")
+
+
+def do_chieu_cao(rig, bm):
+    """in chiều cao và độ cao mắt (tư thế nghỉ) để Godot đặt camera đúng"""
+    rig.data.pose_position = 'REST'
+    _upd()
+    dg = bpy.context.evaluated_depsgraph_get()
+    def zr(o):
+        e = o.evaluated_get(dg)
+        m = e.to_mesh()
+        zs = [(e.matrix_world @ v.co).z for v in m.vertices]
+        e.to_mesh_clear()
+        return min(zs), max(zs)
+    lo, hi = zr(bm)
+    eye = -1
+    for o in SC.objects:
+        if o.parent == rig and o.name.endswith("low-poly"):
+            a, b = zr(o)
+            eye = (a + b) / 2
+    rig.data.pose_position = 'POSE'
+    _upd()
+    max_zs = hi
+    LOG.append("toi: dinh dau %.3f m, mat %.3f m" % (max_zs, eye))
+
+
 NHAN_VAT = [
-    # tên, giới (1 nam), tuổi, cân nặng, cao, da, tóc, quần áo, lông mày, mi, loại, mặt thêm
+    # tên, giới (1 nam), tuổi (MPFB: 0,5 ~ 25 tuổi, dưới 0,4 là tuổi teen nên thấp hẳn), cân nặng, cao, da, tóc, quần áo, lông mày, mi, loại, mặt thêm
     ("nv_nam_1", 1.0, 0.45, 0.48, 0.55, "young_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow001", "eyelashes01", "ngoi", {}),
     ("nv_nam_2", 1.0, 0.5, 0.62, 0.5, "young_asian_male", "short02", ["male_casualsuit03", "shoes03"], "eyebrow003", "eyelashes01", "ngoi", {"head/head-round": 0.3}),
     ("nv_nam_3", 1.0, 0.4, 0.42, 0.56, "young_asian_male", "short03", ["male_casualsuit02", "shoes02"], "eyebrow006", "eyelashes02", "ngoi", {"head/head-oval": 0.3}),
@@ -780,23 +876,27 @@ NHAN_VAT = [
     ("chu_no", 1.0, 0.55, 0.85, 0.55, "middleage_asian_male", "short02", ["male_casualsuit05", "shoes04"], "eyebrow004", "eyelashes01", "chu_no", {"head/head-square": 0.45, "head/head-fat-incr": 0.35}),
     ("chu_tu", 1.0, 0.88, 0.35, 0.47, "old_asian_male", "short01", ["male_worksuit01", "shoes02", "fedora01"], "eyebrow005", "eyelashes01", "chu_tu", {"head/head-age-incr": 0.4}),
     ("bao_ve", 1.0, 0.5, 0.6, 0.55, "middleage_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow003", "eyelashes01", "bao_ve", {"head/head-square": 0.3}),
-    ("tran_lot", 1.0, 0.3, 0.45, 0.56, "young_asian_male", "short03", ["male_casualsuit06", "shoes02"], "eyebrow006", "eyelashes01", "pho", {"chin/chin-prominent-incr": 0.3}),
-    ("pho_nam_1", 1.0, 0.3, 0.4, 0.53, "young_asian_male", "short02", ["male_casualsuit02", "shoes05"], "eyebrow002", "eyelashes01", "pho", {}),
+    ("tran_lot", 1.0, 0.42, 0.45, 0.56, "young_asian_male", "short03", ["male_casualsuit06", "shoes02"], "eyebrow006", "eyelashes01", "pho", {"chin/chin-prominent-incr": 0.3}),
+    ("toi", 1.0, 0.4, 0.46, 0.56, "young_asian_male", "short02", ["male_casualsuit03", "shoes04"], "eyebrow002", "eyelashes01", "toi", {}),
+    ("pho_nam_1", 1.0, 0.42, 0.4, 0.53, "young_asian_male", "short02", ["male_casualsuit02", "shoes05"], "eyebrow002", "eyelashes01", "pho", {}),
     ("pho_nam_2", 1.0, 0.6, 0.65, 0.5, "middleage_asian_male", "short01", ["male_casualsuit04", "shoes06"], "eyebrow004", "eyelashes01", "pho", {"head/head-round": 0.3}),
-    ("pho_nam_3", 1.0, 0.25, 0.38, 0.55, "young_asian_male", "short04", ["male_casualsuit06", "shoes01"], "eyebrow001", "eyelashes02", "pho", {}),
+    ("pho_nam_3", 1.0, 0.4, 0.38, 0.55, "young_asian_male", "short04", ["male_casualsuit06", "shoes01"], "eyebrow001", "eyelashes02", "pho", {}),
     ("pho_nam_4", 1.0, 0.75, 0.5, 0.49, "old_asian_male", "short03", ["male_casualsuit03", "shoes04", "fedora_cocked"], "eyebrow005", "eyelashes01", "pho", {}),
-    ("pho_nu_1", 0.0, 0.3, 0.4, 0.52, "young_asian_female", "long01", ["female_casualsuit01", "shoes01"], "eyebrow011", "eyelashes03", "pho", {}),
+    ("pho_nu_1", 0.0, 0.42, 0.4, 0.52, "young_asian_female", "long01", ["female_casualsuit01", "shoes01"], "eyebrow011", "eyelashes03", "pho", {}),
     ("pho_nu_2", 0.0, 0.55, 0.62, 0.48, "middleage_asian_female", "bob01", ["female_casualsuit02", "shoes03"], "eyebrow009", "eyelashes02", "pho", {"head/head-round": 0.3}),
-    ("pho_nu_3", 0.0, 0.22, 0.38, 0.54, "young_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes04", "pho", {}),
+    ("pho_nu_3", 0.0, 0.4, 0.38, 0.54, "young_asian_female", "ponytail01", ["female_sportsuit01", "shoes05"], "eyebrow012", "eyelashes04", "pho", {}),
     ("pho_nu_4", 0.0, 0.8, 0.5, 0.45, "old_asian_female", "braid01", ["female_casualsuit02", "shoes06"], "eyebrow008", "eyelashes01", "pho", {"head/head-age-incr": 0.3}),
 ]
 TEX_NHO = {"pho": 512, "bao_ve": 512}
+# Cộng thêm vào thông số chiều cao MPFB (giống châu Á làm người thấp): nam ~1,63-1,75 m, nữ ~1,55-1,62 m,
+# "toi" ~1,70 m. 1 đơn vị "height" ~ 1,33 m.
+DH = 0.07
 
 CHI = globals().get("CHI_TAO")   # đặt CHI_TAO = ["linh"] để chỉ tạo vài nhân vật
 for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enumerate(NHAN_VAT):
     if CHI and name not in CHI:
         continue
-    bm, rig = tao_nguoi(name, macro(g, age, w, h), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3,
+    bm, rig = tao_nguoi(name, macro(g, age, w, h + DH), skin, hair, clothes, brow, lashes, mx, seed=i * 7 + 3,
                         mat_day_du=kind in ("linh", "giam_doc", "vo", "chu_no", "chu_tu"))
     if kind == "ngoi":
         anim_ngoi_go_phim(rig)
@@ -828,6 +928,13 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
         anim_dung(rig, "sau_lung")
         anim_dung_noi(rig)
         anim_di_bo(rig)
+    elif kind == "toi":
+        do_chieu_cao(rig, bm)
+        anim_dung(rig, "buong")
+        anim_di_bo(rig)
+        anim_chay(rig)
+        anim_ngoi_yen(rig)
+        anim_ngoi_xom(rig)
     else:   # người đi đường
         anim_dung(rig, "buong")
         anim_dung_noi(rig)
