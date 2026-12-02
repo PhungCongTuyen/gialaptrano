@@ -2505,12 +2505,19 @@ func _bui_da_chuyen() -> bool:
 	return g.flags.has("bui_bat_gap") and g.day > int(g.flags["bui_bat_gap"])
 
 
+## Bị bắt gặp cả ở bụi thứ hai: từ hôm sau ông ấy bỏ đi hẳn, không quay lại bụi nào nữa.
+func _bui_da_di_han() -> bool:
+	var g = GameState
+	return g.flags.has("bui2_da_gap") and g.day > int(g.flags["bui2_da_gap"])
+
+
 func _cap_nhat_bui() -> void:
 	var chuyen: bool = _bui_da_chuyen()
+	var het: bool = _bui_da_di_han()
 	if is_instance_valid(bui_nguoi):
 		bui_nguoi.get_parent().visible = not chuyen
 	if is_instance_valid(bui_nguoi2):
-		bui_nguoi2.get_parent().visible = chuyen
+		bui_nguoi2.get_parent().visible = chuyen and not het
 
 
 const BUI_CAU_DAU: String = "Biến mẹ mày đi, đang ỉa bậy cứ ngó cái gì!"
@@ -2527,12 +2534,6 @@ const BUI_CAU_GIUA: Array = [
 
 ## Ông ấy ở bụi khác (từ ngày sau lần bắt gặp đầu tiên).
 const BUI2_CAU_DAU: String = "Lại là mày à? Hôm trước ở bụi kia đã không yên, sang tận bụi này rồi vẫn gặp lại mày à!"
-const BUI2_CAU_MO: Array = [
-	"Lại mày! Ngày nào cũng mò ra đây, mày là thanh tra vệ sinh phường à?",
-	"Tao trốn tận cuối khe rồi mà mày vẫn lần ra được, mày đánh hơi giỏi thế?",
-	"Ơ kìa, lại cái mặt này. Mày rình tao từ sáng đấy à?",
-	"Cả cái phố này có mỗi mày là hay ngó bụi cây thôi đấy.",
-]
 const BUI2_CAU_GIUA: Array = [
 	"Bụi kia bị mày làm lộ rồi, tao phải chuyển nhà đấy, mày vừa lòng chưa?",
 	"Ở đây sát tường, tối om, tao tưởng yên thân rồi chứ.",
@@ -2587,18 +2588,22 @@ func _ngo_bui_cay2() -> void:
 	if not _bui_da_chuyen():
 		_say("Tôi (nghĩ thầm)", "(Bụi cây rậm rạp sát tường. Không có ai, may quá.)", _noop, "")
 		return
+	if _bui_da_di_han():
+		var ve: Array = [
+			"(Lão ấy đi thật rồi. Bị bắt gặp hai lần, chắc chuyển hẳn sang phố khác.)",
+			"(Trống trơn. Chỉ còn mấy tờ giấy báo với cái mùi quen thuộc.)",
+			"(Không còn ai ở đây nữa. Tự nhiên thấy... hơi thiếu thiếu.)",
+		]
+		_say("Tôi (nghĩ thầm)", str(ve[g.rng.randi_range(0, ve.size() - 1)]), _noop, "")
+		return
 	var k: String = "bui_cay2_%d" % g.day
 	var lan: int = int(g.flags.get(k, 0)) + 1
 	g.flags[k] = lan
 	var cau: String = BUI_CAU_CUOI
 	if lan == 1:
-		if not g.flags.has("bui2_da_gap"):
-			g.flags["bui2_da_gap"] = g.day
-			cau = BUI2_CAU_DAU
-		else:
-			var dm: Array = g.flags.get("bui2_mo_da", [])
-			cau = _cau_chua_dung(BUI2_CAU_MO, dm)
-			g.flags["bui2_mo_da"] = dm
+		# bị bắt gặp ở đây là lần cuối: hết hôm nay ông ấy bỏ đi hẳn
+		g.flags["bui2_da_gap"] = g.day
+		cau = BUI2_CAU_DAU
 	elif lan <= 3:
 		var da: Array = g.flags.get(k + "_da", [])
 		cau = _cau_chua_dung(BUI2_CAU_GIUA, da)

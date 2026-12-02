@@ -85,6 +85,12 @@ func _ready() -> void:
 	GameState.day = 17
 	gio(9.0)
 	ngo(m._ngo_bui_cay2, "BUI2 ngay17", 2)
+	GameState.day = 18
+	gio(9.0)
+	await wait(0.3)
+	print("NGAY 18 nguoi1 hien=", m.bui_nguoi.get_parent().visible, " nguoi2 hien=", m.bui_nguoi2.get_parent().visible)
+	ngo(m._ngo_bui_cay2, "BUI2 ngay18", 2)
+	ngo(m._ngo_bui_cay, "BUI1 ngay18", 1)
 	cam_at(b2 + Vector3(4.5, 1.7, 0.3), b2 + Vector3(0, 0.6, 0), 55)
 	await wait(0.4)
 	shot("bui2_ngoai")
