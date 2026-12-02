@@ -101,6 +101,20 @@ def tao_nguoi(name, mac, skin, hair, clothes, brow="eyebrow001", lashes="eyelash
         HS.add_mhclo_asset(P("clothes", c, c + ".mhclo"), bm, asset_type="Clothes", subdiv_levels=0)
     rig = bm.parent
     rig.name = name + "_rig"
+    co = TOC_CO.get(name, 1.0)
+    if hair and co != 1.0:
+        # thu nhỏ khối tóc quanh tâm đầu (tóc xoăn uốn ngắn của các bà từ tóc afro)
+        _upd()
+        hb = rig.data.bones["head"]
+        c = rig.matrix_world @ ((hb.head_local + hb.tail_local) / 2)
+        for o in SC.objects:
+            if o.parent == rig and o.type == 'MESH' and hair in o.name:
+                mw = o.matrix_world
+                mi = mw.inverted()
+                for v in o.data.vertices:
+                    w = mw @ v.co
+                    d = w - c
+                    v.co = mi @ (c + Vector((d.x * co, d.y * co, d.z * co * 0.92)))
     for o in SC.objects:
         if o.parent == rig and o.type == 'MESH' and any(c in o.name for c in clothes if not c.startswith("shoes")):
             _mat_na_quan_ao(rig, o, mac["gender"] < 0.5)
@@ -876,7 +890,8 @@ NHAN_VAT = [
     ("chu_no", 1.0, 0.55, 0.85, 0.55, "middleage_asian_male", "short02", ["male_casualsuit05", "shoes04"], "eyebrow004", "eyelashes01", "chu_no", {"head/head-square": 0.45, "head/head-fat-incr": 0.35}),
     ("chu_tu", 1.0, 0.88, 0.35, 0.47, "old_asian_male", "short01", ["male_worksuit01", "shoes02", "fedora01"], "eyebrow005", "eyelashes01", "chu_tu", {"head/head-age-incr": 0.4}),
     ("bao_ve", 1.0, 0.5, 0.6, 0.55, "middleage_asian_male", "short04", ["male_casualsuit01", "shoes04"], "eyebrow003", "eyelashes01", "bao_ve", {"head/head-square": 0.3}),
-    ("chu_tro", 0.0, 0.84, 0.62, 0.46, "old_asian_female", "bob01", ["female_elegantsuit01", "shoes06"], "eyebrow008", "eyelashes01", "chu_tro", {"head/head-age-incr": 0.45, "head/head-round": 0.3}),
+    ("chu_tro", 0.0, 0.84, 0.62, 0.46, "old_asian_female", "afro01", ["female_casualsuit01", "shoes02"], "eyebrow008", "eyelashes01", "chu_tro", {"head/head-age-incr": 0.45, "head/head-round": 0.3}),
+    ("nguoi_bui", 1.0, 0.55, 0.6, 0.48, "middleage_asian_male", "short04", ["male_casualsuit04", "shoes06"], "eyebrow004", "eyelashes01", "bui", {}),
     ("tran_lot", 1.0, 0.42, 0.45, 0.56, "young_asian_male", "short03", ["male_casualsuit06", "shoes02"], "eyebrow006", "eyelashes01", "pho", {"chin/chin-prominent-incr": 0.3}),
     ("toi", 1.0, 0.4, 0.46, 0.56, "young_asian_male", "short02", ["male_casualsuit03", "shoes04"], "eyebrow002", "eyelashes01", "toi", {}),
     ("pho_nam_1", 1.0, 0.42, 0.4, 0.53, "young_asian_male", "short02", ["male_casualsuit02", "shoes05"], "eyebrow002", "eyelashes01", "pho", {}),
@@ -905,6 +920,8 @@ TEX_NHO = {"pho": 512, "bao_ve": 512}
 # Cộng thêm vào thông số chiều cao MPFB (giống châu Á làm người thấp): nam ~1,63-1,75 m, nữ ~1,55-1,62 m,
 # "toi" ~1,70 m. 1 đơn vị "height" ~ 1,33 m.
 DH = 0.07
+# tỉ lệ thu nhỏ khối tóc theo tên nhân vật
+TOC_CO = {}   # afro01 vốn ôm sát đầu (~0,2 m): để nguyên là tóc xoăn uốn ngắn của bà
 
 CHI = globals().get("CHI_TAO")   # đặt CHI_TAO = ["linh"] để chỉ tạo vài nhân vật
 for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enumerate(NHAN_VAT):
@@ -938,10 +955,14 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
         anim_dung(rig, "buong", cui=0.18)
         anim_dung_noi(rig)
         anim_di_bo(rig)
-    elif kind == "chu_tro":   # bà chủ nhà trọ: lưng hơi còng, tay đan trước bụng
+    elif kind == "chu_tro":   # bà chủ nhà trọ: lưng hơi còng, tay đan trước bụng; ngồi ghế xem tivi
         anim_dung(rig, "dan_truoc", cui=0.12)
         anim_dung_noi(rig)
         anim_di_bo(rig)
+        anim_ngoi_yen(rig)
+    elif kind == "bui":       # người ngồi xổm trong bụi cây
+        anim_ngoi_xom(rig)
+        anim_dung(rig, "buong")
     elif kind == "bao_ve":
         anim_dung(rig, "sau_lung")
         anim_dung_noi(rig)

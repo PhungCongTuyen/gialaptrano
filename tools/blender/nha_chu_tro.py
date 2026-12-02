@@ -45,6 +45,23 @@ M.update({
     "QuanAoTrang": mat("QuanAoTrang", (0.88, 0.88, 0.84), 0.95),
     "DayDien": mat("DayDien", (0.03, 0.03, 0.03), 0.6),
     "BangSo": mat("BangSo", (0.1, 0.25, 0.6), 0.5),
+    "NenToi": mat("NenToi", (0.03, 0.03, 0.03), 0.9),
+    "DaMai": mat("DaMai", (0.62, 0.6, 0.56), 0.45),
+    "TranVoi": mat("TranVoi", (0.82, 0.8, 0.74), 0.9),
+    "VaiDem": mat("VaiDem", (0.55, 0.12, 0.12), 0.95),
+    "SuTrang": mat("SuTrang", (0.9, 0.9, 0.86), 0.25),
+    "ManHinhTV": mat("ManHinhTV", (0.05, 0.06, 0.07), 0.15),
+    "AnhCu": mat("AnhCu", (0.55, 0.5, 0.42), 0.6),
+    "CuaXepMo": mat("CuaXepMo", (0.1, 0.3, 0.24), 0.5, 0.6),
+    "CuaXepDong": mat("CuaXepDong", (0.1, 0.3, 0.24), 0.5, 0.6),
+    "LaLuoiHo": mat("LaLuoiHo", (0.12, 0.3, 0.12), 0.55),
+    "LaVienVang": mat("LaVienVang", (0.55, 0.6, 0.2), 0.55),
+    "LaKimTien": mat("LaKimTien", (0.1, 0.32, 0.08), 0.35),
+    "Dat": mat("Dat", (0.2, 0.13, 0.08), 0.95),
+    "ChauSu": mat("ChauSu", (0.85, 0.83, 0.78), 0.3),
+    "LaBui": mat("LaBui", (0.18, 0.4, 0.15), 0.7),
+    "CanhCay": mat("CanhCay", (0.25, 0.18, 0.12), 0.9),
+    "GiayBao": mat("GiayBao", (0.82, 0.8, 0.72), 0.9),
 })
 
 W = 4.2           # bề ngang mặt tiền
@@ -137,12 +154,79 @@ def cua_chop(p, cx, z0, w, h, y, mo=0.0, phia=1):
         box(p.bm("SatDen"), (hx, y - 0.03, z0 + h - 0.3), (0.03, 0.03, 0.08))
 
 
-def chau_cay(p, x, y, z, r=0.16, cao=0.35, la="La"):
-    rows = lathe(p.bm("ChauDat"), [(0.0, 0.0), (r * 0.75, 0.0), (r, cao * 0.55), (r * 1.08, cao * 0.6), (r * 1.08, cao * 0.66), (0.0, cao * 0.66)], seg=14, cap_top=True)
+def _chau(p, x, y, z, r, cao, su=False):
+    """chậu có miệng loe, vành dày, lớp đất trên mặt"""
+    rows = lathe(p.bm("ChauSu" if su else "ChauDat"), [(0.0, 0.0), (r * 0.7, 0.0), (r * 0.72, 0.02), (r * 0.95, cao * 0.85), (r * 1.08, cao * 0.88),
+                                                       (r * 1.08, cao), (r * 0.98, cao), (r * 0.93, cao * 0.92), (0.0, cao * 0.92)], seg=20)
     _move(rows, (x, y, z))
-    b = p.bm(la, sub=1)
-    for k in range(R.randint(4, 7)):
-        ell(b, (x + R.uniform(-r, r), y + R.uniform(-r, r), z + cao * 0.66 + R.uniform(0.05, 0.25)), (R.uniform(0.08, 0.16), R.uniform(0.08, 0.16), R.uniform(0.07, 0.13)), seg=8, rings=5)
+    cyl(p.bm("Dat"), (x, y, z + cao * 0.9), r * 0.93, 0.02, seg=18)
+
+
+def cay_luoi_ho(p, x, y, z, r=0.15, cao_chau=0.3, n=9):
+    """cây lưỡi hổ: các lá dài thẳng đứng, thon nhọn, hơi xoắn, viền vàng"""
+    _chau(p, x, y, z, r, cao_chau)
+    la = p.bm("LaLuoiHo", solid=0.006)
+    vien = p.bm("LaVienVang", solid=0.004)
+    z0 = z + cao_chau * 0.9
+    for k in range(n):
+        a = k * 2.4 + R.uniform(-0.3, 0.3)
+        d = R.uniform(0.0, r * 0.6)
+        bx, by = x + math.cos(a) * d, y + math.sin(a) * d
+        h = R.uniform(0.45, 0.8)
+        w = R.uniform(0.05, 0.075)
+        nghieng = R.uniform(0.05, 0.25)
+        xoay = a + R.uniform(-0.6, 0.6)
+        seg = 6
+        for i in range(seg):
+            for j, (lst, ww) in enumerate(((la, w), (vien, w * 1.12))):
+                t0, t1 = i / seg, (i + 1) / seg
+                def P(t, s_):
+                    wt = ww * (1 - t ** 1.6) * 0.5 * s_
+                    ox = math.cos(xoay + t * 0.5) * wt
+                    oy = math.sin(xoay + t * 0.5) * wt
+                    return (bx + math.cos(a) * nghieng * t * h + ox, by + math.sin(a) * nghieng * t * h + oy, z0 + h * t)
+                if j == 1:
+                    # viền vàng lùi ra sau một chút
+                    continue
+                quad_uv(lst, [P(t0, -1), P(t0, 1), P(t1, 1), P(t1, -1)])
+        # viền: dải mảnh hai mép
+        for s_ in (-1, 1):
+            pts = []
+            for i in range(seg + 1):
+                t = i / seg
+                wt = w * (1 - t ** 1.6) * 0.5 * s_
+                pts.append((bx + math.cos(a) * nghieng * t * h + math.cos(xoay + t * 0.5) * wt,
+                            by + math.sin(a) * nghieng * t * h + math.sin(xoay + t * 0.5) * wt, z0 + h * t))
+            tb(vien, pts, 0.004, seg=4, caps=False)
+
+
+def cay_kim_tien(p, x, y, z, r=0.17, cao_chau=0.32, n=7):
+    """cây kim tiền: cành cong vươn ra, lá bầu dục bóng mọc đối"""
+    _chau(p, x, y, z, r, cao_chau, su=True)
+    canh = p.bm("LaKimTien")
+    la = p.bm("LaKimTien", solid=0.004)
+    z0 = z + cao_chau * 0.9
+    for k in range(n):
+        a = k * 2 * math.pi / n + R.uniform(-0.3, 0.3)
+        h = R.uniform(0.4, 0.7)
+        ra = R.uniform(0.12, 0.3)
+        pts = [(x + math.cos(a) * ra * t ** 1.5, y + math.sin(a) * ra * t ** 1.5, z0 + h * t) for t in (0, 0.25, 0.5, 0.75, 1.0)]
+        tube(canh, pts, [0.012, 0.011, 0.009, 0.007, 0.005], seg=6)
+        for i in range(2, 9):
+            t = i / 9
+            px, py, pz = (x + math.cos(a) * ra * t ** 1.5, y + math.sin(a) * ra * t ** 1.5, z0 + h * t)
+            for s_ in (-1, 1):
+                b2 = a + s_ * math.pi / 2
+                ll, lw = 0.09 * (1.1 - t * 0.4), 0.04 * (1.1 - t * 0.4)
+                c = (px + math.cos(b2) * ll * 0.55, py + math.sin(b2) * ll * 0.55, pz + 0.01)
+                ell(la, c, (ll * 0.55, lw * 0.5, 0.006), seg=10, rings=4, rot=(0, math.radians(-15), b2))
+
+
+def chau_cay(p, x, y, z, r=0.16, cao=0.35, la="La"):
+    if la == "LaVang":
+        cay_kim_tien(p, x, y, z, r, cao * 0.8)
+    else:
+        cay_luoi_ho(p, x, y, z, r * 0.9, cao * 0.75)
 
 
 def quan_ao(p, x, y, z, rong, dai, mau):
@@ -171,64 +255,159 @@ def nha_chu_tro():
         for zf in (F1, F2):
             box(kem, (x, 0.1, zf - 0.35), (TR + 0.08, 0.4, 0.12))           # mũ trụ mỗi tầng
 
-    # ---------------- TẦNG TRỆT: lòng nhà nhìn qua cửa xếp
-    IN = 4.4                                    # sâu phòng khách nhìn thấy
+    # ---------------- TẦNG TRỆT: phòng khách nhìn qua cửa xếp (sâu 6 m), cầu thang lên tầng ở bên phải
+    IN = 6.4
+    XI = HW - 0.35                               # mặt trong tường hồi
     tt = p.bm("TuongTrong")
-    box(tt, (0, IN + 0.1, 1.7), (W - 0.4, 0.2, 3.4))                        # tường trong cùng
-    box(tt, (-HW + 0.35, IN / 2 + 0.3, 1.7), (0.1, IN, 3.4))
-    box(tt, (HW - 0.35, IN / 2 + 0.3, 1.7), (0.1, IN, 3.4))
-    box(p.bm("XiMang"), (0, IN / 2 + 0.3, 3.35), (W - 0.4, IN, 0.1))         # trần
+    box(tt, (-0.45, IN + 0.1, 1.75), (2.6, 0.2, 3.5))                       # tường sau (trái cửa bếp)
+    box(tt, (1.25, IN + 0.1, 1.75), (1.0, 0.2, 3.5))
+    box(tt, (0.45, IN + 0.1, 2.9), (0.8, 0.2, 1.2))                          # lanh tô cửa bếp
+    quad_uv(p.bm("NenToi"), [(0.05, IN + 0.3, 0.0), (0.85, IN + 0.3, 0.0), (0.85, IN + 0.3, 2.3), (0.05, IN + 0.3, 2.3)])   # bếp tối phía sau
+    box(tt, (-XI - 0.05, IN / 2 + 0.3, 1.75), (0.1, IN, 3.5))
+    box(tt, (XI + 0.05, IN / 2 + 0.3, 1.75), (0.1, IN, 3.5))
+    # trần (chừa lỗ cầu thang bên phải phía sau)
+    trn = p.bm("TranVoi")
+    box(trn, (-0.45, IN / 2 + 0.3, 3.45), (2.6, IN, 0.1))
+    box(trn, (1.3, 2.2, 3.45), (0.9, 3.8, 0.1))
+    phao_trong = p.bm("VuaKem")
+    box(phao_trong, (0, IN / 2 + 0.3, 3.36), (2 * XI, 0.06, 0.08))
     gh = p.bm("GachHoa")
-    quad_uv(gh, [(-HW + 0.3, 0.3, 0.01), (HW - 0.3, 0.3, 0.01), (HW - 0.3, IN + 0.3, 0.01), (-HW + 0.3, IN + 0.3, 0.01)],
-            ((0, 0), ((W - 0.6) / 0.4, 0), ((W - 0.6) / 0.4, IN / 0.4), (0, IN / 0.4)))
-    # bàn thờ treo tường trong cùng: kệ gỗ, hai bóng đèn đỏ, tranh chữ đỏ, bát hương
+    quad_uv(gh, [(-XI, 0.3, 0.01), (XI, 0.3, 0.01), (XI, IN + 0.3, 0.01), (-XI, IN + 0.3, 0.01)],
+            ((0, 0), (2 * XI / 0.4, 0), (2 * XI / 0.4, IN / 0.4), (0, IN / 0.4)))
+    box(p.bm("GoNau"), (-XI + 0.01, IN / 2 + 0.3, 0.06), (0.02, IN, 0.12))   # len chân tường gỗ
+    box(p.bm("GoNau"), (XI - 0.01, 1.4, 0.06), (0.02, 2.2, 0.12))
+
+    # cầu thang bê tông ốp gạch, bậc gỗ, tay vịn gỗ con tiện sắt (21 bậc lên tầng 2)
+    X0, X1 = 0.85, XI
+    n_bac = 20
+    cao = F1 / (n_bac + 1)
+    sau = (IN - 2.55) / n_bac
+    ct_ = p.bm("DaMai")
     go = p.bm("GoNau", bevel=0.006)
-    box(go, (0, IN - 0.1, 1.95), (1.2, 0.4, 0.06))
-    box(go, (-0.55, IN - 0.05, 1.8), (0.06, 0.3, 0.3))
-    box(go, (0.55, IN - 0.05, 1.8), (0.06, 0.3, 0.3))
-    quad_uv(p.bm("TranhDo"), [(-0.3, IN - 0.005, 2.05), (0.3, IN - 0.005, 2.05), (0.3, IN - 0.005, 2.95), (-0.3, IN - 0.005, 2.95)])
-    for sx in (-0.4, 0.4):
-        ell(p.bm("DenDo"), (sx, IN - 0.2, 2.12), (0.05, 0.05, 0.08), seg=10, rings=6)
-    rows = lathe(p.bm("ChauDat"), [(0.0, 0.0), (0.06, 0.0), (0.09, 0.08), (0.09, 0.1), (0.0, 0.1)], seg=12)
-    _move(rows, (0, IN - 0.15, 1.98))
-    # bàn uống trà gỗ + ghế đẩu nhựa, tivi cũ trên kệ, đèn tuýp
-    box(go, (0.4, 2.2, 0.42), (1.0, 0.6, 0.05))
-    for sx in (-0.05, 0.85):
-        for sy in (1.95, 2.45):
-            box(go, (sx, sy, 0.2), (0.05, 0.05, 0.4))
-    for (sx, sy, mm) in ((-0.3, 2.2, "NhuaDo"), (1.1, 2.0, "NhuaXanhDuong")):
-        rows = lathe(p.bm(mm), [(0.0, 0.0), (0.15, 0.0), (0.12, 0.27), (0.14, 0.27), (0.14, 0.3), (0.0, 0.3)], seg=12)
-        _move(rows, (sx, sy, 0))
-    box(p.bm("NhuaTrang"), (0.4, 2.2, 0.48), (0.18, 0.12, 0.06))           # khay ấm chén
-    box(go, (-1.3, 3.4, 0.35), (0.9, 0.45, 0.7))                            # kệ tivi
-    box(p.bm("SatDen"), (-1.3, 3.45, 0.95), (0.7, 0.35, 0.5))               # tivi đời cũ
-    box(p.bm("DenTuyp"), (0, 2.4, 3.27), (1.2, 0.04, 0.04))
+    for k in range(n_bac):
+        y0 = 2.55 + k * sau
+        z = (k + 1) * cao
+        box(ct_, ((X0 + X1) / 2, y0 + sau / 2, z / 2), (X1 - X0, sau, z))          # khối bê tông dưới bậc
+        box(go, ((X0 + X1) / 2, y0 + sau / 2 - 0.01, z + 0.015), (X1 - X0 + 0.02, sau + 0.03, 0.03))   # mặt bậc gỗ
+    tv = p.bm("GoNau", bevel=0.01)
+    tb(tv, [(X0 + 0.03, 2.45, 0.95), (X0 + 0.03, IN - 0.05, F1 + 0.9)], 0.03, seg=8)          # tay vịn
+    box(tv, (X0 + 0.03, 2.47, 0.5), (0.09, 0.09, 1.0))                                      # trụ đầu cầu thang
+    cyl(tv, (X0 + 0.03, 2.47, 1.04), 0.06, 0.08, seg=12, r2=0.03)
+    for k in range(0, n_bac, 2):
+        y0 = 2.55 + k * sau + sau / 2
+        z = (k + 1) * cao
+        tb(p.bm("SatDen"), [(X0 + 0.03, y0, z + 0.03), (X0 + 0.03, y0, z + 0.9)], 0.009, seg=5)
+    # gầm cầu thang: kệ giày dép, thùng gạo, xe đạp mini dựng
+    box(p.bm("GoNau", bevel=0.005), (1.3, 3.3, 0.35), (0.8, 0.32, 0.7))
+    for k in range(4):
+        box(p.bm("NhuaDo" if k % 2 else "NhuaXanhDuong"), (1.0 + k * 0.17, 3.12, 0.05), (0.1, 0.24, 0.04))   # dép tổ ong
+    # bàn thờ thần tài - ông địa ở góc trái sát cửa (tủ nhỏ sơn đỏ, đèn đỏ)
+    bt = p.bm("NhuaDo", bevel=0.006)
+    box(bt, (-XI + 0.25, 0.75, 0.3), (0.45, 0.4, 0.6))
+    box(bt, (-XI + 0.25, 0.75, 0.62), (0.5, 0.44, 0.04))
+    for sx in (-0.12, 0.12):
+        ell(p.bm("DenDo"), (-XI + 0.25 + sx, 0.62, 0.72), (0.035, 0.035, 0.06), seg=10, rings=6)
+    rows = lathe(p.bm("ChauDat"), [(0.0, 0.0), (0.05, 0.0), (0.07, 0.06), (0.07, 0.08), (0.0, 0.08)], seg=12)
+    _move(rows, (-XI + 0.25, 0.75, 0.64))
+
+    # ghế bành gỗ tay vịn của bà (quay về tivi bên phải) - kiểu ghế gỗ trong ảnh tham khảo
+    GHE = (-0.6, 1.55)
+    gx, gy = GHE
+    gw = p.bm("GoNau", bevel=0.008)
+    box(gw, (gx, gy, 0.44), (0.5, 0.5, 0.05))                                  # mặt ngồi
+    for (dx, dy) in ((-0.22, -0.22), (0.22, -0.22), (-0.22, 0.22), (0.22, 0.22)):
+        box(gw, (gx + dx, gy + dy, 0.21), (0.05, 0.05, 0.42))
+    box(gw, (gx - 0.25, gy, 0.75), (0.05, 0.5, 0.65))                          # tựa lưng (phía trái, ngồi nhìn sang phải)
+    for dy in (-0.15, 0.0, 0.15):
+        box(gw, (gx - 0.24, gy + dy, 0.75), (0.03, 0.06, 0.55))
+    for dy in (-0.24, 0.24):
+        tb(gw, [(gx - 0.25, gy + dy, 0.68), (gx + 0.05, gy + dy, 0.68), (gx + 0.22, gy + dy, 0.62), (gx + 0.24, gy + dy, 0.44)], 0.025, seg=6)
+    # đệm ngồi
+    box(p.bm("VaiDem", bevel=0.02), (gx, gy, 0.49), (0.44, 0.44, 0.05))
+    # tủ tivi + tivi màn phẳng cũ (màn hình: vật liệu ManHinhTV, Godot bật / tắt)
+    tvx = XI - 0.25
+    box(p.bm("GoNau", bevel=0.006), (tvx, 1.5, 0.3), (0.45, 1.3, 0.6))
+    for k in (-1, 1):
+        box(p.bm("SatDen"), (tvx - 0.23, 1.5 + k * 0.32, 0.3), (0.01, 0.02, 0.18))
+    box(p.bm("SatDen", bevel=0.008), (tvx + 0.02, 1.5, 0.98), (0.07, 1.0, 0.6))
+    quad_uv(p.bm("ManHinhTV"), [(tvx - 0.016, 1.03, 0.71), (tvx - 0.016, 1.97, 0.71), (tvx - 0.016, 1.97, 1.25), (tvx - 0.016, 1.03, 1.25)])
+    box(p.bm("SatDen"), (tvx + 0.02, 1.5, 0.64), (0.2, 0.3, 0.04))
+    box(p.bm("NhuaTrang"), (tvx, 1.05, 0.64), (0.12, 0.05, 0.03))              # điều khiển
+    # bộ trường kỷ gỗ dọc tường trái + bàn trà, ấm chén, phích nước
+    tk = p.bm("GoNau", bevel=0.008)
+    box(tk, (-XI + 0.3, 3.3, 0.44), (0.55, 1.8, 0.06))
+    box(tk, (-XI + 0.06, 3.3, 0.78), (0.06, 1.8, 0.65))
+    for dy in (-0.85, 0.85):
+        box(tk, (-XI + 0.3, 3.3 + dy, 0.55), (0.55, 0.06, 0.3))
+        for dx in (0.05, 0.52):
+            box(tk, (-XI + dx, 3.3 + dy, 0.21), (0.05, 0.05, 0.42))
+    box(p.bm("VaiDem", bevel=0.02), (-XI + 0.32, 3.3, 0.49), (0.48, 1.65, 0.05))
+    box(tk, (-0.55, 3.3, 0.44), (0.65, 1.0, 0.04))                            # bàn trà
+    for dx in (-0.28, 0.28):
+        for dy in (-0.45, 0.45):
+            box(tk, (-0.55 + dx, 3.3 + dy, 0.21), (0.04, 0.04, 0.42))
+    box(tk, (-0.55, 3.3, 0.12), (0.6, 0.95, 0.02))                            # đợt dưới
+    box(p.bm("NhuaDo", bevel=0.01), (-0.55, 3.2, 0.475), (0.34, 0.24, 0.03))    # khay
+    rows = lathe(p.bm("SuTrang"), [(0.0, 0.0), (0.05, 0.0), (0.07, 0.04), (0.065, 0.08), (0.03, 0.1), (0.02, 0.12), (0.0, 0.12)], seg=14)
+    _move(rows, (-0.6, 3.2, 0.49))
+    for (dx, dy) in ((-0.48, 3.12), (-0.48, 3.28), (-0.68, 3.12), (-0.68, 3.28)):
+        rows = lathe(p.bm("SuTrang"), [(0.0, 0.0), (0.02, 0.0), (0.03, 0.045), (0.0, 0.045)], seg=10)
+        _move(rows, (dx + 0.15, dy, 0.49))
+    rows = lathe(p.bm("NhuaXanhDuong"), [(0.0, 0.0), (0.07, 0.0), (0.07, 0.32), (0.04, 0.36), (0.04, 0.4), (0.0, 0.4)], seg=14)
+    _move(rows, (-0.3, 3.55, 0.46))                                            # phích nước
+    # tủ lạnh nhỏ cạnh cửa bếp, quạt cây, quạt trần, đồng hồ treo, lịch bloc, ảnh gia đình
+    box(p.bm("NhuaTrang", bevel=0.02), (-XI + 0.32, 5.6, 0.75), (0.55, 0.6, 1.5))
+    box(p.bm("SatDen"), (-XI + 0.6, 5.45, 1.0), (0.02, 0.03, 0.3))
+    qc = p.bm("NhuaTrang", bevel=0.005)
+    cyl(qc, (0.15, 2.0, 0.02), 0.16, 0.04, seg=16)
+    tb(qc, [(0.15, 2.0, 0.04), (0.15, 2.0, 1.05)], 0.018, seg=8)
+    cyl(qc, (0.15, 1.92, 1.15), 0.2, 0.12, seg=20, rot=(math.pi / 2, 0, 0))   # lồng quạt
+    for k in range(3):
+        a = k * 2 * math.pi / 3
+        box(p.bm("NhuaXanhDuong"), (0.15 + math.cos(a) * 0.09, 1.9, 1.15 + math.sin(a) * 0.09), (0.16, 0.01, 0.07), rot=(0, -a, 0))
+    tb(p.bm("SatDen"), [(-0.3, 3.0, 3.4), (-0.3, 3.0, 3.1)], 0.012, seg=6)       # quạt trần
+    cyl(p.bm("NhuaTrang"), (-0.3, 3.0, 3.06), 0.1, 0.1, seg=16)
+    for k in range(3):
+        a = k * 2 * math.pi / 3 + 0.4
+        box(p.bm("GoNau"), (-0.3 + math.cos(a) * 0.42, 3.0 + math.sin(a) * 0.42, 3.04), (0.6, 0.11, 0.012), rot=(0, 0, a))
+    cyl(p.bm("GoNau"), (-XI + 0.02, 3.3, 2.15), 0.17, 0.04, seg=24, rot=(0, math.pi / 2, 0))   # đồng hồ treo
+    cyl(p.bm("SuTrang"), (-XI + 0.045, 3.3, 2.15), 0.14, 0.01, seg=24, rot=(0, math.pi / 2, 0))
+    box(p.bm("SatDen"), (-XI + 0.055, 3.3, 2.18), (0.005, 0.01, 0.09))
+    box(p.bm("SatDen"), (-XI + 0.055, 3.33, 2.15), (0.005, 0.07, 0.01))
+    quad_uv(p.bm("TranhDo"), [(-XI + 0.01, 4.25, 1.55), (-XI + 0.01, 4.65, 1.55), (-XI + 0.01, 4.65, 2.15), (-XI + 0.01, 4.25, 2.15)])   # lịch / tranh chữ
+    for k, (yy, zz) in enumerate(((2.55, 1.75), (2.9, 1.8), (2.55, 1.35))):
+        box(p.bm("GoNau"), (-XI + 0.015, yy, zz), (0.02, 0.26, 0.32))
+        quad_uv(p.bm("AnhCu"), [(-XI + 0.03, yy - 0.1, zz - 0.13), (-XI + 0.03, yy + 0.1, zz - 0.13), (-XI + 0.03, yy + 0.1, zz + 0.13), (-XI + 0.03, yy - 0.1, zz + 0.13)])
+    # đèn tuýp tường + bóng tròn trần
+    box(p.bm("DenTuyp"), (-XI + 0.04, 2.2, 2.6), (0.04, 1.2, 0.04))
+    box(p.bm("NhuaTrang"), (-XI + 0.02, 2.2, 2.6), (0.03, 1.25, 0.07))
+    ell(p.bm("DenTuyp"), (0.3, 4.6, 3.32), (0.07, 0.07, 0.07), seg=12, rings=6)
     # bậc cửa
     box(kem, (0, 0.05, 0.06), (W - 2 * TR, 0.5, 0.12))
     # dầm trên cửa
     box(vv, (0, 0.15, 3.25), (W - 2 * TR, 0.3, 0.5))
 
-    # ---------------- cửa xếp sắt sơn xanh, kéo mở một nửa (gom bên trái)
+    # ---------------- cửa xếp sắt sơn xanh: bản đang mở một nửa (CuaXepMo) và bản đóng kín (CuaXepDong);
+    # Godot hiện một trong hai theo giờ (tối 20h bà đóng cửa đi ngủ)
     sx_ = p.bm("SatXanh")
     xL, xR = -HW + TR, HW - TR
     box(sx_, (0, 0.33, 3.0), (xR - xL, 0.06, 0.05))                          # ray trên
     box(sx_, (0, 0.33, 0.13), (xR - xL, 0.06, 0.03))                          # ray dưới
-    x_mo = -0.35                                                              # mép cửa xếp đang kéo tới
-    nan = 12
-    for k in range(nan + 1):
-        x = xL + (x_mo - xL) * k / nan
-        box(sx_, (x, 0.33, 1.56), (0.02, 0.04, 2.86))
-        if k < nan:
-            xn = xL + (x_mo - xL) * (k + 1) / nan
-            for zz in (0.5, 1.3, 2.1):
-                # thanh chéo hình thoi
-                d = Vector((xn - x, 0, 0.7))
-                L = d.length
-                ang = math.atan2(d.z, d.x)
-                box(sx_, ((x + xn) / 2, 0.33, zz + 0.35), (L, 0.015, 0.02), rot=(0, -ang, 0))
-                box(sx_, ((x + xn) / 2, 0.33, zz + 0.35), (L, 0.015, 0.02), rot=(0, ang, 0))
-    # tay nắm + ổ khoá treo
-    box(p.bm("SatDen"), (x_mo + 0.05, 0.3, 1.1), (0.04, 0.05, 0.18))
+    for ten_mat, x_mo, nan in (("CuaXepMo", -0.35, 12), ("CuaXepDong", xR, 26)):
+        cx_ = p.bm(ten_mat)
+        for k in range(nan + 1):
+            x = xL + (x_mo - xL) * k / nan
+            box(cx_, (x, 0.33, 1.56), (0.02, 0.04, 2.86))
+            if k < nan:
+                xn = xL + (x_mo - xL) * (k + 1) / nan
+                for zz in (0.5, 1.3, 2.1):
+                    d = Vector((xn - x, 0, 0.7))
+                    L = d.length
+                    ang = math.atan2(d.z, d.x)
+                    box(cx_, ((x + xn) / 2, 0.33, zz + 0.35), (L, 0.015, 0.02), rot=(0, -ang, 0))
+                    box(cx_, ((x + xn) / 2, 0.33, zz + 0.35), (L, 0.015, 0.02), rot=(0, ang, 0))
+        box(cx_, (x_mo - 0.04 if x_mo > 0 else x_mo + 0.05, 0.3, 1.1), (0.04, 0.05, 0.18))   # tay nắm
+    box(p.bm("CuaXepDong"), (-0.2, 0.28, 1.1), (0.08, 0.04, 0.1))                           # ổ khoá treo khi đóng
 
     # ---------------- bạt sọc che nắng + khung sắt, diềm lượn sóng
     bat = p.bm("BatSoc", solid=0.01)
@@ -387,5 +566,37 @@ def nha_chu_tro():
     done(p)
 
 
+def bui_cay():
+    """bụi cây um tùm (khoảng trống cạnh nhà bà chủ trọ): 3 khối lá bằng các tấm lá trong suốt, cành, rác giấy"""
+    p = Prop("bui_cay")
+    la = p.bm("LaBui")
+    for (cx, cy, cz, rx, ry, rz, n) in ((0.0, 0.0, 0.75, 0.75, 0.6, 0.7, 120), (-0.55, 0.15, 0.55, 0.5, 0.45, 0.5, 70),
+                                         (0.5, -0.1, 0.6, 0.55, 0.5, 0.55, 80), (0.1, 0.25, 1.25, 0.45, 0.4, 0.4, 50)):
+        for k in range(n):
+            u = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() * (R.random() ** 0.4)
+            c = Vector((cx + u.x * rx, cy + u.y * ry, cz + u.z * rz))
+            sz = R.uniform(0.28, 0.45)
+            rot = Euler((R.uniform(0, 3.14), R.uniform(0, 3.14), R.uniform(0, 3.14)))
+            Mr = rot.to_matrix()
+            pts = [c + Mr @ Vector(v) * sz for v in ((-0.5, 0, -0.5), (0.5, 0, -0.5), (0.5, 0, 0.5), (-0.5, 0, 0.5))]
+            quad_uv(la, [tuple(v) for v in pts])
+    cc = p.bm("CanhCay")
+    for k in range(9):
+        a = R.uniform(0, 6.28)
+        tube(cc, [(R.uniform(-0.2, 0.2), R.uniform(-0.15, 0.15), 0.0), (math.cos(a) * 0.3, math.sin(a) * 0.25, 0.5), (math.cos(a) * 0.55, math.sin(a) * 0.45, 0.95)],
+             [0.035, 0.022, 0.01], seg=6)
+    gb = p.bm("GiayBao", solid=0.002)
+    for k in range(3):
+        x, y = R.uniform(-0.9, 0.9), R.uniform(-0.75, -0.4)
+        a = R.uniform(0, 3)
+        quad_uv(gb, [(x + math.cos(a) * 0.15 - math.sin(a) * 0.1, y + math.sin(a) * 0.15 + math.cos(a) * 0.1, 0.01),
+                     (x - math.cos(a) * 0.15 - math.sin(a) * 0.1, y - math.sin(a) * 0.15 + math.cos(a) * 0.1, 0.01),
+                     (x - math.cos(a) * 0.15 + math.sin(a) * 0.1, y - math.sin(a) * 0.15 - math.cos(a) * 0.1, 0.012),
+                     (x + math.cos(a) * 0.15 + math.sin(a) * 0.1, y + math.sin(a) * 0.15 - math.cos(a) * 0.1, 0.012)])
+        ell(gb, (x + 0.25, y + 0.1, 0.04), (0.05, 0.04, 0.035), seg=8, rings=5)    # giấy vo viên
+    done(p)
+
+
 nha_chu_tro()
+bui_cay()
 result = {"log": LOG}

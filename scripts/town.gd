@@ -329,7 +329,19 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 	for node in n.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	return {"root": root, "local": Vector3(cx, 0, D / 2.0), "width": hw}
+	# đèn trong nhà (bật buổi tối khi chưa đóng cửa)
+	var den: OmniLight3D = OmniLight3D.new()
+	den.position = Vector3(-0.2, 2.9, -2.8)
+	den.light_color = Color(1.0, 0.93, 0.8)
+	den.light_energy = 1.4
+	den.omni_range = 5.5
+	den.shadow_enabled = false
+	den.visible = false
+	n.add_child(den)
+	n.set_meta("den", den)
+	# Toạ độ từ tools/blender/nha_chu_tro.py (Blender (x, y, z) -> Godot (x, z, -y)): ghế bà, màn hình tivi
+	return {"root": root, "local": Vector3(cx, 0, D / 2.0), "width": hw, "node": n,
+		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.48, 0.98, -1.5), "cua": Vector3(0.0, 1.3, -0.18)}
 
 
 const NHA_TEX: String = "res://textures/nha_chu_tro/"
@@ -355,7 +367,7 @@ func _nha_fix(n: Node) -> void:
 func _nha_mat(nm: String, goc: Material) -> Material:
 	var t: StandardMaterial3D = null
 	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
-		"TuongTrong": ["vua_vang", 2.0, 0.9]}
+		"TuongTrong": ["xi_mang", 2.5, 0.9], "TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
 	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE]}
 	if tri.has(nm):
 		var e: Array = tri[nm]
@@ -370,7 +382,11 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 			t.roughness_texture = load(NHA_TEX + "vua_vang_rough.png")
 			t.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		if nm == "TuongTrong":
-			t.albedo_color = Color(0.62, 0.6, 0.55)   # trong nhà tối hơn
+			t.albedo_color = Color(1.5, 1.38, 1.05)   # tường trong nhà quét vôi vàng nhạt, sạch hơn mặt ngoài
+		if nm == "DaMai":
+			t.albedo_color = Color(1.15, 1.12, 1.08)   # bậc đá mài
+		if nm == "TranVoi":
+			t.albedo_color = Color(1.3, 1.3, 1.25)
 		if nm == "SonXanhGo":
 			t.cull_mode = BaseMaterial3D.CULL_DISABLED
 	elif uvt.has(nm):
@@ -394,6 +410,21 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		t.albedo_color = Color(0.1, 0.12, 0.13)
 		t.roughness = 0.06
 		t.metallic_specular = 0.8
+	elif nm == "LaBui":
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load(NHA_TEX + "la_bui.png")
+		t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		t.alpha_scissor_threshold = 0.45
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		t.roughness = 0.75
+		t.backlight_enabled = true
+		t.backlight = Color(0.25, 0.35, 0.12)
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm in ["LaLuoiHo", "LaVienVang", "LaKimTien"]:
+		t = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else StandardMaterial3D.new()
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		t.backlight_enabled = true
+		t.backlight = Color(0.15, 0.25, 0.08)
 	elif nm.begins_with("QuanAo"):
 		var q: StandardMaterial3D = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else StandardMaterial3D.new()
 		q.cull_mode = BaseMaterial3D.CULL_DISABLED

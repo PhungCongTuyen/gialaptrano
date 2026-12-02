@@ -144,5 +144,32 @@ def lich_ban_tho():
     _save(np.asarray(im).astype(float) / 255.0, "tranh_do.png")
 
 
-vua_vang(); xi_mang(); son_xanh_go(); bat_soc(); gach_hoa(); bien_cho_thue(); lich_ban_tho()
+def la_bui():
+    """chùm lá bụi cây (RGBA, nền trong suốt): nhiều lá hình giọt nước xoay ngẫu nhiên, gân giữa, đậm nhạt khác nhau"""
+    import math
+    N = 512
+    im = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for k in range(70):
+        cx, cy = rng.uniform(60, N - 60), rng.uniform(60, N - 60)
+        L = rng.uniform(55, 95)
+        W = L * rng.uniform(0.32, 0.45)
+        a = rng.uniform(0, 2 * math.pi)
+        g = rng.uniform(0.55, 1.0)
+        col = (int(40 * g + rng.uniform(-8, 8)), int(105 * g + rng.uniform(-15, 15)), int(35 * g), 255)
+        pts = []
+        for t in np.linspace(0, 1, 18):
+            w = W * math.sin(math.pi * t) * (1 - 0.35 * t)
+            pts.append((t * L - L / 2, w / 2))
+        for t in np.linspace(1, 0, 18):
+            w = W * math.sin(math.pi * t) * (1 - 0.35 * t)
+            pts.append((t * L - L / 2, -w / 2))
+        ca, sa = math.cos(a), math.sin(a)
+        P = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts]
+        d.polygon(P, fill=col)
+        d.line([(cx - L / 2 * ca, cy - L / 2 * sa), (cx + L / 2 * ca, cy + L / 2 * sa)], fill=(int(col[0] * 1.4), int(col[1] * 1.25), int(col[2] * 1.2), 255), width=2)
+    im.save(os.path.join(OUT, "la_bui.png"))
+
+
+vua_vang(); xi_mang(); la_bui(); son_xanh_go(); bat_soc(); gach_hoa(); bien_cho_thue(); lich_ban_tho()
 print("xong", sorted(os.listdir(OUT)))

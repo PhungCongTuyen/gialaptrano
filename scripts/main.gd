@@ -38,6 +38,9 @@ var linh: Node3D
 ## Đồng hồ chỉ chạy khi đã vào game thật (sau intro và mở đầu ngày 1)
 var game_live: bool = false
 var guong_pt: Node3D = null   # gương trong phòng trọ
+var nha_ba: Dictionary = {}    # nhà bà chủ trọ (town._nha_model): node, ghế, tivi, cửa
+var bui_cay_node: Node3D = null
+var bui_nguoi: Node3D = null
 var wives: Array = []        # mô hình vợ trong phòng trọ và nhà mới
 var creditor_npc: Node3D     # chủ nợ đứng trước cửa (ngày 1)
 var site_gate: StaticBody3D  # cổng khóa khu công trường
@@ -582,6 +585,8 @@ func _map_building(b: Dictionary) -> void:
 		# nhà bà chủ trọ ngay bên trái: chỗ bà đứng trước cửa
 		var tl: Vector3 = info["trai"]["local"]
 		door_spots["nha_chu_tro"] = {"pos": root.to_global(Vector3(tl.x, 1.0, tl.z + 1.1)), "yaw": yaw + PI}
+		nha_ba = info["trai"]
+		_dung_bui_cay(root, tl + Vector3(-float(nha_ba["width"]) / 2.0 - 0.85, 0, -0.9))
 
 
 func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
@@ -961,6 +966,8 @@ func _gan_than_nguoi_choi() -> void:
 	player.gan_than(nhin, bong)
 	if guong_pt != null:
 		guong_pt.nguon = player.cam
+	if bui_nguoi != null:
+		_npc_nhin(bui_nguoi, true)
 
 
 ## Hoạt ảnh đi / đứng cho người ngoài phố (MPFB thì đổi clip, người khối cũ thì vung tay chân).
@@ -1398,7 +1405,7 @@ func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: Stri
 				var c: BaseMaterial3D = (m as BaseMaterial3D).duplicate()
 				c.vertex_color_use_as_albedo = false   # màu đỉnh chỉ dùng làm mặt nạ quần áo
 				var hair: bool = false
-				for h in ["short0", "long0", "bob0", "ponytail0", "braid0"]:
+				for h in ["short0", "long0", "bob0", "ponytail0", "braid0", "afro0"]:
 					if nm.find(h) >= 0:
 						hair = true
 				if nm.ends_with(".body"):
@@ -1446,7 +1453,7 @@ func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: Stri
 
 
 func _la_toc(nm: String) -> bool:
-	for h in ["short0", "long0", "bob0", "ponytail0", "braid0"]:
+	for h in ["short0", "long0", "bob0", "ponytail0", "braid0", "afro0"]:
 		if nm.find(h) >= 0:
 			return true
 	return false
@@ -1472,6 +1479,12 @@ func _ao_mat(src: BaseMaterial3D, tp: Dictionary, who: String) -> ShaderMaterial
 			sm.set_shader_parameter(part + "_mau", v[0])
 			if part == "ao":
 				sm.set_shader_parameter("chi_tiet", v[1])
+	if tp.has("hoa"):
+		# áo hoa nhí: [màu hoa, mức phủ, mật độ]
+		var hv: Array = tp["hoa"]
+		sm.set_shader_parameter("hoa_mau", hv[0])
+		sm.set_shader_parameter("hoa_van", float(hv[1]))
+		sm.set_shader_parameter("hoa_mat", float(hv[2]) if hv.size() > 2 else 34.0)
 	_vp_cache[key] = sm
 	return sm
 
@@ -2228,6 +2241,7 @@ func _update_world() -> void:
 		_mark(linh_npc, "linh", "Nói chuyện với Linh")
 	_set_active(linh_npc, g.day == 31 and g.hour() >= 7 and g.hour() < 22 and not g.flags.has("story_31"))
 	_cap_nhat_cu_dan(g.hour())
+	_cap_nhat_nha_ba(g.hour())
 	if g.minutes >= float(g.STREET_CLOSE):
 		var key: String = "robbers_night_%d" % g.day
 		if robbers.is_empty() and not g.flags.has(key):
@@ -2314,11 +2328,188 @@ func _nap_cu_dan() -> void:
 func _cu_dan_luc(h: int) -> Dictionary:
 	var out: Dictionary = {}
 	for c in cu_dan:
+		if str(c["id"]) == "nam":
+			var l: Array = _lich_ba_nam(h)
+			if not l.is_empty():
+				out["nam"] = l
+			continue
 		for e in c["lich"]:
 			if h >= int(e[0]) and h < int(e[1]):
 				out[str(c["id"])] = [str(e[2]), str(e[3]) if (e as Array).size() > 3 else ""]
 				break
 	return out
+
+
+## Còn mấy ngày nữa tới ngày đóng tiền nhà (0..2), -1 nếu chưa tới gần; đang nợ tiền nhà thì coi như 0.
+func _gan_ngay_tien_nha() -> int:
+	var g = GameState
+	if g.rent_owed > 0:
+		return 0
+	for d in g.RENT_DAYS:
+		var con: int = int(d) - g.day
+		if con >= 0 and con <= 2:
+			return con
+	return -1
+
+
+## Bà Năm: ngày thường ngồi ghế trong nhà xem tivi (9-10h đi chợ); gần ngày đóng tiền nhà thì ra đứng
+## trước cửa chờ; 20h đóng cửa đi ngủ, 6h mới mở cửa.
+func _lich_ba_nam(h: int) -> Array:
+	if h < 6 or h >= 20 or nha_ba.is_empty():
+		return []
+	if _gan_ngay_tien_nha() >= 0 and h >= 7:
+		return ["ban", "nha_chu_tro"]
+	if h == 9:
+		return ["di", ""]
+	return ["o_nha", "nha_chu_tro"]
+
+
+## Cửa xếp, tivi, đèn nhà bà theo giờ: mở 6h-20h; tivi bật khi bà ngồi trong nhà; đèn bật khi trời tối.
+func _cap_nhat_nha_ba(h: int) -> void:
+	if nha_ba.is_empty():
+		return
+	var n: Node3D = nha_ba["node"]
+	var mo: bool = h >= 6 and h < 20
+	var lich: Array = _lich_ba_nam(h)
+	var xem_tv: bool = not lich.is_empty() and lich[0] == "o_nha"
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(i)
+			var nm: String = m.resource_name if m != null else ""
+			if nm == "CuaXepMo" or nm == "CuaXepDong":
+				# cả nhà là một lưới nhiều bề mặt: ẩn / hiện từng bề mặt bằng vật liệu
+				var hien: bool = mo if nm == "CuaXepMo" else not mo
+				mi.set_surface_override_material(i, _cua_xep_mat() if hien else _mat_an())
+			elif nm == "ManHinhTV":
+				mi.set_surface_override_material(i, _tv_mat(xem_tv))
+			elif nm == "DenTuyp":
+				var dm: StandardMaterial3D = StandardMaterial3D.new()
+				var bat: bool = mo and (h >= 17 or h < 7)
+				dm.albedo_color = Color(0.92, 0.96, 1.0) if bat else Color(0.6, 0.6, 0.6)
+				dm.emission_enabled = bat
+				dm.emission = Color(0.92, 0.96, 1.0)
+				dm.emission_energy_multiplier = 4.0
+				mi.set_surface_override_material(i, dm)
+	var den: OmniLight3D = n.get_meta("den")
+	den.visible = mo and (h >= 17 or h < 7)
+
+
+var _tv_cache: Dictionary = {}
+var _mat_an_c: ShaderMaterial = null
+var _cua_xep_c: StandardMaterial3D = null
+
+
+## Vật liệu "không vẽ" (bỏ hết điểm ảnh) để ẩn một bề mặt trong lưới gộp.
+func _mat_an() -> ShaderMaterial:
+	if _mat_an_c == null:
+		_mat_an_c = ShaderMaterial.new()
+		var sh: Shader = Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled;\nvoid fragment() { discard; }\n"
+		_mat_an_c.shader = sh
+	return _mat_an_c
+
+
+func _cua_xep_mat() -> StandardMaterial3D:
+	if _cua_xep_c == null:
+		_cua_xep_c = StandardMaterial3D.new()
+		_cua_xep_c.albedo_color = Color(0.1, 0.3, 0.24)
+		_cua_xep_c.roughness = 0.5
+		_cua_xep_c.metallic = 0.6
+	return _cua_xep_c
+
+
+## Màn hình tivi: bật thì sáng nhấp nháy đổi màu như đang chiếu phim; tắt thì đen bóng.
+func _tv_mat(bat: bool) -> Material:
+	if _tv_cache.has(bat):
+		return _tv_cache[bat]
+	var m: Material
+	if bat:
+		var sm: ShaderMaterial = ShaderMaterial.new()
+		var sh: Shader = Shader.new()
+		sh.code = """shader_type spatial;
+render_mode unshaded;
+void fragment() {
+	float t = floor(TIME * 1.3);
+	vec3 c1 = vec3(0.35 + 0.3 * fract(sin(t * 12.9) * 437.5), 0.45 + 0.3 * fract(sin(t * 7.3) * 921.1), 0.6 + 0.3 * fract(sin(t * 3.1) * 517.3));
+	float g = 0.75 + 0.25 * sin(UV.y * 3.0 + TIME * 0.7) * fract(sin(t * 5.7) * 91.3);
+	float vach = 0.9 + 0.1 * sin(UV.y * 400.0);
+	ALBEDO = c1 * g * vach * 1.6;
+}
+"""
+		sm.shader = sh
+		m = sm
+	else:
+		var sd: StandardMaterial3D = StandardMaterial3D.new()
+		sd.albedo_color = Color(0.03, 0.035, 0.04)
+		sd.roughness = 0.08
+		m = sd
+	_tv_cache[bat] = m
+	return m
+
+
+## Bụi cây um tùm ở khoảng trống cạnh nhà bà; trong bụi có một ông đang ngồi ỉa bậy.
+func _dung_bui_cay(root: Node3D, local: Vector3) -> void:
+	var path: String = "res://models/nha/bui_cay.glb"
+	if not ResourceLoader.exists(path):
+		return
+	var b: Node3D = (load(path) as PackedScene).instantiate()
+	b.position = local
+	root.add_child(b)
+	town._nha_fix(b)
+	bui_cay_node = b
+	# người ngồi xổm khuất sau bụi (quay mặt ra phố, chỉ thấy đầu khi ngó vào)
+	if ResourceLoader.exists(NGUOI + "nguoi_bui.glb"):
+		var ng: Node3D = Node3D.new()
+		ng.position = local + Vector3(0.25, 0, -0.7)
+		root.add_child(ng)
+		bui_nguoi = _npc(ng, "nguoi_bui", Vector3.ZERO, PI, "ngoi_xom")   # nhìn theo mình: bật khi đã có người chơi
+	var sb: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(1.7, 1.4, 1.3)
+	cs.shape = bs
+	cs.position = Vector3(0, 0.7, 0)
+	sb.add_child(cs)
+	sb.position = local
+	root.add_child(sb)
+	_mark(sb, "bui_cay", "Ngó vào bụi cây")
+
+
+const BUI_CAU_DAU: String = "Biến mẹ mày đi, đang ỉa bậy cứ ngó cái gì!"
+const BUI_CAU_CUOI: String = "Thôi đi đi tao xin mày đấy."
+const BUI_CAU_GIUA: Array = [
+	"Sáng ăn cháo lòng đầu ngõ đau bụng, đã chui vào đây rồi còn gặp mày.",
+	"Nhà vệ sinh công cộng thu năm nghìn, tao tiếc tiền thì sao? Đi ra!",
+	"Mày có giấy không? Không có thì đứng xa ra, ngửi gì mà ngửi.",
+	"Tao nhịn từ đầu phố đến đây đấy, chạy không kịp về nhà, hiểu chưa?",
+	"Đừng có quay video đấy nhé, tao mà lên mạng là tao tìm mày.",
+	"Muỗi đốt sưng hết mông rồi, mày còn đứng đấy hóng chuyện à?",
+]
+
+
+## Ngó vào bụi cây: câu đầu tiên trong ngày luôn là bị đuổi; lần 2, 3 mỗi lần một câu khác;
+## từ lần 4 trở đi chỉ một câu.
+func _ngo_bui_cay() -> void:
+	var g = GameState
+	var k: String = "bui_cay_%d" % g.day
+	var lan: int = int(g.flags.get(k, 0)) + 1
+	g.flags[k] = lan
+	var cau: String = BUI_CAU_CUOI
+	if lan == 1:
+		cau = BUI_CAU_DAU
+	elif lan <= 3:
+		var da: Array = g.flags.get(k + "_da", [])
+		var con: Array = []
+		for c in BUI_CAU_GIUA:
+			if not da.has(c):
+				con.append(c)
+		if con.is_empty():
+			con = BUI_CAU_GIUA.duplicate()
+		cau = str(con[g.rng.randi_range(0, con.size() - 1)])
+		da.append(cau)
+		g.flags[k + "_da"] = da
+	_say("Người trong bụi cây", cau, _noop, "")
 
 
 ## Đồng bộ người ngoài phố với lịch: người hết giờ thì đi khuất rồi mới biến mất, người mới tới xuất hiện
@@ -2359,6 +2550,8 @@ func _cap_nhat_cu_dan(h: int) -> void:
 			var parts: PackedStringArray = (e as String).split(":")
 			if parts[1] == "ban":
 				_spawn_ban_hang(_cu_dan_by_id[parts[0]], parts[2])
+			elif parts[1] == "o_nha":
+				_spawn_o_nha(_cu_dan_by_id[parts[0]])
 			else:
 				if not theo_noi.has(parts[2]):
 					theo_noi[parts[2]] = []
@@ -2383,6 +2576,10 @@ func _make_cu_dan(pos: Vector3, c: Dictionary) -> StaticBody3D:
 		var ao: Array = c.get("ao", [0.8, 0.8, 0.8])
 		var qu: Array = c.get("quan", [0.2, 0.2, 0.2])
 		var tp: Dictionary = {"ao": [Color(ao[0], ao[1], ao[2]), 0.25], "quan": [Color(qu[0], qu[1], qu[2]), 0.3]}
+		if c.has("hoa"):
+			var hv: Array = c["hoa"]
+			tp["hoa"] = [Color(hv[0][0], hv[0][1], hv[0][2]), float(hv[1]), float(hv[2])]
+			tp["ao"][1] = 0.02   # áo hoa: ít giữ hoa văn gốc của áo (logo) để chỉ thấy hoa nhí
 		_gan_nguoi(b, model, 0.0, "dung", tp, "cd_" + str(c["id"]))
 		street_items.remove_child(b)
 	else:
@@ -2460,6 +2657,39 @@ func _spawn_nhom_cu_dan(ids: Array, noi: String) -> void:
 		_walk_anim(n, false)
 		members.append(n)
 	groups.append(members)
+
+
+## Bà Năm ngồi ghế bành trong nhà xem tivi; bấm E ở cửa xếp để nói chuyện với bà.
+func _spawn_o_nha(c: Dictionary) -> void:
+	if nha_ba.is_empty():
+		return
+	var h: Node3D = nha_ba["node"]
+	var pos: Vector3 = h.to_global(nha_ba["ghe"])
+	var n: StaticBody3D = _make_cu_dan(pos, c)
+	var dv: Vector3 = h.to_global(nha_ba["tv"]) - pos
+	n.rotation.y = atan2(-dv.x, -dv.z)
+	n.set_meta("in_group", false)
+	n.set_meta("idle_anim", "ngoi_yen")
+	n.set_meta("ngoi", true)
+	_walk_anim(n, false)
+	if n.has_meta("interact"):
+		n.remove_meta("interact")
+	# vùng bấm ở cửa xếp (thân bà nằm sau tường va chạm của nhà nên tia nhìn không chạm tới)
+	var px: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(3.2, 2.6, 0.12)
+	cs.shape = bs
+	px.add_child(cs)
+	n.add_child(px)
+	px.global_transform = Transform3D(h.global_transform.basis, h.to_global(nha_ba["cua"]))
+	for k in ["cu_dan", "npc_name", "npc_role", "npc"]:
+		if n.has_meta(k):
+			px.set_meta(k, n.get_meta(k))
+	px.set_meta("in_group", false)
+	px.set_meta("ngoi", true)
+	_mark(px, "npc", "Gọi Bà Năm (chủ nhà trọ)")
+	groups.append([n])
 
 
 ## Người bán hàng: đứng cạnh hàng / cửa quán, quay mặt ra đường.
@@ -3752,6 +3982,8 @@ func _on_interact(t: Node) -> void:
 			_linh_scene()
 		"npc":
 			_talk_npc(t)
+		"bui_cay":
+			_ngo_bui_cay()
 		"jewelry_shop":
 			_menu_jewelry("")
 		"site_gate":
@@ -4064,10 +4296,11 @@ func _talk_npc(t: Node) -> void:
 		var lines: Dictionary = g.data.get("npc_lines", {})
 		var pool: Array = lines.get("general", [])
 		text = str(pool.pick_random()) if pool.size() > 0 else "Chào cậu."
-	if t is Node3D:
+	if t is Node3D and not t.has_meta("ngoi"):
 		var to_p: Vector3 = player.global_position - (t as Node3D).global_position
 		(t as Node3D).rotation.y = atan2(-to_p.x, -to_p.z)
 		_walk_anim(t as Node3D, false)
+	if t is Node3D:
 		if t.has_meta("npc"):
 			_npc_nhin(t.get_meta("npc"), true)
 		for wk in walkers:
@@ -4085,6 +4318,16 @@ func _cau_cu_dan(c: Dictionary, trong_nhom: bool) -> String:
 	if not g.flags.has(k + "_gap"):
 		g.flags[k + "_gap"] = true
 		return str(c["gioi_thieu"])
+	if id == "nam":
+		var con: int = _gan_ngay_tien_nha()
+		if con >= 0 and not g.flags.has(k + "_tien_%d" % g.day):
+			g.flags[k + "_tien_%d" % g.day] = true
+			var gia: String = g.fmt_money(g.RENT_NEW if g.new_house else g.RENT_OLD)
+			if g.rent_owed > 0:
+				return "Cháu còn nợ bà %s tiền nhà đấy. Bà thương cháu, nhưng bà già rồi cũng phải sống, cháu ạ." % g.fmt_money(g.rent_owed)
+			if con == 0:
+				return "Hôm nay là ngày đóng tiền nhà rồi đấy cháu. %s, tối nay bà trừ luôn nhé." % gia
+			return "Còn %d ngày nữa là đóng tiền nhà đấy cháu, %s. Nhớ chuẩn bị cho bà nhé." % [con, gia]
 	if g.danger >= 50 and str(c.get("nguy_hiem", "")) != "" and not g.flags.has(k + "_nh_%d" % g.day):
 		g.flags[k + "_nh_%d" % g.day] = true
 		return str(c["nguy_hiem"])

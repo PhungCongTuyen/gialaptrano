@@ -1054,7 +1054,7 @@ func gan_than(nhin: Node3D, bong: Node3D) -> void:
 		for i in mi.mesh.get_surface_count():
 			var m: Material = mi.mesh.surface_get_material(i)
 			var nm: String = m.resource_name if m != null else ""
-			for k in ["short0", "long0", "bob0", "ponytail", "braid", "eyebrow", "eyelash", "low-poly", "teeth", "tongue", "fedora"]:
+			for k in ["short0", "long0", "bob0", "ponytail", "braid", "afro0", "eyebrow", "eyelash", "low-poly", "teeth", "tongue", "fedora"]:
 				if nm.find(k) >= 0:
 					an = true
 		if an or mi.mesh.get_aabb().size.length() < 0.05:

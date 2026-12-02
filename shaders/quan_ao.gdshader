@@ -12,6 +12,29 @@ uniform vec3 ao_mau : source_color = vec3(0.9);
 uniform vec3 quan_mau : source_color = vec3(0.1);
 uniform float chi_tiet = 0.35;                      // giữ lại bao nhiêu hoa văn gốc khi phủ màu trơn
 uniform float do_nham = 0.82;
+uniform float hoa_van = 0.0;                        // áo hoa nhí (0 = không): mức phủ hoa văn trên phần áo
+uniform vec3 hoa_mau : source_color = vec3(0.5, 0.15, 0.2);
+uniform float hoa_mat = 34.0;                       // số ô hoa theo UV
+
+float hash21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// hoa nhí 5 cánh rải lệch theo ô, có lá nhỏ
+float hoa_nhi(vec2 uv) {
+	vec2 g = uv * hoa_mat;
+	vec2 id = floor(g);
+	vec2 f = fract(g) - 0.5;
+	f += (vec2(hash21(id), hash21(id + 7.3)) - 0.5) * 0.35;
+	float a = atan(f.y, f.x) + hash21(id + 3.1) * 6.28;
+	float r = length(f);
+	float canh = 0.2 + 0.07 * cos(a * 5.0);
+	float hoa = smoothstep(canh, canh - 0.04, r) * (1.0 - smoothstep(0.03, 0.05, r) * 0.0);
+	float tam = smoothstep(0.06, 0.04, r);
+	vec2 lf = f - vec2(0.24, -0.18);
+	float la = smoothstep(0.09, 0.06, length(lf * vec2(1.0, 2.2)));
+	return clamp(hoa * 0.9 + la * 0.55 - tam * 0.4, 0.0, 1.0);
+}
 
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -43,6 +66,10 @@ void fragment() {
 	float detail = clamp(mix(1.0, l / la, chi_tiet), 0.55, 1.35);
 	vec3 solid = mix(quan_mau, ao_mau, m) * detail;
 	ALBEDO = mix(c, solid, p.w);
+	if (hoa_van > 0.0) {
+		float h = hoa_nhi(UV) * m * hoa_van;
+		ALBEDO = mix(ALBEDO, hoa_mau * detail, h);
+	}
 	ROUGHNESS = do_nham;
 	SPECULAR = 0.3;
 	if (co_normal) {
