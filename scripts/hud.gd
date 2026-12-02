@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UIS = preload("res://scripts/ui_style.gd")
 ## Giao diện: chỉ số, nhật ký, gợi ý tương tác và bảng menu lựa chọn.
 ## Toàn bộ UI được dựng bằng code nên không cần chỉnh scene.
 
@@ -48,6 +49,9 @@ var bottom_box: VBoxContainer
 var skip_label: Label
 var fade_rect: ColorRect
 var day_card: Label
+var day_box: VBoxContainer
+var day_sub: Label
+var day_sub2: Label
 var fading: bool = false
 var voice_player: AudioStreamPlayer
 var vi_voice: String = ""
@@ -73,8 +77,7 @@ func _ready() -> void:
 func _make_label(font_size: int) -> Label:
 	var l: Label = Label.new()
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
-	l.add_theme_constant_override("outline_size", 4)
+	UIS.bong_mem(l, 0.6, 3)
 	return l
 
 
@@ -85,9 +88,9 @@ func _build() -> void:
 	add_child(root)
 
 	# Góc trên trái: chỉ "NGÀY n" + gạch nhấn
-	stats_label = _make_label(26)
+	stats_label = _make_label(24)
 	stats_label.position = Vector2(26, 18)
-	stats_label.add_theme_constant_override("outline_size", 5)
+	stats_label.add_theme_font_override("font", Settings.font(600, 2))
 	root.add_child(stats_label)
 	var gach: ColorRect = ColorRect.new()
 	gach.color = Color(1, 0.84, 0.35, 0.9)
@@ -106,6 +109,7 @@ func _build() -> void:
 	tien_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tien_box)
 	tien_label = _dong_phai(24, Color(1, 1, 1))
+	tien_label.add_theme_font_override("font", Settings.font(600))
 	debt_label = _dong_phai(19, Color(1, 0.78, 0.72))
 	moc_label = _dong_phai(15, Color(0.82, 0.82, 0.82, 0.85))
 
@@ -243,17 +247,36 @@ func _build() -> void:
 	_build_hotbar(root)
 	_build_inventory(root)
 
-	# Thẻ "NGÀY n" hiện giữa màn hình khi sang ngày mới
-	day_card = _make_label(72)
-	day_card.set_anchors_preset(Control.PRESET_CENTER)
-	day_card.anchor_top = 0.38
-	day_card.anchor_bottom = 0.38
-	day_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	day_card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	# Thẻ "NGÀY n" hiện giữa màn hình khi sang ngày mới: chữ lớn nét mảnh + dòng phụ nhỏ
+	day_box = VBoxContainer.new()
+	day_box.set_anchors_preset(Control.PRESET_CENTER)
+	day_box.anchor_top = 0.36
+	day_box.anchor_bottom = 0.36
+	day_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	day_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	day_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	day_box.add_theme_constant_override("separation", 6)
+	day_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_box.modulate.a = 0.0
+	root.add_child(day_box)
+	day_card = _make_label(76)
 	day_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	day_card.add_theme_constant_override("outline_size", 10)
-	day_card.modulate.a = 0.0
-	root.add_child(day_card)
+	day_card.add_theme_font_override("font", Settings.font(300, 8))
+	UIS.bong_mem(day_card, 0.7, 6)
+	day_box.add_child(day_card)
+	var dg: ColorRect = ColorRect.new()
+	dg.color = Color(1, 0.84, 0.35, 0.9)
+	dg.custom_minimum_size = Vector2(70, 2)
+	dg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	day_box.add_child(dg)
+	day_sub = _make_label(22)
+	day_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	day_sub.add_theme_font_override("font", Settings.font(400, 1))
+	day_box.add_child(day_sub)
+	day_sub2 = _make_label(18)
+	day_sub2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	day_sub2.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	day_box.add_child(day_sub2)
 
 	_build_live(root)
 
@@ -389,8 +412,7 @@ func _slot_get_drag(_at: Vector2, i: int) -> Variant:
 	var prev: Label = Label.new()
 	prev.text = _slot_text(s)
 	prev.add_theme_font_size_override("font_size", 15)
-	prev.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	prev.add_theme_constant_override("outline_size", 4)
+	UIS.bong_mem(prev, 0.6, 5)
 	prev.modulate.a = 0.85
 	(inv_slots[i] as Control).set_drag_preview(prev)
 	return {"inv_slot": i}
@@ -499,8 +521,7 @@ func _build_live(root: Control) -> void:
 	live_popup = Label.new()
 	live_popup.add_theme_font_size_override("font_size", 24)
 	live_popup.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-	live_popup.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	live_popup.add_theme_constant_override("outline_size", 6)
+	UIS.bong_mem(live_popup, 0.75, 7)
 	live_popup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	live_popup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(live_popup)
@@ -694,11 +715,8 @@ func _sub_label(size: int, col: Color) -> Label:
 	var l: Label = Label.new()
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	l.add_theme_constant_override("outline_size", 7)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	l.add_theme_constant_override("shadow_offset_x", 2)
-	l.add_theme_constant_override("shadow_offset_y", 2)
+	# phụ đề: chữ vừa, quầng bóng mờ rộng thay cho viền đen dày (đọc được trên nền trời sáng)
+	UIS.bong_mem(l, 0.8, 8)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size = Vector2(1020, 0)
@@ -718,8 +736,7 @@ func _option_button(text: String) -> Button:
 	b.add_theme_color_override("font_focus_color", Color(1, 0.84, 0.35))
 	b.add_theme_color_override("font_pressed_color", Color(1, 0.92, 0.6))
 	b.add_theme_color_override("font_disabled_color", Color(0.7, 0.7, 0.7, 0.55))
-	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_constant_override("outline_size", 0)
 	# không viền: chỉ một lớp sáng mờ khi rê chuột
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -789,6 +806,7 @@ func show_menu(title: String, body: String, options: Array, voice_text: String =
 	menu_open = true
 	hotbar_box.visible = false
 	held_label.visible = false
+	chi_so.visible = false
 	prompt_label.text = ""
 	log_label.visible = false
 	if not sub_mode:
@@ -922,6 +940,7 @@ func hide_menu() -> void:
 	menu_open = false
 	hotbar_box.visible = stats_label.visible
 	held_label.visible = stats_label.visible
+	chi_so.visible = stats_label.visible
 	log_label.visible = stats_label.visible
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1022,11 +1041,14 @@ func transition(mid: Callable, dur: float = 0.6) -> void:
 
 
 func show_day_card(day: int, total: int, phu: String = "") -> void:
-	day_card.text = "NGÀY %d\n%d ngày còn lại" % [day, total - day + 1] + ("\n" + phu if phu != "" else "")
+	day_card.text = (Settings.t("day") % day).to_upper()
+	day_sub.text = Settings.t("days_left") % (total - day + 1)
+	day_sub2.text = phu
+	day_sub2.visible = phu != ""
 	var tw: Tween = create_tween()
-	tw.tween_property(day_card, "modulate:a", 1.0, 0.6)
-	tw.tween_interval(1.8)
-	tw.tween_property(day_card, "modulate:a", 0.0, 0.8)
+	tw.tween_property(day_box, "modulate:a", 1.0, 0.6)
+	tw.tween_interval(2.0)
+	tw.tween_property(day_box, "modulate:a", 0.0, 0.8)
 
 
 func fade_from_black(dur: float = 1.0) -> void:

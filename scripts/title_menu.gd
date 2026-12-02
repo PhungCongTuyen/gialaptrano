@@ -50,8 +50,7 @@ void fragment() {
 	giua.add_child(col)
 	title_l = UI.label("60 NGÀY", 104, Color(1, 0.96, 0.88))
 	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
-	title_l.add_theme_constant_override("outline_size", 4)
+	title_l.add_theme_font_override("font", Settings.font(300, 6))
 	col.add_child(title_l)
 	var gach: ColorRect = ColorRect.new()
 	gach.color = Color(UI.ACCENT, 0.85)

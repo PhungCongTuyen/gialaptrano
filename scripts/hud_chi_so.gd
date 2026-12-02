@@ -3,8 +3,8 @@ extends Control
 ## Mỗi chỉ số là một vòng tròn: nền tối mờ, cung tiến độ có màu riêng, biểu tượng vẽ bằng đa giác ở giữa.
 ## Dưới 25%: cung chuyển đỏ và đập nhẹ để báo động. Giá trị trôi mượt khi thay đổi.
 
-const R: float = 27.0          # bán kính vòng
-const CACH: float = 76.0       # khoảng cách tâm hai vòng
+const R: float = 30.0          # bán kính vòng
+const CACH: float = 80.0       # khoảng cách tâm hai vòng
 const MAU: Array = [Color(0.36, 0.72, 1.0), Color(1.0, 0.72, 0.3), Color(1.0, 0.42, 0.55)]
 const DO: Color = Color(1.0, 0.3, 0.26)
 
@@ -15,9 +15,9 @@ var _font: Font
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(CACH * 3.0, R * 2.0 + 26.0)
+	custom_minimum_size = Vector2(CACH * 3.0, R * 2.0 + 10.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	_font = Settings.font(600)
 
 
 func dat(nuoc: float, no: float, tinh_cam: float) -> void:
@@ -51,7 +51,7 @@ func _draw() -> void:
 		var nhip: float = 0.5 + 0.5 * sin(_t * 6.0) if thap else 0.0
 		var mau: Color = DO.lerp(Color(1, 0.75, 0.7), nhip * 0.4) if thap else MAU[i]
 		# nền + viền mờ
-		draw_circle(c, R + 3.0, Color(0, 0, 0, 0.42))
+		draw_circle(c, R + 3.0, Color(0, 0, 0, 0.45))
 		draw_arc(c, R, 0.0, TAU, 64, Color(1, 1, 1, 0.13), 4.0, true)
 		# cung tiến độ: bắt đầu từ đỉnh, chạy theo chiều kim đồng hồ
 		if v > 0.004:
@@ -59,18 +59,20 @@ func _draw() -> void:
 		if thap:
 			draw_arc(c, R + 5.0 + nhip * 2.0, 0.0, TAU, 64, Color(DO, 0.25 * nhip), 2.0, true)
 		var mi: Color = Color(1, 1, 1, 0.92) if not thap else mau
+		# biểu tượng nhỏ lại, nhích lên; con số nằm trong vòng, ngay dưới biểu tượng
+		var ci: Vector2 = c + Vector2(0, -6.0)
+		draw_set_transform(ci, 0.0, Vector2(0.78, 0.78))
 		match i:
 			0:
-				_giot(c, mi)
+				_giot(Vector2.ZERO, mi)
 			1:
-				_bat(c, mi)
+				_bat(Vector2.ZERO, mi)
 			2:
-				_tim(c, mi)
-		# số nhỏ bên dưới
+				_tim(Vector2.ZERO, mi)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var s: String = str(int(round(_hien[i])))
-		var w: float = _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_string_outline(_font, Vector2(c.x - w / 2.0, c.y + R + 19.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3, Color(0, 0, 0, 0.6))
-		draw_string(_font, Vector2(c.x - w / 2.0, c.y + R + 19.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.75) if not thap else mau)
+		var w: float = _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(_font, Vector2(c.x - w / 2.0, c.y + 18.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.85) if not thap else mau)
 
 
 ## Giọt nước: nửa tròn dưới + chóp nhọn trên, có ánh sáng nhỏ.

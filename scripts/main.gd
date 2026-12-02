@@ -465,7 +465,9 @@ func _label(parent: Node, text: String, pos: Vector3, scale_f: float = 1.0, yaw:
 	l.text = text
 	l.font_size = 64
 	l.pixel_size = 0.008 * scale_f
-	l.outline_size = 10
+	l.font = Settings.font(600)
+	l.outline_size = 7
+	l.outline_modulate = Color(0, 0, 0, 0.45)
 	l.position = pos
 	l.rotation = Vector3(0, yaw, 0)
 	parent.add_child(l)

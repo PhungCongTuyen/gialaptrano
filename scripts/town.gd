@@ -143,6 +143,7 @@ func text3d(parent: Node3D, txt: String, pos: Vector3, size: float, col: Color, 
 	l.text = txt
 	l.font_size = 96
 	l.pixel_size = size / 96.0
+	l.font = Settings.font(700)       # chữ biển hiệu: đậm
 	l.modulate = col
 	l.outline_modulate = outline
 	l.outline_size = 8
@@ -1268,28 +1269,7 @@ func build_tile_patches(holes: Array) -> void:
 					c2.y += dmg_rng.randf_range(-0.01, 0.008)
 					rot2 = Vector3(dmg_rng.randf_range(-0.08, 0.08), 0, dmg_rng.randf_range(-0.08, 0.08))
 				_put(root, sq, c2, rot2, sidewalk_mat)
-		# đống gạch bị cạy lên, chất cạnh hố
-		var side: int = dmg_rng.randi_range(0, 3)
-		var pc: Vector3
-		match side:
-			0: pc = Vector3(R.position.x - 0.45, 0, R.get_center().y)
-			1: pc = Vector3(R.end.x + 0.45, 0, R.get_center().y)
-			2: pc = Vector3(R.get_center().x, 0, R.position.y - 0.45)
-			_: pc = Vector3(R.get_center().x, 0, R.end.y + 0.45)
-		var n_oct: int = missing.size()
-		for k in n_oct:
-			var layer: int = k / 3
-			var jit: Vector3 = Vector3(dmg_rng.randf_range(-0.16, 0.16), 0, dmg_rng.randf_range(-0.16, 0.16))
-			var tilt: Vector3 = Vector3(dmg_rng.randf_range(-0.12, 0.12), dmg_rng.randf() * TAU, dmg_rng.randf_range(-0.12, 0.12))
-			if k % 4 == 3:
-				tilt.x = dmg_rng.randf_range(0.35, 0.6)  # viên dựng nghiêng
-			_put(root, oct, pc + jit + Vector3(0, TILE_T + float(layer) * (TILE_T + 0.004) + absf(tilt.x) * 0.1, 0), tilt, mat(Color(0.47, 0.27, 0.24), 0.9), true)  # có va chạm: nhân vật bước lên đống gạch (bước <= 30 cm)
-		for k in loose_sq:
-			var jit2: Vector3 = Vector3(dmg_rng.randf_range(-0.3, 0.3), 0, dmg_rng.randf_range(-0.3, 0.3))
-			var rot3: Vector3 = Vector3(0, dmg_rng.randf() * TAU, 0)
-			if dmg_rng.randf() < 0.3:
-				rot3.x = PI / 2.0  # nằm nghiêng lộ thân bê tông
-			_put(root, sq, pc + jit2 + Vector3(0, TILE_T, 0), rot3, mat(Color(0.64, 0.57, 0.38), 0.9), true)
+		# (bỏ đống gạch cạy chất cạnh hố: dễ làm nhân vật kẹt khi bước / nhảy lên)
 
 
 ## Rải lá vàng rụng trên vỉa hè (MultiMesh, nhiều quanh gốc cây).

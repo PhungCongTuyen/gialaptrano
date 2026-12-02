@@ -48,11 +48,53 @@ const FPS_CHON: Array = [0, 30, 60, 75, 120, 144, 165, 240]
 
 
 func _ready() -> void:
+	_tao_font()
 	_ensure_buses()
 	load_settings()
 	apply()
 	# đợi cảnh đầu tiên nạp xong mới đổi cửa sổ (để nhận ra cảnh test)
 	ap_dung_hien_thi.call_deferred()
+
+
+# ---------------------------------------------------------------- phông chữ
+
+## Phông chung cho toàn bộ giao diện: Montserrat (bản biến thiên độ đậm, đủ dấu tiếng Việt, giấy phép OFL).
+const FONT_PATH: String = "res://fonts/Montserrat-VF.ttf"
+var _fonts: Dictionary = {}
+var _font_goc: FontFile = null
+
+
+## Phông theo độ đậm (300 mảnh .. 700 đậm). spacing: giãn chữ (px), dùng cho tiêu đề in hoa.
+func font(w: int = 500, spacing: int = 0) -> Font:
+	var k: String = "%d_%d" % [w, spacing]
+	if _fonts.has(k):
+		return _fonts[k]
+	if _font_goc == null:
+		return ThemeDB.fallback_font
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = _font_goc
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): w}
+	fv.spacing_glyph = spacing
+	_fonts[k] = fv
+	return fv
+
+
+func _tao_font() -> void:
+	if not ResourceLoader.exists(FONT_PATH):
+		return
+	_font_goc = load(FONT_PATH) as FontFile
+	if _font_goc == null:
+		return
+	_font_goc.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	_font_goc.hinting = TextServer.HINTING_LIGHT
+	_font_goc.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	_font_goc.generate_mipmaps = true    # chữ 3D (tên nhân vật) nhìn xa không răng cưa
+	var thuong: Font = font(500)
+	ThemeDB.fallback_font = thuong
+	var th: Theme = Theme.new()
+	th.default_font = thuong
+	th.default_font_size = 18
+	get_tree().root.theme = th
 
 
 func _ensure_buses() -> void:
@@ -297,6 +339,7 @@ const TEXT: Dictionary = {
 	"saved_fail": ["Không lưu được!", "Could not save!"],
 	"skip_hint": ["[Chuột trái]  Hiện hết câu", "[Left click]  Show all"],
 	"next_hint": ["[Chuột trái]  Tiếp", "[Left click]  Next"],
+	"days_left": ["Còn %d ngày", "%d days left"],
 	"debt_short": ["Nợ", "Debt"],
 	"milestone": ["Mốc ngày %d: đã trả %s", "Day %d target: %s paid"],
 	"no_save_cutscene": ["Đang trong đoạn cắt cảnh: chưa lưu được.", "In a cutscene: saving is unavailable."],

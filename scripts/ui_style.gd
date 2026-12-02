@@ -48,7 +48,23 @@ static func label(text: String, size: int, color: Color = TEXT) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	if size >= 34:
+		l.add_theme_font_override("font", Settings.font(300, 2))      # tiêu đề lớn: nét mảnh, giãn chữ
+	elif size <= 17:
+		l.add_theme_font_override("font", Settings.font(500))
+	# chữ trong menu nằm trên nền tối: không cần bóng / viền
+	l.add_theme_constant_override("outline_size", 0)
 	return l
+
+
+## Chữ mềm: không viền đen cứng, chỉ một quầng bóng tối mờ phía sau để đọc được trên nền sáng.
+static func bong_mem(l: Control, dam: float = 0.55, loang: int = 5) -> void:
+	# quầng tối đều quanh chữ (lệch 1 px xuống), độ đậm thấp: chữ nổi trên nền sáng mà không thành viền cứng
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, dam * 0.6))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.add_theme_constant_override("shadow_outline_size", mini(loang, 6))
 
 
 static func card_style(hover: bool) -> StyleBoxFlat:
@@ -70,6 +86,7 @@ static func center_button(text: String, size: int = 30) -> Button:
 	b.focus_mode = Control.FOCUS_ALL
 	b.custom_minimum_size = Vector2(420, size + 26)
 	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_override("font", Settings.font(400))
 	b.add_theme_color_override("font_color", Color(TEXT, 0.82))
 	b.add_theme_color_override("font_hover_color", ACCENT)
 	b.add_theme_color_override("font_focus_color", ACCENT)
