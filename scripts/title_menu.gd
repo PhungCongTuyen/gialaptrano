@@ -165,7 +165,12 @@ func _open_options() -> void:
 	_close_overlay()
 	var p: PanelContainer = OptionsPanel.new()
 	_show_overlay(p, null)
+	# bảng tùy chọn rộng, nằm giữa màn hình: ẩn tên game để không bị chồng chữ
+	title_l.visible = false
+	sub_l.visible = false
 	p.closed.connect(func():
+		title_l.visible = true
+		sub_l.visible = true
 		overlay = null
 		menu_box.visible = true
 		btn["options"].grab_focus())
