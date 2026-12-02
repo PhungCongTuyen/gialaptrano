@@ -41,6 +41,7 @@ var guong_pt: Node3D = null   # gương trong phòng trọ
 var nha_ba: Dictionary = {}    # nhà bà chủ trọ (town._nha_model): node, ghế, tivi, cửa
 var bui_cay_node: Node3D = null
 var bui_nguoi: Node3D = null
+var bui_nguoi2: Node3D = null      # cùng ông đó, chuyển sang bụi cuối khe thứ hai sau khi bị bắt gặp
 var wives: Array = []        # mô hình vợ trong phòng trọ và nhà mới
 var creditor_npc: Node3D     # chủ nợ đứng trước cửa (ngày 1)
 var site_gate: StaticBody3D  # cổng khóa khu công trường
@@ -968,6 +969,8 @@ func _gan_than_nguoi_choi() -> void:
 		guong_pt.nguon = player.cam
 	if bui_nguoi != null:
 		_npc_nhin(bui_nguoi, true)
+	if bui_nguoi2 != null:
+		_npc_nhin(bui_nguoi2, true)
 
 
 ## Hoạt ảnh đi / đứng cho người ngoài phố (MPFB thì đổi clip, người khối cũ thì vung tay chân).
@@ -2242,6 +2245,7 @@ func _update_world() -> void:
 	_set_active(linh_npc, g.day == 31 and g.hour() >= 7 and g.hour() < 22 and not g.flags.has("story_31"))
 	_cap_nhat_cu_dan(g.hour())
 	_cap_nhat_nha_ba(g.hour())
+	_cap_nhat_bui()
 	if g.minutes >= float(g.STREET_CLOSE):
 		var key: String = "robbers_night_%d" % g.day
 		if robbers.is_empty() and not g.flags.has(key):
@@ -2450,30 +2454,63 @@ void fragment() {
 
 ## Bụi cây um tùm ở khoảng trống cạnh nhà bà; trong bụi có một ông đang ngồi ỉa bậy.
 func _dung_bui_cay(root: Node3D, local: Vector3) -> void:
+	var d: Dictionary = _tao_bui(root, local, "bui_cay", 1.0)
+	bui_cay_node = d.get("bui", null)
+	bui_nguoi = d.get("nguoi", null)
+	# bụi thứ hai: cuối khe thứ hai cùng dãy (khe giữa dãy nhà mình và dãy phía bắc), sát tường bao.
+	# Gốc xoay như dãy nhà (mặt trước +Z hướng ra đường dọc), lùi sâu vào trong khe.
+	var r2: Node3D = Node3D.new()
+	r2.position = _m(19.0, 587.0)
+	r2.rotation = Vector3(0, PI / 2.0, 0)
+	add_child(r2)
+	var d2: Dictionary = _tao_bui(r2, Vector3.ZERO, "bui_cay2", 0.92)
+	bui_nguoi2 = d2.get("nguoi", null)
+	_cap_nhat_bui()
+
+
+## Một bụi cây (+ người ngồi xổm khuất sau bụi, quay mặt ra phía ngó vào) + vùng tương tác.
+func _tao_bui(root: Node3D, local: Vector3, kind: String, co: float) -> Dictionary:
+	var out: Dictionary = {}
 	var path: String = "res://models/nha/bui_cay.glb"
 	if not ResourceLoader.exists(path):
-		return
+		return out
 	var b: Node3D = (load(path) as PackedScene).instantiate()
 	b.position = local
+	b.scale = Vector3(co, 1.0, 1.0)
 	root.add_child(b)
 	town._nha_fix(b)
-	bui_cay_node = b
-	# người ngồi xổm khuất sau bụi (quay mặt ra phố, chỉ thấy đầu khi ngó vào)
+	out["bui"] = b
 	if ResourceLoader.exists(NGUOI + "nguoi_bui.glb"):
 		var ng: Node3D = Node3D.new()
-		ng.position = local + Vector3(0.25, 0, -0.7)
+		ng.position = local + Vector3(0.25 * co, 0, -0.7)
 		root.add_child(ng)
-		bui_nguoi = _npc(ng, "nguoi_bui", Vector3.ZERO, PI, "ngoi_xom")   # nhìn theo mình: bật khi đã có người chơi
+		out["nguoi"] = _npc(ng, "nguoi_bui", Vector3.ZERO, PI, "ngoi_xom")   # nhìn theo mình: bật khi đã có người chơi
 	var sb: StaticBody3D = StaticBody3D.new()
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var bs: BoxShape3D = BoxShape3D.new()
-	bs.size = Vector3(1.7, 1.4, 1.3)
+	bs.size = Vector3(1.7 * co, 1.4, 1.3)
 	cs.shape = bs
 	cs.position = Vector3(0, 0.7, 0)
 	sb.add_child(cs)
 	sb.position = local
 	root.add_child(sb)
-	_mark(sb, "bui_cay", "Ngó vào bụi cây")
+	_mark(sb, kind, "Ngó vào bụi cây")
+	return out
+
+
+## Ông ấy ở bụi nào: trước khi bị bắt gặp (và cả ngày bị bắt gặp) ở bụi cạnh nhà bà;
+## từ ngày hôm sau chuyển hẳn sang bụi cuối khe thứ hai.
+func _bui_da_chuyen() -> bool:
+	var g = GameState
+	return g.flags.has("bui_bat_gap") and g.day > int(g.flags["bui_bat_gap"])
+
+
+func _cap_nhat_bui() -> void:
+	var chuyen: bool = _bui_da_chuyen()
+	if is_instance_valid(bui_nguoi):
+		bui_nguoi.get_parent().visible = not chuyen
+	if is_instance_valid(bui_nguoi2):
+		bui_nguoi2.get_parent().visible = chuyen
 
 
 const BUI_CAU_DAU: String = "Biến mẹ mày đi, đang ỉa bậy cứ ngó cái gì!"
@@ -2488,10 +2525,49 @@ const BUI_CAU_GIUA: Array = [
 ]
 
 
+## Ông ấy ở bụi khác (từ ngày sau lần bắt gặp đầu tiên).
+const BUI2_CAU_DAU: String = "Lại là mày à? Hôm trước ở bụi kia đã không yên, sang tận bụi này rồi vẫn gặp lại mày à!"
+const BUI2_CAU_MO: Array = [
+	"Lại mày! Ngày nào cũng mò ra đây, mày là thanh tra vệ sinh phường à?",
+	"Tao trốn tận cuối khe rồi mà mày vẫn lần ra được, mày đánh hơi giỏi thế?",
+	"Ơ kìa, lại cái mặt này. Mày rình tao từ sáng đấy à?",
+	"Cả cái phố này có mỗi mày là hay ngó bụi cây thôi đấy.",
+]
+const BUI2_CAU_GIUA: Array = [
+	"Bụi kia bị mày làm lộ rồi, tao phải chuyển nhà đấy, mày vừa lòng chưa?",
+	"Ở đây sát tường, tối om, tao tưởng yên thân rồi chứ.",
+	"Mày mà kể với bà chủ trọ là tao biết nhà mày đấy nhé.",
+	"Hôm nay ăn bún đậu mắm tôm, mày đứng đây là mày tự chịu.",
+	"Mày không có việc gì làm à? Đi kiếm tiền trả nợ đi!",
+	"Tao đã chọn chỗ khuất nhất phố rồi đấy, mày đúng là cái số khổ của tao.",
+]
+
+
+func _cau_chua_dung(ds: Array, da: Array) -> String:
+	var con: Array = []
+	for c in ds:
+		if not da.has(c):
+			con.append(c)
+	if con.is_empty():
+		con = ds.duplicate()
+	var cau: String = str(con[GameState.rng.randi_range(0, con.size() - 1)])
+	da.append(cau)
+	return cau
+
+
 ## Ngó vào bụi cây: câu đầu tiên trong ngày luôn là bị đuổi; lần 2, 3 mỗi lần một câu khác;
-## từ lần 4 trở đi chỉ một câu.
+## từ lần 4 trở đi chỉ một câu. Từ ngày sau lần bắt gặp đầu tiên ông ấy đã chuyển sang bụi khác.
 func _ngo_bui_cay() -> void:
 	var g = GameState
+	if _bui_da_chuyen():
+		var ve: Array = [
+			"(Bụi này hôm nay vắng tanh... chỉ còn lại cái mùi. Chắc lão chuyển chỗ rồi.)",
+			"(Không có ai. Giấy báo vứt lung tung, lão này dọn đi chỗ khác thật rồi.)",
+		]
+		_say("Tôi (nghĩ thầm)", str(ve[g.rng.randi_range(0, ve.size() - 1)]), _noop, "")
+		return
+	if not g.flags.has("bui_bat_gap"):
+		g.flags["bui_bat_gap"] = g.day
 	var k: String = "bui_cay_%d" % g.day
 	var lan: int = int(g.flags.get(k, 0)) + 1
 	g.flags[k] = lan
@@ -2500,14 +2576,32 @@ func _ngo_bui_cay() -> void:
 		cau = BUI_CAU_DAU
 	elif lan <= 3:
 		var da: Array = g.flags.get(k + "_da", [])
-		var con: Array = []
-		for c in BUI_CAU_GIUA:
-			if not da.has(c):
-				con.append(c)
-		if con.is_empty():
-			con = BUI_CAU_GIUA.duplicate()
-		cau = str(con[g.rng.randi_range(0, con.size() - 1)])
-		da.append(cau)
+		cau = _cau_chua_dung(BUI_CAU_GIUA, da)
+		g.flags[k + "_da"] = da
+	_say("Người trong bụi cây", cau, _noop, "")
+
+
+## Bụi cuối khe thứ hai.
+func _ngo_bui_cay2() -> void:
+	var g = GameState
+	if not _bui_da_chuyen():
+		_say("Tôi (nghĩ thầm)", "(Bụi cây rậm rạp sát tường. Không có ai, may quá.)", _noop, "")
+		return
+	var k: String = "bui_cay2_%d" % g.day
+	var lan: int = int(g.flags.get(k, 0)) + 1
+	g.flags[k] = lan
+	var cau: String = BUI_CAU_CUOI
+	if lan == 1:
+		if not g.flags.has("bui2_da_gap"):
+			g.flags["bui2_da_gap"] = g.day
+			cau = BUI2_CAU_DAU
+		else:
+			var dm: Array = g.flags.get("bui2_mo_da", [])
+			cau = _cau_chua_dung(BUI2_CAU_MO, dm)
+			g.flags["bui2_mo_da"] = dm
+	elif lan <= 3:
+		var da: Array = g.flags.get(k + "_da", [])
+		cau = _cau_chua_dung(BUI2_CAU_GIUA, da)
 		g.flags[k + "_da"] = da
 	_say("Người trong bụi cây", cau, _noop, "")
 
@@ -3984,6 +4078,8 @@ func _on_interact(t: Node) -> void:
 			_talk_npc(t)
 		"bui_cay":
 			_ngo_bui_cay()
+		"bui_cay2":
+			_ngo_bui_cay2()
 		"jewelry_shop":
 			_menu_jewelry("")
 		"site_gate":
