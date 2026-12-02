@@ -491,14 +491,39 @@ func _sidewalk_rects_world() -> Array:
 	return out
 
 
+## Cột điện: mỗi tuyến đường một hàng cột, đứng trên vỉa hè cách mép đường ~0,5 m, khoảng cách 15-24 m.
+## Cột góc ngã ba / ngã tư dùng chung cho hai tuyến; dây vắt ngang qua lòng đường giữa các cột góc.
+## Mỗi phần tử: [x, y (pixel bản đồ), hướng đèn ("w"/"e"/"n"/"s"/""), biến áp]
+const COT_DIEN: Array = [
+	# 0-4: đường dọc phía tây (vỉa hè đông, x = 226); cột 1 và 3 đứng ở góc hai ngã ba
+	[226, 22, "w", false], [226, 168, "w", true], [226, 382, "w", false], [226, 592, "w", true], [226, 712, "w", false],
+	# 5-6: đường ngang trên (vỉa hè bắc, y = 168)
+	[400, 168, "s", false], [560, 168, "s", true],
+	# 7-8: đường ngang dưới (vỉa hè nam, y = 592)
+	[380, 592, "n", true], [530, 592, "n", false],
+	# 9-13: đường dọc phía đông (vỉa hè đông, x = 698); cột 10 và 12 ở đầu hai đường ngang
+	[698, 22, "w", false], [698, 168, "w", false], [698, 380, "w", true], [698, 592, "w", false], [698, 712, "w", false],
+]
+const NHIP_DIEN: Array = [
+	[0, 1], [1, 2], [2, 3], [3, 4],                          # tuyến dọc tây (1-2, 2-3 vắt qua hai đường ngang)
+	[1, 5], [5, 6], [6, 10],                                 # tuyến ngang trên, 6-10 vắt qua đường dọc đông
+	[3, 7], [7, 8], [8, 12],                                 # tuyến ngang dưới
+	[9, 10], [10, 11], [11, 12], [12, 13],                   # tuyến dọc đông
+]
+
+
+func _dung_cot_dien() -> void:
+	var huong: Dictionary = {"w": Vector3(-1, 0, 0), "e": Vector3(1, 0, 0), "n": Vector3(0, 0, -1), "s": Vector3(0, 0, 1), "": Vector3.ZERO}
+	var cot: Array = []
+	for c in COT_DIEN:
+		cot.append({"pos": _m(float(c[0]), float(c[1])), "den": huong[str(c[2])], "bien_ap": bool(c[3])})
+	town.build_pole_net(cot, NHIP_DIEN)
+
+
 ## Cột điện, dây điện, đèn đường, xe máy dựng trước cửa, cây xanh, ghế nhựa quán ăn
 func _build_street_props() -> void:
 	# cột điện dọc mép đường (đèn đường gắn trên cột)
-	town.build_pole_line(_m(226, 6), _m(226, 729), 14.0, Vector3(-1, 0, 0))
-	town.build_pole_line(_m(240, 168), _m(636, 168), 14.0, Vector3(0, 0, 1))
-	town.build_pole_line(_m(240, 592), _m(636, 592), 14.0, Vector3(0, 0, -1))
-	town.build_pole_line(_m(698, 6), _m(698, 729), 14.0, Vector3(-1, 0, 0))
-	town.build_pole_line(_m(166, 230), _m(166, 530), 15.0, Vector3(1, 0, 0))
+	_dung_cot_dien()
 	# xe máy dựng trước các nhà (tránh trước cửa nhà có tương tác)
 	for bs in town.bike_spots:
 		var p: Vector3 = bs["pos"]

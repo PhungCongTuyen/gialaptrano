@@ -822,36 +822,57 @@ func build_tree(pos: Vector3) -> void:
 
 
 ## Hàng cột điện bê tông dọc một đoạn đường, dây điện chằng giữa các cột, đèn đường trên cột
-func build_pole_line(a: Vector3, b: Vector3, spacing: float, lamp_side: Vector3) -> void:
-	var dist: float = a.distance_to(b)
-	var n: int = maxi(2, int(dist / spacing) + 1)
+## Lưới cột điện bê tông dựng trên vỉa hè, sát mép đường.
+## cot: [{"pos": Vector3, "den": Vector3 (hướng cần đèn ra lòng đường, ZERO = không đèn), "bien_ap": bool}]
+## nhip: [[i, j], ...] nhịp dây điện giữa hai cột (cả nhịp vắt ngang qua đường ở ngã ba / ngã tư).
+func build_pole_net(cot: Array, nhip: Array) -> void:
 	var concrete: StandardMaterial3D = mat(Color(0.62, 0.62, 0.6))
 	var wire: StandardMaterial3D = mat(Color(0.05, 0.05, 0.05), 0.8)
-	var tops: Array = []
-	for i in n:
-		var p: Vector3 = a.lerp(b, float(i) / float(n - 1))
+	var sat: StandardMaterial3D = mat(Color(0.3, 0.3, 0.3), 0.5, 0.5)
+	# hướng xà ngang: vuông góc với hướng dây đi qua cột
+	var huong: Array = []
+	for i in cot.size():
+		huong.append(Vector3.ZERO)
+	for nh in nhip:
+		var d: Vector3 = ((cot[nh[1]]["pos"] as Vector3) - (cot[nh[0]]["pos"] as Vector3)).normalized()
+		for k in [0, 1]:
+			var h: Vector3 = huong[nh[k]]
+			huong[nh[k]] = h + (d if h.dot(d) >= 0.0 else -d)
+	for i in cot.size():
+		var c: Dictionary = cot[i]
+		var p: Vector3 = c["pos"]
 		cyl(self, 0.1, 0.16, 7.5, p + Vector3(0, 3.75, 0), concrete)
-		var dir: Vector3 = (b - a).normalized()
+		var sb: StaticBody3D = StaticBody3D.new()
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var sh: CylinderShape3D = CylinderShape3D.new()
+		sh.radius = 0.17
+		sh.height = 3.0
+		cs.shape = sh
+		cs.position = p + Vector3(0, 1.5, 0)
+		sb.add_child(cs)
+		add_child(sb)
+		var dir: Vector3 = (huong[i] as Vector3).normalized()
+		if dir == Vector3.ZERO:
+			dir = Vector3(1, 0, 0)
 		var across: Vector3 = Vector3(-dir.z, 0, dir.x)
-		var arm: MeshInstance3D = deco(self, Vector3(0.08, 0.08, 1.4), p + Vector3(0, 7.0, 0), mat(Color(0.3, 0.3, 0.3), 0.5, 0.5))
+		var arm: MeshInstance3D = deco(self, Vector3(0.08, 0.08, 1.4), p + Vector3(0, 7.0, 0), sat)
 		arm.rotation.y = atan2(across.x, across.z)
-		if i % 3 == 1:
+		if bool(c.get("bien_ap", false)):
 			cyl(self, 0.35, 0.35, 0.8, p + Vector3(0, 5.6, 0) + across * 0.3, mat(Color(0.45, 0.47, 0.45), 0.5, 0.5))  # biến áp
-		# bó dây quấn quanh cột
 		for k in 3:
-			cyl(self, 0.2, 0.2, 0.12, p + Vector3(0, 6.2 + float(k) * 0.15, 0), wire)
-		tops.append(p)
-		# đèn đường
-		if i % 2 == 0:
-			var arm2: Vector3 = p + Vector3(0, 6.0, 0) + lamp_side * 1.2
-			beam(self, p + Vector3(0, 6.0, 0), arm2, 0.04, mat(Color(0.3, 0.3, 0.3), 0.5, 0.5))
+			cyl(self, 0.2, 0.2, 0.12, p + Vector3(0, 6.2 + float(k) * 0.15, 0), wire)   # bó dây quấn quanh cột
+		var den: Vector3 = c.get("den", Vector3.ZERO)
+		if den != Vector3.ZERO:
+			var arm2: Vector3 = p + Vector3(0, 6.0, 0) + den * 1.2
+			beam(self, p + Vector3(0, 6.0, 0), arm2, 0.04, sat)
 			var bulb: StandardMaterial3D = StandardMaterial3D.new()
 			bulb.albedo_color = Color(1, 0.95, 0.8)
 			bulb.emission_enabled = true
 			bulb.emission = Color(1, 0.85, 0.55)
 			bulb.emission_energy_multiplier = 0.0
 			sign_mats.append(bulb)
-			deco(self, Vector3(0.35, 0.1, 0.2), arm2 + Vector3(0, -0.05, 0), bulb)
+			var bong: MeshInstance3D = deco(self, Vector3(0.35, 0.1, 0.2), arm2 + Vector3(0, -0.05, 0), bulb)
+			bong.rotation.y = atan2(den.x, den.z)
 			var l: OmniLight3D = OmniLight3D.new()
 			l.position = arm2 + Vector3(0, -0.3, 0)
 			l.omni_range = 16.0
@@ -860,14 +881,14 @@ func build_pole_line(a: Vector3, b: Vector3, spacing: float, lamp_side: Vector3)
 			l.light_color = Color(1.0, 0.82, 0.55)
 			add_child(l)
 			lamps.append(l)
-	# dây điện võng giữa các cột (nhiều sợi, độ cao khác nhau)
-	for i in range(n - 1):
-		var p0: Vector3 = tops[i]
-		var p1: Vector3 = tops[i + 1]
+	# dây điện võng giữa các cột (nhiều sợi, độ cao khác nhau; nhịp dài võng nhiều hơn)
+	for nh in nhip:
+		var p0: Vector3 = cot[nh[0]]["pos"]
+		var p1: Vector3 = cot[nh[1]]["pos"]
+		var vong: float = clampf(p0.distance_to(p1) / 40.0, 0.25, 0.8)
 		for k in 4:
 			var h: float = 6.3 + float(k) * 0.22
-			var off: Vector3 = Vector3(0, 0, 0)
-			var mid: Vector3 = (p0 + p1) / 2.0 + Vector3(0, h - 0.5 - float(k) * 0.1, 0) + off
+			var mid: Vector3 = (p0 + p1) / 2.0 + Vector3(0, h - vong - float(k) * 0.1, 0)
 			beam(self, p0 + Vector3(0, h, 0), mid, 0.015, wire)
 			beam(self, mid, p1 + Vector3(0, h, 0), 0.015, wire)
 
