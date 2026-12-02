@@ -559,7 +559,8 @@ const BLOCK_SPECS: Dictionary = {
 	"door_new": {"sign": "CHO THUÊ NHÀ", "sub": "Nhà rộng - LH: 0912 xxx xxx", "sign_bg": Color(0.85, 0.1, 0.1), "sign_fg": Color(1, 1, 1), "front": "gate", "floors": 3},
 	# nhà cấp 4 mình thuê (model riêng, một tầng); bên trái: nhà bà chủ trọ
 	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
-		"trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2},
+		"trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2,
+		"phai_model": "res://models/nha/nha_ben.glb", "phai_rong": 4.1},   # bên phải: nhà hàng xóm (chỉ để nhìn)
 }
 
 

@@ -263,6 +263,10 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 		co_dinh[trai_i] = float(spec.get("trai_rong", 4.2))
 	if main_m:
 		co_dinh[main_i] = float(spec.get("main_rong", 4.0))
+	# căn bên phải căn chính (nhìn từ phố): nhà hàng xóm dựng sẵn, chỉ để nhìn
+	var phai_i: int = main_i + 1 if spec.has("phai_model") and main_i + 1 < n and ResourceLoader.exists(str(spec["phai_model"])) else -1
+	if phai_i >= 0:
+		co_dinh[phai_i] = float(spec.get("phai_rong", 4.1))
 	if not co_dinh.is_empty():
 		var con: float = 0.0
 		var rong_cd: float = 0.0
@@ -297,6 +301,9 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 				opts = {"front": "gate"}
 		if i == trai_i:
 			result_trai = _nha_model(root, str(spec["trai_model"]), cx, hw, D)
+			continue
+		if i == phai_i:
+			_nha_ben_model(root, str(spec["phai_model"]), cx, hw, D)
 			continue
 		if is_main and main_m:
 			result = _nha_tro_model(root, str(spec["main_model"]), cx, hw, D)
@@ -397,6 +404,34 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	return {"root": root, "node": n, "door_local": Vector3(cx + 0.6, 1.2, f + 0.15), "width": 1.4}
 
 
+## Nhà hàng xóm bên phải nhà mình (tools/blender/nha_ben.py): 3 tầng + tum, không tương tác.
+func _nha_ben_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> void:
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = Vector3(cx, 0, D / 2.0)
+	root.add_child(n)
+	_nha_fix(n)
+	for node in n.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var f: float = D / 2.0
+	var sau: float = 12.8
+	var khoi: Array = [
+		[Vector3(hw, 11.05, sau), Vector3(cx, 11.05 / 2.0, f - sau / 2.0)],
+		[Vector3(hw, 3.0, 0.1), Vector3(cx, 1.5, f + 0.05)],              # mặt trụ nhô ra
+		[Vector3(0.3, 0.45, 0.25), Vector3(cx - hw / 2.0 + 0.15, 0.22, f + 0.25)],   # bàn thờ thổ địa
+	]
+	for k in khoi:
+		var b: StaticBody3D = StaticBody3D.new()
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		var bs: BoxShape3D = BoxShape3D.new()
+		bs.size = k[0]
+		cs.shape = bs
+		cs.position = k[1]
+		b.add_child(cs)
+		root.add_child(b)
+	# xe máy dựng trước cửa cuốn
+	bike_spots.append({"pos": root.to_global(Vector3(cx + 0.6, 0, f + 1.3)), "yaw": yaw_of(root) + 0.15})
+
+
 const NHA_TEX: String = "res://textures/nha_chu_tro/"
 
 
@@ -422,7 +457,33 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
 		"TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
 	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE]}
-	if nm == "VoiXanh":
+	var tex_nt: Dictionary = {"GachOp": ["gach_op", 1.0, 0.3], "SonHong": ["son_hong", 2.0, 0.9]}
+	if tex_nt.has(nm):
+		var e3: Array = tex_nt[nm]
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/nha_tro/" + str(e3[0]) + ".png")
+		t.uv1_triplanar = true
+		t.uv1_world_triplanar = true
+		t.uv1_scale = Vector3.ONE / float(e3[1])
+		t.roughness = float(e3[2])
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm in ["QuangCaoTuong", "BienSoNha11", "BienCho"]:
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/nha_tro/" + {"QuangCaoTuong": "quang_cao_tuong", "BienSoNha11": "bien_so_nha_11", "BienCho": "bien_cho"}[nm] + ".png")
+		t.roughness = 0.9 if nm == "QuangCaoTuong" else 0.35
+		if nm == "QuangCaoTuong":
+			t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm == "NhomKinh":
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.16, 0.26, 0.3)
+		t.roughness = 0.05
+		t.metallic = 0.3
+		t.metallic_specular = 0.9
+	elif nm in ["HoaGiay", "La"]:
+		t = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else StandardMaterial3D.new()
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif nm == "VoiXanh":
 		t = StandardMaterial3D.new()
 		t.albedo_texture = load("res://textures/nha_tro/voi_xanh.png")
 		t.uv1_triplanar = true
