@@ -10,8 +10,9 @@ signal item_first(id: String)
 
 const TOTAL_DAYS: int = 60
 const SLOTS_PER_DAY: int = 4
-## Thời gian thực: 12 phút ngoài đời = 24 giờ trong game -> 1 giây = 2 phút game
-const GAME_MIN_PER_SEC: float = 1440.0 / 720.0
+## Thời gian thực: 12 phút ngoài đời = 1 ngày chơi (06:00 -> 24:00, 18 giờ game; 0h-6h ngủ được tua qua)
+## -> 1 giây = 1,5 phút game
+const GAME_MIN_PER_SEC: float = (24.0 - 6.0) * 60.0 / 720.0
 const WAKE_MIN: int = 7 * 60            # giờ bắt đầu ngày 1
 ## Giờ ngủ cố định: 00:00 -> 06:00. 23:30 cảnh báo về nhà; 00:00 còn ở ngoài thì mất 5% tiền.
 const MORNING_MIN: int = 6 * 60         # thức dậy lúc 06:00

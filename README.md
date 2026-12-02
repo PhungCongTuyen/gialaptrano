@@ -43,7 +43,7 @@ Vợ đi làm lúc 7:00 (nếu bạn đang thức ở nhà, vợ chào: "Em đi 
 7:00–18:00: ~9 người đi đường + 3 nhóm; 18:00–23:00: 4 người + 1 nhóm; sau 23:00 không còn ai. Từ 23:00 đến 7:00 mọi hàng quán đóng cửa (trừ quán ăn), chú Tư về nhà, nhà chủ nợ đóng cửa.
 
 ## Thời gian, ngủ, đói, khát
-12 phút ngoài đời = 1 ngày trong game. Lịch mỗi ngày cố định:
+12 phút ngoài đời = 1 ngày chơi trong game (06:00 → 24:00, 1 giây = 1,5 phút game; 0h–6h ngủ được tua qua). Lịch mỗi ngày cố định:
 - **06:00** thức dậy · **07:00** vợ đi làm · **18:00** vợ về · **23:00** vợ đi ngủ, phố vắng, có trấn lột.
 - **23:30** cảnh báo về nhà. **00:00** tự cắt cảnh: bảng tổng kết ngày cũ, ngủ đến 06:00 sáng hôm sau. Nếu lúc đó còn ở ngoài đường thì mất 5% tiền mặt.
 - Có thể đi ngủ sớm ở giường: ngủ luôn đến 06:00.
