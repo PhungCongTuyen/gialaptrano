@@ -58,6 +58,14 @@ func _ready() -> void:
 	await wait(0.3)
 	shot("d_doc_duong")
 	# 4. người chơi đi từ lòng đường lên vỉa hè và xuống lại
+	# dọn người đứng quanh chỗ thử để không bị ai chắn
+	for gg in m.groups:
+		for nn in gg:
+			if is_instance_valid(nn) and m._flat_dist(nn.global_position, m._m(215, 300)) < 4.0:
+				(nn as Node3D).global_position += Vector3(0, -50, 0)
+	for wk in m.walkers:
+		if m._flat_dist(wk["node"].global_position, m._m(215, 300)) < 4.0:
+			(wk["node"] as Node3D).global_position += Vector3(0, -50, 0)
 	var p0: Vector3 = m._m(200, 300)
 	m.player.teleport(Vector3(p0.x, R + 0.05, p0.z), -PI / 2.0)
 	await wait(0.6)
@@ -99,6 +107,55 @@ func _ready() -> void:
 			await wait(0.3)
 			shot("d_xe_sau")
 		k += 1
+	# dốc vỉa hè ở góc ngã ba + song chắn rác + nắp hố ga
+	var goc: Vector3 = m._m(221, 223)
+	cam_at(goc + Vector3(-2.2, 0.9, -2.6), goc + Vector3(0.4, -0.15, 0.4), 60)
+	await wait(0.3)
+	shot("d_doc_goc")
+	var dai_nhat: int = 0
+	for i in m.town.doc_via.size():
+		var d0: Dictionary = m.town.doc_via[i]
+		if (d0["p0"] as Vector2).distance_to(d0["p1"]) > (m.town.doc_via[dai_nhat]["p0"] as Vector2).distance_to(m.town.doc_via[dai_nhat]["p1"]):
+			dai_nhat = i
+	if not m.town.doc_via.is_empty():
+		var dv: Dictionary = m.town.doc_via[dai_nhat]
+		var L: float = (dv["p0"] as Vector2).distance_to(dv["p1"])
+		var kc: int = int(floor(L / 16.0))
+		var pg: Vector2 = (dv["p0"] as Vector2).lerp(dv["p1"], 0.5 / float(maxi(kc, 1))) - (dv["n"] as Vector2) * 0.24
+		var tg: Vector3 = Vector3(pg.x, R, pg.y)
+		cam_at(tg + Vector3(0.9, 1.0, 0.9), tg, 50)
+		await wait(0.3)
+		shot("d_song_chan_rac")
+		var pm: Vector2 = (dv["p0"] as Vector2).lerp(dv["p1"], 0.5)
+		var nv: Vector2 = dv["n"]
+		var tam: Vector3 = Vector3(pm.x, R, pm.y)
+		cam_at(tam - Vector3(nv.x, 0, nv.y) * 2.0 + Vector3(0, 1.3, 0) + Vector3(nv.y, 0, -nv.x) * 1.5, tam, 55)
+		await wait(0.3)
+		shot("d_doc_canh")
+	for c in m.town.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh is PlaneMesh:
+			var hp: Vector3 = (c as Node3D).global_position
+			cam_at(hp + Vector3(0.9, 1.1, 0.9), hp, 50)
+			await wait(0.3)
+			shot("d_ho_ga")
+			break
+	# người dân không đứng / đi xuyên xe máy
+	for lan in 3:
+		var vi_pham: int = 0
+		var ds: Array = []
+		for wk in m.walkers:
+			ds.append(wk["node"])
+		for gg in m.groups:
+			ds.append_array(gg)
+		for nn in ds:
+			if not is_instance_valid(nn):
+				continue
+			for xm2 in m.xe_may:
+				var l: Vector3 = (xm2 as Node3D).global_transform.affine_inverse() * (nn as Node3D).global_position
+				if absf(l.x) < 0.5 and absf(l.z) < 1.1:
+					vi_pham += 1
+		print("XUYEN_XE lan %d: %d nguoi trong xe (tong %d)" % [lan, vi_pham, ds.size()])
+		await wait(3.0)
 	# biển cho thuê trọ nhà bà chủ (trước đây nhấp nháy): nhìn chéo từ vỉa hè, xa và gần
 	if not m.nha_ba.is_empty():
 		var h: Node3D = m.nha_ba["node"]

@@ -2490,10 +2490,7 @@ func _rand_in_rect(r: Array, margin: float) -> Vector3:
 
 ## Độ cao mặt đất tại p: lòng đường thấp hơn vỉa hè (town.ROAD_Y), còn lại 0.
 func _cao_dat(p: Vector3) -> float:
-	for r in town.road_rects:
-		if (r as Rect2).has_point(Vector2(p.x, p.z)):
-			return town.ROAD_Y
-	return 0.0
+	return town.cao_mat_dat(p.x, p.z)
 
 
 const NPC_NAMES_M: Array = ["Anh Hùng", "Bác Tâm", "Anh Tuấn", "Chú Bảy", "Anh Dũng", "Ông Năm", "Anh Khoa", "Anh Phát", "Em Huy", "Chú Sáng"]
@@ -3020,6 +3017,9 @@ func _cap_nhat_cu_dan(h: int) -> void:
 func _make_cu_dan(pos: Vector3, c: Dictionary) -> StaticBody3D:
 	var b: StaticBody3D = StaticBody3D.new()
 	b.position = pos
+	if absf(pos.y) < 0.001:
+		b.position = _tranh_xe(b.position)
+		b.position.y = _cao_dat(b.position)   # đứng trên lòng đường / dốc: chân chạm mặt đất
 	var model: String = str(c.get("model", "pho_nam_1"))
 	if ResourceLoader.exists(NGUOI + model + ".glb"):
 		street_items.add_child(b)
@@ -3172,6 +3172,9 @@ func _make_npc(pos: Vector3) -> StaticBody3D:
 	var rng: RandomNumberGenerator = GameState.rng
 	var b: StaticBody3D = StaticBody3D.new()
 	b.position = pos
+	if absf(pos.y) < 0.001:
+		b.position = _tranh_xe(b.position)
+		b.position.y = _cao_dat(b.position)   # đứng trên lòng đường / dốc: chân chạm mặt đất
 	var role0: String = str(NPC_ROLES[rng.randi_range(0, NPC_ROLES.size() - 1)])
 	var hat: bool = role0 in ["bán xôi", "bà nội trợ", "công nhân"] and rng.randf() < 0.7
 	var female: bool = role0 in ["bán xôi", "bà nội trợ"] or (role0 != "xe ôm" and rng.randf() < 0.45)
@@ -3332,8 +3335,33 @@ func _spawn_group() -> void:
 	groups.append(members)
 
 
-## Điểm p (mặt đất) có cách mọi khối nhà ít nhất r mét, không chắn cửa nhà và gốc cây không.
+## Đẩy điểm p (người đứng / đi, bán kính ~0,3 m) ra khỏi chỗ xe máy đang dựng (hộp 0,64 x 1,9 m quanh xe).
+func _tranh_xe(p: Vector3) -> Vector3:
+	for xe in xe_may:
+		var n: Node3D = xe
+		if not is_instance_valid(n):
+			continue
+		var l: Vector3 = n.global_transform.affine_inverse() * p
+		var hx: float = 0.32 + 0.3
+		var hz: float = 0.95 + 0.3
+		if absf(l.x) >= hx or absf(l.z) >= hz:
+			continue
+		# ra phía gần nhất
+		if hx - absf(l.x) < hz - absf(l.z):
+			l.x = signf(l.x if l.x != 0.0 else 1.0) * hx
+		else:
+			l.z = signf(l.z if l.z != 0.0 else 1.0) * hz
+		var y: float = p.y
+		p = n.global_transform * l
+		p.y = y
+	return p
+
+
+## Điểm p (mặt đất) có cách mọi khối nhà ít nhất r mét, không chắn cửa nhà, gốc cây và xe máy không.
 func _cho_trong(p: Vector3, r: float) -> bool:
+	for xe in xe_may:
+		if is_instance_valid(xe) and _flat_dist(p, (xe as Node3D).global_position) < r + 1.1:
+			return false
 	for b in BUILDINGS:
 		var rr: Array = b["r"]
 		var a: Vector3 = _m(rr[0], rr[1])
@@ -3457,7 +3485,14 @@ func _move_walkers(delta: float) -> void:
 			path.pop_front()
 			continue
 		n.position += dir.normalized() * float(wk["speed"]) * delta
-		n.position.y = move_toward(n.position.y, _cao_dat(n.position), delta * 1.4)   # bước lên / xuống bó vỉa
+		var truoc_xe: Vector3 = n.position
+		n.position = _tranh_xe(n.position)            # đi vòng quanh xe máy dựng trên vỉa hè, không xuyên qua
+		if n.position.distance_to(truoc_xe) > 0.001:
+			wk["vuong_xe"] = float(wk.get("vuong_xe", 0.0)) + delta
+			if float(wk["vuong_xe"]) > 2.5:           # kẹt sau xe: chọn đường khác
+				wk["vuong_xe"] = 0.0
+				_walker_new_goal(wk)
+		n.position.y = move_toward(n.position.y, _cao_dat(n.position), delta * 1.4)   # bước lên / xuống dốc vỉa hè
 		n.rotation.y = atan2(-dir.x, -dir.z)
 		wk["phase"] = float(wk.get("phase", 0.0)) + delta * float(wk["speed"]) * 5.0
 		_walk_anim(n, true, float(wk["speed"]), float(wk["phase"]))
@@ -3469,6 +3504,7 @@ func _move_walkers(delta: float) -> void:
 			continue
 		d2.y = 0.0
 		rn.position += d2.normalized() * float(rb["speed"]) * delta
+		rn.position = _tranh_xe(rn.position)
 		rn.position.y = move_toward(rn.position.y, _cao_dat(rn.position), delta * 1.4)
 		rn.rotation.y = atan2(-d2.x, -d2.z)
 		rb["phase"] = float(rb.get("phase", 0.0)) + delta * 9.0

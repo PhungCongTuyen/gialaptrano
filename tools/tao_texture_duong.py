@@ -164,3 +164,37 @@ rgb = np.stack([gang * 1.05, gang * 0.92, gang * 0.82], -1)    # gang hơi gỉ
 img = np.concatenate([rgb, np.ones((S, S, 1))], -1)
 img[khe] = [0.02, 0.02, 0.02, 1.0]
 luu((np.clip(img, 0, 1) * 255).astype(np.uint8), "nap_cong.png")
+
+
+# ------------------------------------------------------------------ nắp hố ga tròn bằng gang (512 x 512, alpha ngoài vòng)
+S = 512
+yy, xx = np.mgrid[0:S, 0:S]
+cx = cy = (S - 1) / 2
+r = np.hypot(xx - cx, yy - cy) / (S / 2)
+ang = np.arctan2(yy - cy, xx - cx)
+cao = np.zeros((S, S))
+# khung ngoài (vành bê tông + vành gang), mặt nắp có gờ hình thoi, vòng chữ, tâm tròn
+vanh = (r > 0.9) & (r <= 1.0)
+nap = r <= 0.88
+u = (xx - cx) / S * 22
+v = (yy - cy) / S * 22
+thoi = (np.abs(np.mod(u + v, 2) - 1) < 0.18) | (np.abs(np.mod(u - v, 2) - 1) < 0.18)
+cao[nap & thoi & (r < 0.62)] = 1.0
+vong = (r > 0.64) & (r < 0.8)
+# "chữ" nổi quanh vòng: các vạch ngắn đều nhau
+chu = vong & (np.mod(ang * 36 / np.pi, 2) < 1.1) & (r > 0.67) & (r < 0.77)
+cao[chu] = 0.8
+cao[(r > 0.62) & (r < 0.64)] = 1.0
+cao[(r > 0.8) & (r < 0.82)] = 1.0
+cao[r < 0.08] = 0.6
+cao[vanh] = 0.7
+cao = ndimage.gaussian_filter(cao, 1.0)
+gang = 0.16 + chuan(fbm(S, 500, 4, 6)) * 0.06
+ri = np.clip(chuan(fbm(S, 520, 4, 4)) - 0.55, 0, 1) * 1.4          # gỉ sét loang ở rìa
+mau = np.stack([gang + ri * 0.18, gang * 0.95 + ri * 0.08, gang * 0.9], -1)
+mau = mau * (0.85 + 0.3 * cao[..., None])                          # gờ nổi mòn bóng sáng hơn
+mau[vanh] = mau[vanh] * 0.9
+alpha = (r <= 1.0).astype(float)
+img = np.concatenate([np.clip(mau, 0, 1), alpha[..., None]], -1)
+luu((img * 255).astype(np.uint8), "nap_ho_ga.png")
+luu(normal_tu_cao(cao, 3.0), "nap_ho_ga_normal.png")
