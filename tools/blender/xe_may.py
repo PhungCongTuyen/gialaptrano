@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-# Xe máy dựng trên vỉa hè phố "60 Ngày": hai mẫu phổ biến nhất ở Việt Nam.
+# Xe máy dựng trên vỉa hè phố "60 Ngày". Mẫu đang dùng: xe_co (xe ga cổ điển dáng Ý, vỏ thép bo tròn).
+# Hai mẫu cũ (xe_so, xe_ga) vẫn giữ hàm để tham khảo nhưng không xuất nữa.
 #   xe_so : xe số gầm (kiểu Wave): bánh căm 17", yếm trước, đầu đèn liền ghi đông, ống xả bên phải,
 #           hộp xích bên trái, giảm xóc đôi, baga sau mạ crôm.
 #   xe_ga : xe tay ga cỡ nhỏ (kiểu Vision): bánh mâm đúc 14", mặt nạ + yếm liền, sàn để chân phẳng,
@@ -30,7 +31,7 @@ M.update({
 })
 
 LECH = math.radians(7.0)      # nghiêng khi dựng chân chống
-BE_LAI = math.radians(22.0)   # ghi đông bẻ sang trái
+BE_LAI = math.radians(18.0)   # ghi đông bẻ sang trái
 
 
 def que(b, a, c, r, seg=6, r2=None):
@@ -332,8 +333,174 @@ def xe_ga():
     done(p)
 
 
-xe_so()
-xe_ga()
+
+# ================================================================== XE GA CỔ ĐIỂN (dáng xe tay ga Ý cổ điển)
+def loft_se(b, secs, seg=28, n=2.6, cap=True):
+    """loft theo trục Y; mỗi mặt cắt là siêu elip trong mặt phẳng XZ: (y, cx, cz, nửa_rộng, nửa_cao)"""
+    rows = []
+    for y, cx, cz, hw, hh in secs:
+        row = []
+        for k in range(seg):
+            t = 2 * math.pi * k / seg
+            c, s_ = math.cos(t), math.sin(t)
+            x = cx + hw * math.copysign(abs(c) ** (2.0 / n), c)
+            z = cz + hh * math.copysign(abs(s_) ** (2.0 / n), s_)
+            row.append(b.verts.new((x, y, z)))
+        rows.append(row)
+    for i in range(len(rows) - 1):
+        for k in range(seg):
+            b.faces.new([rows[i][k], rows[i][(k + 1) % seg], rows[i + 1][(k + 1) % seg], rows[i + 1][k]])
+    if cap:
+        b.faces.new(list(reversed(rows[0]))); b.faces.new(rows[-1])
+    return rows
+
+
+def loft_z(b, secs, nx=14, day=0.025):
+    """vỏ cong (yếm) dựng theo trục Z: mỗi mặt cắt (z, y_tâm, nửa_rộng, độ_cong) là cung lồi về phía trước (-Y), dày `day`"""
+    rows = []
+    for z, yc, hw, bow in secs:
+        row = []
+        pts = []
+        for k in range(nx + 1):
+            x = -hw + 2 * hw * k / nx
+            u = x / hw
+            pts.append((x, yc - bow * (1 - u * u)))
+        for x, y in pts:                       # mặt trước
+            row.append(b.verts.new((x, y, z)))
+        for x, y in reversed(pts):             # mặt sau
+            row.append(b.verts.new((x, y + day, z)))
+        rows.append(row)
+    m = len(rows[0])
+    for i in range(len(rows) - 1):
+        for k in range(m):
+            b.faces.new([rows[i][k], rows[i][(k + 1) % m], rows[i + 1][(k + 1) % m], rows[i + 1][k]])
+    b.faces.new(list(reversed(rows[0]))); b.faces.new(rows[-1])
+
+
+def xe_co():
+    p = Prop("xe_co")
+    f = Prop("_dau")
+    YT, YS, RB = -0.66, 0.67, 0.235
+    tr = Vector((0, YT, RB)); sa = Vector((0, YS, RB))
+    cot_duoi = Vector((0, -0.6, 0.3)); cot_tren = Vector((0, -0.47, 1.0))
+    # ---------------- cụm đầu (bẻ lái): bánh trước, càng một bên, chắn bùn, đầu xe, đèn pha tròn, ghi đông, gương tròn
+    banh_duc(f, tr, RB)
+    cang = f.bm("DongCoXe", ang=50)
+    tube(cang, [tr + Vector((0.075, 0, 0)), Vector((0.08, -0.62, 0.42)), Vector((0.05, -0.59, 0.58)), cot_duoi + Vector((0, 0.02, 0.32))],
+         [0.022, 0.026, 0.028, 0.03], seg=10)
+    # giảm xóc trước (lò xo đỏ) cạnh càng
+    a = Vector((0.1, -0.64, 0.3)); bt = Vector((0.09, -0.57, 0.56))
+    d = bt - a
+    pts = [a + d * (0.15 + 0.7 * i / 36) + Vector((0.018 * math.cos(i * 1.2), 0, 0)) + d.cross(Vector((1, 0, 0))).normalized() * 0.018 * math.sin(i * 1.2) for i in range(37)]
+    tube(f.bm("DenHauXe", ang=60), pts, [0.0045] * len(pts), seg=5, caps=False)
+    que(f.bm("NhuaDenXe", ang=60), a, bt, 0.011, seg=8)
+    # chắn bùn trước (cùng màu sơn): ôm sát bánh, mũi nhọn nhẹ phía trước
+    pts = cung(tr, RB + 0.04, math.radians(8), math.radians(128), 16)
+    rr = [(0.1, 0.03 + 0.012 * math.sin(math.pi * i / 15)) for i in range(len(pts))]
+    tube(f.bm("SonXe", ang=35), pts, rr, ref=(1, 0, 0), seg=16)
+    pts2 = cung(tr, RB + 0.072, math.radians(12), math.radians(120), 14)
+    tube(f.bm("SonXe", ang=35), pts2, [(0.018, 0.012)] * len(pts2), ref=(1, 0, 0), seg=8)   # gân giữa
+    # đầu xe (ốp ghi đông) cùng màu sơn
+    dd = cot_tren + Vector((0, -0.02, 0.0))
+    ell(f.bm("SonXe", ang=40), dd, (0.12, 0.13, 0.075), seg=24, rings=12)
+    tube(f.bm("SonXe", ang=40), [dd + Vector((0, 0.02, -0.05)), cot_duoi + Vector((0, 0.03, 0.5))], [(0.05, 0.05), (0.045, 0.045)], seg=12)
+    # đèn pha tròn: viền crôm + chụp
+    tam_den = dd + Vector((0, -0.13, 0.0))
+    huong = Vector((0, -1, 0))
+    cyl(f.bm("SonXe", ang=40), tam_den + Vector((0, 0.03, 0)), 0.085, 0.07, seg=28, rot=(math.pi / 2, 0, 0))
+    vanh_den = f.bm("CromXe", ang=60)
+    res = bmesh.ops.create_cone(vanh_den, cap_ends=False, segments=28, radius1=0.092, radius2=0.086, depth=0.025)
+    bmesh.ops.transform(vanh_den, matrix=Matrix.Translation(tam_den - Vector((0, 0.01, 0))) @ Euler((math.pi / 2, 0, 0)).to_matrix().to_4x4(), verts=res["verts"])
+    ell(f.bm("DenPhaXe", ang=50), tam_den - Vector((0, 0.008, 0)), (0.078, 0.02, 0.078), seg=24, rings=10)
+    # đồng hồ tròn phía sau đầu xe
+    cyl(f.bm("CromXe", ang=60), dd + Vector((0, 0.05, 0.07)), 0.055, 0.012, seg=24, rot=(-0.35, 0, 0))
+    cyl(f.bm("DongHoXe", ang=60), dd + Vector((0, 0.05, 0.078)), 0.048, 0.01, seg=24, rot=(-0.35, 0, 0))
+    for s in (-1, 1):
+        g0 = dd + Vector((s * 0.115, 0.02, 0.0)); g1 = g0 + Vector((s * 0.13, 0.03, -0.005))
+        que(f.bm("CromXe", ang=60), g0 - Vector((s * 0.02, 0, 0)), g0, 0.013, seg=10)
+        que(f.bm("NhuaDenXe", ang=60), g0, g1, 0.018, seg=12)
+        que(f.bm("CromXe", ang=60), g0 + Vector((s * 0.01, -0.025, 0.012)), g0 + Vector((s * 0.12, -0.05, -0.002)), 0.005, seg=5)
+        # gương tròn crôm, cần cong
+        c0 = dd + Vector((s * 0.1, 0.03, 0.05))
+        pts = [c0, c0 + Vector((s * 0.05, 0.01, 0.07)), c0 + Vector((s * 0.1, 0.03, 0.12)), c0 + Vector((s * 0.15, 0.04, 0.14))]
+        tube(f.bm("CromXe", ang=60), pts, [0.0065] * 4, seg=6)
+        mg = pts[-1] + Vector((s * 0.03, 0.0, 0.03))
+        ell(f.bm("CromXe", ang=60), mg, (0.055, 0.022, 0.055), seg=18, rings=10, rot=(0, 0, -s * 0.3))
+        ell(f.bm("KinhXe", ang=60), mg + Vector((s * 0.006, 0.018, 0)), (0.049, 0.006, 0.049), seg=18, rings=8, rot=(0, 0, -s * 0.3))
+    # đĩa phanh + cùm phanh bên càng
+    cyl(f.bm("CromXe", ang=40), tr + Vector((0.055, 0, 0)), 0.1, 0.005, seg=28, rot=(0, math.pi / 2, 0))
+    box(f.bm("NhuaDenXe", bevel=0.008), tr + Vector((0.065, 0.03, 0.08)), (0.035, 0.05, 0.07))
+    be_lai(f, cot_duoi, cot_tren)
+    gop(p, f)
+    # ---------------- yếm cao (vỏ cong) + viền crôm + "cà vạt" giữa yếm
+    yem = [(0.26, -0.39, 0.23, 0.07), (0.42, -0.44, 0.24, 0.085), (0.6, -0.48, 0.235, 0.09),
+           (0.76, -0.5, 0.21, 0.08), (0.88, -0.5, 0.15, 0.06), (0.96, -0.49, 0.08, 0.035)]
+    loft_z(p.bm("SonXe", ang=35), yem, nx=16, day=0.03)
+    vien = [Vector((-hw, yc, z)) for z, yc, hw, bw in reversed(yem)] + [Vector((hw, yc, z)) for z, yc, hw, bw in yem]
+    tube(p.bm("CromXe", ang=50), [v + Vector((0, 0.012, 0)) for v in vien], [0.008] * len(vien), seg=6)
+    # mặt trong yếm (đen) + hộc nhỏ
+    loft_z(p.bm("NhuaDenXe", ang=35), [(z, yc + 0.032, hw - 0.01, bw * 0.8) for z, yc, hw, bw in yem[:-1]], nx=12, day=0.012)
+    # cà vạt: gờ dọc giữa yếm, có ba khe còi
+    cv = [Vector((0, -0.46 - 0.006, 0.5)), Vector((0, -0.52, 0.68)), Vector((0, -0.56, 0.84))]
+    tube(p.bm("SonXe", ang=35), cv, [(0.03, 0.016), (0.038, 0.02), (0.045, 0.022)], ref=(1, 0, 0), seg=12)
+    for i in range(3):
+        z = 0.74 + i * 0.03
+        box(p.bm("NhuaDenXe"), (0, -0.565 - (z - 0.74) * 0.25, z), (0.06, 0.01, 0.008), rot=(-0.4, 0, 0))
+    que(p.bm("CromXe", ang=60), Vector((0, -0.552, 0.86)), Vector((0, -0.572, 0.83)), 0.012, seg=8)
+    # xi nhan trước trên yếm (hai bên)
+    for s in (-1, 1):
+        ell(p.bm("XiNhanXe", ang=50), Vector((s * 0.13, -0.545, 0.79)), (0.038, 0.015, 0.022), seg=12, rings=6, rot=(0, 0, s * 0.25))
+    # ---------------- sàn để chân: viền nhôm + nẹp cao su, hầm giữa
+    box(p.bm("SonXe", bevel=0.015), (0, -0.17, 0.24), (0.38, 0.5, 0.07))
+    box(p.bm("NhuaDenXe", bevel=0.004), (0, -0.17, 0.277), (0.32, 0.46, 0.008))
+    for k in range(-3, 4):
+        box(p.bm("CromXe", bevel=0.002), (k * 0.042, -0.17, 0.284), (0.008, 0.44, 0.006))
+    for s in (-1, 1):
+        que(p.bm("CromXe", ang=50), Vector((s * 0.188, -0.41, 0.275)), Vector((s * 0.188, 0.07, 0.275)), 0.009, seg=8)
+    loft_se(p.bm("SonXe", ang=40), [(-0.38, 0, 0.29, 0.03, 0.02), (-0.2, 0, 0.3, 0.05, 0.035), (0.04, 0, 0.32, 0.06, 0.05)], seg=16)
+    # ---------------- thân sau vỏ thép phồng hai bên (che động cơ + bánh sau)
+    # (y, đáy, đỉnh, nửa rộng): mép dưới vuốt từ sàn để chân lên đuôi, hông phồng che gần hết bánh sau
+    tiet_dien = [(-0.07, 0.275, 0.6, 0.11), (0.02, 0.272, 0.67, 0.18), (0.14, 0.28, 0.71, 0.228), (0.29, 0.3, 0.73, 0.258),
+                 (0.44, 0.33, 0.742, 0.275), (0.59, 0.37, 0.746, 0.278), (0.72, 0.41, 0.742, 0.262), (0.83, 0.45, 0.732, 0.222),
+                 (0.91, 0.49, 0.715, 0.16), (0.96, 0.53, 0.69, 0.09), (0.985, 0.57, 0.655, 0.035)]
+    than = [(y, 0, (zb + zt) / 2, hw, (zt - zb) / 2) for y, zb, zt, hw in tiet_dien]
+    loft_se(p.bm("SonXe", ang=32), than, seg=36, n=2.25)
+    # yên dài hai lớp + viền
+    yen = [(-0.03, 0, 0.75, 0.12, 0.04), (0.1, 0, 0.785, 0.155, 0.05), (0.35, 0, 0.8, 0.168, 0.053), (0.58, 0, 0.795, 0.158, 0.05), (0.7, 0, 0.78, 0.12, 0.04)]
+    loft_se(p.bm("YenXe", ang=40), yen, seg=28, n=2.8)
+    loft_se(p.bm("NhuaDenXe", ang=40), [(y, cx, cz - hh * 0.9, hw * 1.01, 0.012) for y, cx, cz, hw, hh in yen], seg=24, n=3.0)
+    # baga crôm sau yên
+    cb = p.bm("CromXe", ang=60)
+    pts = [Vector((0.14, 0.62, 0.79)), Vector((0.13, 0.78, 0.785)), Vector((0.08, 0.86, 0.78)), Vector((-0.08, 0.86, 0.78)), Vector((-0.13, 0.78, 0.785)), Vector((-0.14, 0.62, 0.79))]
+    tube(cb, pts, [0.01] * len(pts), seg=8)
+    for x in (-0.13, 0.13):
+        que(cb, Vector((x, 0.8, 0.77)), Vector((x * 0.9, 0.78, 0.7)), 0.008, seg=6)
+    # đèn hậu (viền crôm) + xi nhan sau + biển số
+    cyl(p.bm("CromXe", ang=60), Vector((0, 0.945, 0.665)), 0.06, 0.02, seg=20, rot=(math.pi / 2 + 0.5, 0, 0))
+    ell(p.bm("DenHauXe", ang=50), Vector((0, 0.955, 0.67)), (0.055, 0.02, 0.04), seg=18, rings=8, rot=(0.5, 0, 0))
+    for s in (-1, 1):
+        ell(p.bm("XiNhanXe", ang=50), Vector((s * 0.1, 0.92, 0.6)), (0.022, 0.025, 0.016), seg=10, rings=6)
+    bien_so(p, 1.0, 0.47, 0)
+    que(p.bm("NhuaDenXe", ang=60), Vector((0, 0.95, 0.56)), Vector((0, 0.99, 0.5)), 0.012, seg=6)
+    # ---------------- gầm: cụm động cơ bên phải (-X), giảm xóc sau, ống xả, chân chống giữa
+    tube(p.bm("DongCoXe", ang=40), [Vector((-0.06, 0.12, 0.3)), Vector((-0.1, 0.4, 0.27)), Vector((-0.1, YS, RB))],
+         [(0.06, 0.11), (0.06, 0.1), (0.055, 0.085)], ref=(1, 0, 0), seg=14)
+    a = Vector((-0.12, YS - 0.04, RB + 0.05)); bt = Vector((-0.12, 0.5, 0.48))
+    d = bt - a
+    pts = [a + d * (0.15 + 0.7 * i / 30) + Vector((0.016 * math.cos(i * 1.2), 0, 0)) + d.cross(Vector((1, 0, 0))).normalized() * 0.016 * math.sin(i * 1.2) for i in range(31)]
+    tube(p.bm("DenHauXe", ang=60), pts, [0.004] * len(pts), seg=5, caps=False)
+    que(p.bm("NhuaDenXe", ang=60), a, bt, 0.01, seg=8)
+    tube(p.bm("NhuaDenXe", ang=40), [Vector((-0.02, 0.2, 0.16)), Vector((-0.14, 0.45, 0.17)), Vector((-0.19, 0.62, 0.2)), Vector((-0.19, 0.8, 0.25))],
+         [0.02, 0.045, 0.055, 0.045], seg=14)
+    tube(p.bm("CromXe", ang=40), [Vector((-0.24, 0.55, 0.19)), Vector((-0.245, 0.74, 0.23))], [(0.018, 0.04), (0.018, 0.036)], ref=(0, 0, 1), seg=10)
+    banh_duc(p, sa, RB)
+    for s in (-1, 1):
+        que(p.bm("NhuaDenXe", ang=60), Vector((s * 0.1, 0.02, 0.21)), Vector((s * 0.16, 0.06, 0.005)), 0.012, seg=6)
+    que(p.bm("NhuaDenXe", ang=60), Vector((-0.16, 0.06, 0.005)), Vector((0.16, 0.06, 0.005)), 0.012, seg=6)
+    done(p)
+
+
+xe_co()
 if _WIN and _OLD_SC:
     _WIN.scene = _OLD_SC
 print("\n".join(LOG))

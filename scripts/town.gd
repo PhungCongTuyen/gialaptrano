@@ -1060,13 +1060,16 @@ func _tube_house(root: Node3D, cx: float, hw: float, D: float, floors: int, o: D
 
 # ====================================================================== đồ vật đường phố
 
-## Xe máy dựng chân chống trên vỉa hè: xe số (kiểu Wave) hoặc xe ga (kiểu Vision), dựng bằng Blender
-## (tools/blender/xe_may.py -> models/xe_may). Màu sơn và biển số khác nhau từng chiếc.
-const XE_MAY: Array = ["res://models/xe_may/xe_so.glb", "res://models/xe_may/xe_so.glb", "res://models/xe_may/xe_ga.glb"]
-## màu sơn phổ biến: đỏ đô, đen, trắng ngọc trai, xanh dương, xám bạc, đỏ tươi, nâu cà phê
-const SON_XE: Array = [Color(0.42, 0.03, 0.04), Color(0.025, 0.025, 0.03), Color(0.8, 0.8, 0.78), Color(0.05, 0.14, 0.45),
-	Color(0.45, 0.46, 0.48), Color(0.62, 0.05, 0.04), Color(0.25, 0.15, 0.09), Color(0.025, 0.025, 0.03)]
+## Xe máy dựng chân chống giữa trên vỉa hè: xe ga cổ điển dáng Ý (vỏ thép bo tròn, đèn pha tròn, yên dài),
+## dựng bằng Blender (tools/blender/xe_may.py -> models/xe_may/xe_co.glb). Mỗi chiếc một màu sơn riêng, không trùng.
+const XE_MAY: Array = ["res://models/xe_may/xe_co.glb"]
+## màu sơn kiểu xe cổ điển: trắng, đỏ, xanh pastel, xanh bạc hà, vàng, đen, be, xám mờ, xanh than, cam
+const SON_XE: Array = [Color(0.86, 0.86, 0.84), Color(0.6, 0.03, 0.03), Color(0.36, 0.56, 0.72), Color(0.45, 0.7, 0.58),
+	Color(0.85, 0.62, 0.08), Color(0.02, 0.02, 0.025), Color(0.78, 0.7, 0.54), Color(0.32, 0.33, 0.34), Color(0.05, 0.09, 0.24), Color(0.8, 0.3, 0.06)]
+## yên: nâu đỏ, đen, nâu da bò
+const YEN_XE: Array = [Color(0.36, 0.06, 0.05), Color(0.03, 0.03, 0.03), Color(0.35, 0.2, 0.1)]
 var _xe_mat: Dictionary = {}
+var _xe_dem: int = -1     # chiếc thứ mấy: màu sơn lần lượt theo bảng (bắt đầu ngẫu nhiên) nên không trùng nhau
 
 
 func build_motorbike(pos: Vector3, yaw: float) -> void:
@@ -1078,7 +1081,10 @@ func build_motorbike(pos: Vector3, yaw: float) -> void:
 	if ResourceLoader.exists(path):
 		var m: Node3D = (load(path) as PackedScene).instantiate()
 		r.add_child(m)
-		var son: int = rng.randi_range(0, SON_XE.size() - 1)
+		if _xe_dem < 0:
+			_xe_dem = rng.randi_range(0, SON_XE.size() - 1)
+		var son: int = _xe_dem % SON_XE.size()
+		_xe_dem += 1
 		var bien: int = rng.randi_range(0, 3)
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			var mesh: Mesh = (mi as MeshInstance3D).mesh
@@ -1096,9 +1102,9 @@ func build_motorbike(pos: Vector3, yaw: float) -> void:
 	var b: StaticBody3D = StaticBody3D.new()
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var sh: BoxShape3D = BoxShape3D.new()
-	sh.size = Vector3(0.62, 1.05, 1.9)
+	sh.size = Vector3(0.6, 1.0, 1.85)
 	cs.shape = sh
-	cs.position = Vector3(0.05, 0.52, 0.0)
+	cs.position = Vector3(0.0, 0.5, -0.03)
 	b.add_child(cs)
 	r.add_child(b)
 
@@ -1113,11 +1119,16 @@ func _xe_vat_lieu(ten: String, son: int, bien: int, goc: Material) -> Material:
 			m = StandardMaterial3D.new()
 			m.albedo_color = SON_XE[son]
 			m.roughness = 0.22
-			m.metallic = 0.15 if son != 2 else 0.05
+			m.metallic = 0.12
 			m.clearcoat_enabled = true
 			m.clearcoat = 0.8
 			m.clearcoat_roughness = 0.15
 			key = "SonXe_%d" % son
+		"YenXe":
+			m = StandardMaterial3D.new()
+			m.albedo_color = YEN_XE[son % YEN_XE.size()]
+			m.roughness = 0.55
+			key = "YenXe_%d" % (son % YEN_XE.size())
 		"BienSoXe":
 			m = StandardMaterial3D.new()
 			if ResourceLoader.exists("res://textures/xe_may/bien_so.png"):

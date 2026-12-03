@@ -99,5 +99,17 @@ func _ready() -> void:
 			await wait(0.3)
 			shot("d_xe_sau")
 		k += 1
+	# xe mẫu đặt giữa đường để chụp kỹ (giống ảnh tham khảo: 3/4 trước bên trái)
+	var xm: Vector3 = m._m(196, 380)
+	xm.y = R
+	m.town.build_motorbike(xm, 0.0)
+	await wait(0.3)
+	var F: Vector3 = Vector3(0, 0, 1)
+	var L: Vector3 = Vector3(1, 0, 0)
+	for v in [["d_mau_truoc", F * 1.9 + L * 1.3 + Vector3(0, 1.0, 0)], ["d_mau_ngang", L * 2.4 + Vector3(0, 0.75, 0)],
+			["d_mau_sau", -F * 1.9 - L * 1.1 + Vector3(0, 1.05, 0)], ["d_mau_tren", F * 0.6 + Vector3(0.3, 1.9, 0)]]:
+		cam_at(xm + v[1], xm + Vector3(0, 0.5, 0), 45)
+		await wait(0.3)
+		shot(v[0])
 	print("FPS ", Engine.get_frames_per_second())
 	get_tree().quit()
