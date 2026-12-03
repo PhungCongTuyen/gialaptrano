@@ -150,6 +150,9 @@ func _process(delta: float) -> void:
 	if tt != null:
 		tt.trong_nha = in_room or intro_trong_nha
 		tt.theo_doi(delta, player.cam if player != null else null)
+		if env != null and not intro_trong_nha:
+			_huong_nang(GameState.minutes / 60.0)
+		_cap_nhat_o()
 	_cap_nhat_vien()
 	hud.cross.visible = title_menu == null      # màn hình chính: không có tâm ngắm
 	var label: String = ""
@@ -366,7 +369,25 @@ func _build_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
+	# bóng mềm, chuyển tầng (cascade) không lộ đường nối, ít răng cưa / nhấp nháy ở mép bóng
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_split_1 = 0.08
+	sun.directional_shadow_split_2 = 0.22
+	sun.directional_shadow_split_3 = 0.5
+	sun.directional_shadow_fade_start = 0.85
+	sun.shadow_blur = 1.6
+	sun.shadow_normal_bias = 1.4
+	sun.shadow_bias = 0.03
 	add_child(sun)
+
+
+## Hướng mặt trời theo giờ (có phần lẻ của phút). Gọi MỖI KHUNG HÌNH để bóng đổ trôi đều;
+## trước đây chỉ đổi khi đồng hồ nhảy phút (~0,7 giây/lần) nên bóng giật từng nấc.
+func _huong_nang(h: float) -> void:
+	var elev: float = clampf((h - 6.0) / 12.0, 0.0, 1.0) * 180.0
+	sun.rotation_degrees = Vector3(-maxf(elev, 8.0) if elev < 90.0 else -(180.0 - maxf(180.0 - elev, 8.0)), -40.0 + elev * 0.3, 0)
+	if tt != null:
+		tt.dat_huong(h)
 
 
 ## Trời sáng/tối liên tục theo giờ: mặt trời, màu trời, đèn đường, đèn cửa sổ, biển hiệu
@@ -383,8 +404,7 @@ func _apply_time() -> void:
 	elif h >= 5.0 and h < 6.5:
 		night = 1.0 - (h - 5.0) / 1.5
 	var dusk: float = clampf(1.0 - absf(h - 18.0) / 1.5, 0.0, 1.0) + clampf(1.0 - absf(h - 6.0) / 1.2, 0.0, 1.0)
-	var elev: float = clampf((h - 6.0) / 12.0, 0.0, 1.0) * 180.0
-	sun.rotation_degrees = Vector3(-maxf(elev, 8.0) if elev < 90.0 else -(180.0 - maxf(180.0 - elev, 8.0)), -40.0 + elev * 0.3, 0)
+	_huong_nang(h)
 	sun.light_energy = lerpf(1.15, 0.0, night)
 	sun.light_color = Color(1.0, 0.93, 0.82).lerp(Color(1.0, 0.6, 0.35), dusk)
 	var day_top: Color = Color(0.28, 0.52, 0.85)
@@ -1306,6 +1326,7 @@ func _vp_col(parent: Node3D, size: Vector3, pos: Vector3) -> void:
 const NGUOI: String = "res://models/nguoi/"
 const TOC_DEN: Color = Color(0.34, 0.31, 0.29)
 const NPC_NHIN = preload("res://scripts/npc_nhin.gd")
+const NPC_O = preload("res://scripts/npc_o.gd")
 const AO_SHADER = preload("res://shaders/quan_ao.gdshader")
 const ANIM_MOT_LAN: Array = ["ngoi_vuon_vai", "moi_ngoi", "day_giay"]
 const NV_NAM: Array = ["nv_nam_1", "nv_nam_2", "nv_nam_3", "nv_nam_4", "nv_nam_5", "nv_nam_6"]
@@ -3092,6 +3113,7 @@ func _spawn_ban_hang(c: Dictionary, noi: String) -> void:
 	var n: StaticBody3D = _make_cu_dan(p, c)
 	n.rotation.y = yaw
 	n.set_meta("in_group", false)
+	n.set_meta("khong_o", true)   # đứng dưới mái hiên quán
 	n.set_meta("idle_anim", "dung")
 	_walk_anim(n, false)
 	groups.append([n])
@@ -3275,6 +3297,54 @@ func _cho_trong(p: Vector3, r: float) -> bool:
 		if _flat_dist(p, _m(t[0], t[1])) < r + 0.4:
 			return false
 	return true
+
+
+## Trời mưa: người ngoài phố (đi bộ, đứng nói chuyện, trấn lột) giương ô. Mỗi người một ngưỡng mưa riêng
+## (mưa lắc rắc chỉ vài người mở ô, mưa to thì ai cũng che) và mở / gập ô lệch nhau một chút.
+func _cap_nhat_o() -> void:
+	if tt == null:
+		return
+	var mua: float = float(tt.troi.get("mua", 0.0))
+	var ds: Array = []
+	for wk in walkers:
+		ds.append(wk["node"])
+	for g in groups:
+		ds.append_array(g)
+	for rb in robbers:
+		ds.append(rb["node"])
+	for n in ds:
+		if not is_instance_valid(n) or not (n as Node3D).has_meta("npc"):
+			continue
+		var nn: Node3D = n
+		var bo: SkeletonModifier3D = nn.get_meta("o_mod") if nn.has_meta("o_mod") else null
+		if bo == null:
+			if mua <= 0.0 or nn.has_meta("khong_o") or bool(nn.get_meta("ngoi", false)):
+				continue
+			bo = _gan_o(nn)
+			if bo == null:
+				nn.set_meta("khong_o", true)
+				continue
+		bo.bat = mua > float(nn.get_meta("nguong_o", 0.1))
+
+
+func _gan_o(n: Node3D) -> SkeletonModifier3D:
+	var outer: Node3D = n.get_meta("npc")
+	if not is_instance_valid(outer):
+		return null
+	var sks: Array = outer.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return null
+	var h: int = absi(hash(str(n.get_meta("cu_dan", n.get_instance_id()))))
+	var bo: SkeletonModifier3D = NPC_O.new()
+	bo.toc_do = 0.7 + float(h % 7) * 0.08
+	(sks[0] as Skeleton3D).add_child(bo)
+	var o: Node3D = NPC_O.tao_o(h % 8)
+	outer.add_child(o)
+	bo.o = o
+	bo.tan = o.get_node("Tan")
+	n.set_meta("o_mod", bo)
+	n.set_meta("nguong_o", 0.04 + float((h / 8) % 10) * 0.025)
+	return bo
 
 
 func _clear_groups() -> void:

@@ -17,6 +17,7 @@ var _sam_t: float = 8.0
 var _chop: float = 0.0
 var _sam_cho: float = -1.0
 var trong_nha: bool = false
+var _pha: float = 0.0           # pha trăng (lần cập nhật gần nhất)
 
 
 func _ready() -> void:
@@ -26,6 +27,8 @@ func _ready() -> void:
 	anh_trang.light_color = Color(0.62, 0.72, 1.0)
 	anh_trang.shadow_enabled = true
 	anh_trang.directional_shadow_max_distance = 40.0
+	anh_trang.directional_shadow_blend_splits = true
+	anh_trang.shadow_blur = 2.0
 	anh_trang.visible = false
 	add_child(anh_trang)
 	_tao_mua()
@@ -133,6 +136,7 @@ func cap_nhat_troi(h: float, dem: float, hoang_hon: float, mau_dinh: Color, mau_
 	var may: float = float(troi["may"])
 	var mua: float = float(troi["mua"])
 	var pha: float = g.pha_trang()
+	_pha = pha
 	var huong_mt: Vector3 = _huong(h)
 	var huong_trang: Vector3 = _huong(fposmod(h - pha * 24.0, 24.0))
 	# phần sáng của trăng (0 = non, 1 = tròn)
@@ -140,9 +144,7 @@ func cap_nhat_troi(h: float, dem: float, hoang_hon: float, mau_dinh: Color, mau_
 	sky_mat.set_shader_parameter("mau_dinh", mau_dinh)
 	sky_mat.set_shader_parameter("mau_chan", mau_chan)
 	sky_mat.set_shader_parameter("mau_dat", Color(0.2, 0.18, 0.16).lerp(Color(0.02, 0.02, 0.03), dem))
-	sky_mat.set_shader_parameter("huong_mt", huong_mt)
 	sky_mat.set_shader_parameter("mau_mt", mau_mt)
-	sky_mat.set_shader_parameter("huong_trang", huong_trang)
 	sky_mat.set_shader_parameter("dem", dem)
 	sky_mat.set_shader_parameter("may", may)
 	sky_mat.set_shader_parameter("mua", mua)
@@ -160,12 +162,22 @@ func cap_nhat_troi(h: float, dem: float, hoang_hon: float, mau_dinh: Color, mau_
 	var e_trang: float = 0.16 * sang_trang * clampf(cao * 4.0, 0.0, 1.0) * dem * (1.0 - may * 0.85)
 	anh_trang.visible = e_trang > 0.003
 	if anh_trang.visible:
+		anh_trang.light_energy = e_trang
+	dat_huong(h)
+	return {"may": may, "mua": mua, "sang_trang": sang_trang * clampf(cao * 4.0, 0.0, 1.0)}
+
+
+## Hướng mặt trời / mặt trăng trên bầu trời và hướng ánh trăng: main gọi mỗi khung hình (h có phần lẻ)
+## để đĩa mặt trời, trăng và bóng đổ dưới trăng trôi đều, không nhảy theo từng phút.
+func dat_huong(h: float) -> void:
+	var huong_trang: Vector3 = _huong(fposmod(h - _pha * 24.0, 24.0))
+	sky_mat.set_shader_parameter("huong_mt", _huong(h))
+	sky_mat.set_shader_parameter("huong_trang", huong_trang)
+	if anh_trang.visible:
 		var hd: Vector3 = huong_trang
 		if hd.y < 0.25:
 			hd = Vector3(hd.x, 0.25, hd.z).normalized()
 		anh_trang.look_at_from_position(Vector3.ZERO, -hd, Vector3.UP if absf(hd.y) < 0.99 else Vector3.FORWARD)
-		anh_trang.light_energy = e_trang
-	return {"may": may, "mua": mua, "sang_trang": sang_trang * clampf(cao * 4.0, 0.0, 1.0)}
 
 
 ## Mỗi khung hình: hạt mưa đi theo máy quay, tiếng mưa, sấm chớp, độ ướt mặt đường.
