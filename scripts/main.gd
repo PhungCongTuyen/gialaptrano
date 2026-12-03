@@ -625,14 +625,20 @@ func _build_street_props() -> void:
 	# cột điện dọc mép đường (đèn đường gắn trên cột)
 	_dung_cot_dien()
 	# xe máy dựng trước các nhà (tránh trước cửa nhà có tương tác)
+	# ít xe hơn: tối đa 7 chiếc, cách nhau >= 7 m, không chắn cửa nhà có tương tác
+	var da_dung: Array = []
 	for bs in town.bike_spots:
 		var p: Vector3 = bs["pos"]
-		var ok: bool = true
+		var ok: bool = da_dung.size() < 7
 		for k in door_spots.keys():
 			if _flat_dist(p, door_spots[k]["pos"]) < 3.0:
 				ok = false
+		for q in da_dung:
+			if _flat_dist(p, q) < 7.0:
+				ok = false
 		if ok:
-			town.build_motorbike(Vector3(p.x, 0.0, p.z), float(bs["yaw"]))
+			da_dung.append(p)
+			town.build_motorbike(Vector3(p.x, 0.0, p.z), float(bs["yaw"]) + PI)   # dắt lên vỉa hè: đầu vào nhà, đuôi ra đường
 	# cây xanh trên vỉa hè
 	for p in TREE_PIXELS:
 		var wp: Vector3 = _m(p[0], p[1])
@@ -2249,7 +2255,7 @@ func _random_street_pos() -> Vector3:
 			break
 	var px: float = GameState.rng.randf_range(float(rr[0]) + 8.0, float(rr[2]) - 8.0)
 	var py: float = GameState.rng.randf_range(float(rr[1]) + 8.0, float(rr[3]) - 8.0)
-	return _m(px, py) + Vector3(0, 0.06, 0)
+	return _m(px, py) + Vector3(0, town.ROAD_Y + 0.06, 0)
 
 
 func _spawn_street_items() -> void:
@@ -2445,7 +2451,17 @@ func _person_mesh(color: Color, label_text: String = "") -> Node3D:
 func _rand_in_rect(r: Array, margin: float) -> Vector3:
 	var px: float = GameState.rng.randf_range(float(r[0]) + margin, float(r[2]) - margin)
 	var py: float = GameState.rng.randf_range(float(r[1]) + margin, float(r[3]) - margin)
-	return _m(px, py)
+	var p: Vector3 = _m(px, py)
+	p.y = _cao_dat(p)
+	return p
+
+
+## Độ cao mặt đất tại p: lòng đường thấp hơn vỉa hè (town.ROAD_Y), còn lại 0.
+func _cao_dat(p: Vector3) -> float:
+	for r in town.road_rects:
+		if (r as Rect2).has_point(Vector2(p.x, p.z)):
+			return town.ROAD_Y
+	return 0.0
 
 
 const NPC_NAMES_M: Array = ["Anh Hùng", "Bác Tâm", "Anh Tuấn", "Chú Bảy", "Anh Dũng", "Ông Năm", "Anh Khoa", "Anh Phát", "Em Huy", "Chú Sáng"]
@@ -3174,7 +3190,9 @@ func _corr_of(p: Vector3) -> int:
 
 func _rand_in_corr(i: int) -> Vector3:
 	var w: Array = _corr_world(i)
-	return Vector3(GameState.rng.randf_range(w[0] + 0.6, w[2] - 0.6), 0.0, GameState.rng.randf_range(w[1] + 0.6, w[3] - 0.6))
+	var p: Vector3 = Vector3(GameState.rng.randf_range(w[0] + 0.6, w[2] - 0.6), 0.0, GameState.rng.randf_range(w[1] + 0.6, w[3] - 0.6))
+	p.y = _cao_dat(p)
+	return p
 
 
 ## Điểm ngẫu nhiên trong phần giao nhau của hai ô đi lại
@@ -3407,6 +3425,7 @@ func _move_walkers(delta: float) -> void:
 			path.pop_front()
 			continue
 		n.position += dir.normalized() * float(wk["speed"]) * delta
+		n.position.y = move_toward(n.position.y, _cao_dat(n.position), delta * 1.4)   # bước lên / xuống bó vỉa
 		n.rotation.y = atan2(-dir.x, -dir.z)
 		wk["phase"] = float(wk.get("phase", 0.0)) + delta * float(wk["speed"]) * 5.0
 		_walk_anim(n, true, float(wk["speed"]), float(wk["phase"]))
@@ -3416,7 +3435,9 @@ func _move_walkers(delta: float) -> void:
 		if d2.length() < 0.5:
 			rb["target"] = _rand_in_rect(rb["rect"], 10.0)
 			continue
+		d2.y = 0.0
 		rn.position += d2.normalized() * float(rb["speed"]) * delta
+		rn.position.y = move_toward(rn.position.y, _cao_dat(rn.position), delta * 1.4)
 		rn.rotation.y = atan2(-d2.x, -d2.z)
 		rb["phase"] = float(rb.get("phase", 0.0)) + delta * 9.0
 		_walk_anim(rn, true, float(rb["speed"]), float(rb["phase"]))

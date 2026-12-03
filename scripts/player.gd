@@ -949,7 +949,9 @@ func _buoc_len(delta: float) -> void:
 		return
 	hv = hv.normalized() * maxf(hv.length(), 0.06)
 	var col: KinematicCollision3D = KinematicCollision3D.new()
-	if not test_move(global_transform, hv, col) or absf(col.get_normal().y) > 0.5:
+	# thân nhân vật là con nhộng tròn đáy: chạm mép bậc 15 cm (bó vỉa) cho pháp tuyến nghiêng ~0,5-0,6,
+	# vẫn là bậc cần bước lên chứ không phải dốc đi được (dốc đi được: > 0,7)
+	if not test_move(global_transform, hv, col) or absf(col.get_normal().y) > 0.7:
 		return
 	var up: Vector3 = Vector3(0.0, STEP_H, 0.0)
 	if test_move(global_transform, up):

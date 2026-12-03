@@ -1,0 +1,103 @@
+extends Node
+## Mặt đường thấp hơn vỉa hè, bó vỉa, ngã tư; xe máy mới.
+func _dir() -> String:
+	var d: String = ProjectSettings.globalize_path("res://_tam/shots/")
+	DirAccess.make_dir_recursive_absolute(d)
+	return d
+
+func shot(n: String) -> void:
+	get_viewport().get_texture().get_image().save_png(_dir() + "%s.png" % n)
+	print("saved ", n)
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+var m
+var cam: Camera3D
+
+func cam_at(pos: Vector3, at: Vector3, fov: float = 60.0) -> void:
+	if cam == null:
+		cam = Camera3D.new()
+		m.add_child(cam)
+	cam.fov = fov
+	cam.global_position = pos
+	cam.look_at(at)
+	cam.current = true
+
+func _ready() -> void:
+	m = load("res://scenes/main.tscn").instantiate()
+	get_tree().root.add_child.call_deferred(m)
+	await wait(2.0)
+	m.title_menu.start_game.emit()
+	await wait(1.0)
+	m.hud.hide_menu()
+	m._intro_end_mid()
+	await wait(0.5)
+	m.hud.hide_menu()
+	m.hud.visible = false
+	m._exit_room()
+	await wait(1.0)
+	GameState.minutes = 10.0 * 60.0
+	m._apply_time()
+	await wait(0.5)
+	var R: float = m.town.ROAD_Y
+	print("ROAD rects=", m.town.road_rects.size())
+	# 1. ngã ba đường dọc tây + đường ngang trên, nhìn từ vỉa hè
+	var ng: Vector3 = m._m(196, 198)
+	cam_at(ng + Vector3(-4.5, 1.65, 7.5), ng + Vector3(0, 0, -2), 70)
+	await wait(0.5)
+	shot("d_nga_ba")
+	# 2. bó vỉa cận cảnh
+	var mep: Vector3 = m._m(221, 300)
+	cam_at(mep + Vector3(-1.6, 0.55, 1.8), mep + Vector3(0.3, -0.1, -0.6), 60)
+	await wait(0.3)
+	shot("d_bo_via")
+	# 3. dọc đường dọc tây từ giữa lòng đường
+	var g: Vector3 = m._m(196, 420)
+	cam_at(g + Vector3(0, 1.6 + R, 0), g + Vector3(0, R + 0.6, -14), 72)
+	await wait(0.3)
+	shot("d_doc_duong")
+	# 4. người chơi đi từ lòng đường lên vỉa hè và xuống lại
+	var p0: Vector3 = m._m(200, 300)
+	m.player.teleport(Vector3(p0.x, R + 0.05, p0.z), -PI / 2.0)
+	await wait(0.6)
+	var y_duong: float = m.player.global_position.y
+	var t0: int = Time.get_ticks_msec()
+	var ev: InputEventKey = InputEventKey.new()
+	ev.physical_keycode = KEY_W
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	var y_max: float = -9.0
+	while Time.get_ticks_msec() - t0 < 2600:
+		await get_tree().physics_frame
+		y_max = maxf(y_max, m.player.global_position.y)
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	await wait(0.3)
+	print("BUOC y_max=%.3f" % y_max)
+	var y_via: float = m.player.global_position.y
+	print("BUOC y_duong=%.3f y_via=%.3f x0=%.2f x1=%.2f" % [y_duong, y_via, p0.x, m.player.global_position.x])
+	# 5. xe máy
+	var xe: Array = []
+	for n in m.town.get_children():
+		if n is Node3D and n.get_child_count() > 0 and str(n.get_child(0).scene_file_path).contains("xe_may"):
+			xe.append(n)
+	print("XE so luong=", xe.size())
+	var k: int = 0
+	for n in xe:
+		if k >= 3:
+			break
+		var nn: Node3D = n
+		var f: Vector3 = nn.global_basis.z
+		var r: Vector3 = nn.global_basis.x
+		cam_at(nn.global_position - f * 1.2 + r * 2.0 + Vector3(0, 1.25, 0), nn.global_position + Vector3(0, 0.55, 0), 55)
+		await wait(0.3)
+		shot("d_xe_%d" % k)
+		if k == 0:
+			cam_at(nn.global_position - f * 2.2 - r * 0.7 + Vector3(0, 1.0, 0), nn.global_position + Vector3(0, 0.55, 0), 50)
+			await wait(0.3)
+			shot("d_xe_sau")
+		k += 1
+	print("FPS ", Engine.get_frames_per_second())
+	get_tree().quit()

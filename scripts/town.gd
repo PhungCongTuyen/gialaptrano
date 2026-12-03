@@ -203,45 +203,291 @@ func build_ground(size: Vector3, roads: Array, holes: Array = []) -> void:
 		tile.uv1_scale = Vector3.ONE / 1.2
 		tile.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		tile.roughness = 0.95
-	# va chạm nền cát dưới lớp gạch (y = -6 cm); mặt gạch có va chạm riêng (_build_slabs) nên chỗ hố
-	# bong gạch thấp xuống thật, chân bước hụt xuống hố rồi bước lên lại
-	var gb: StaticBody3D = StaticBody3D.new()
-	gb.position = Vector3(0, -0.5 - TILE_T, 0)
-	var gcs: CollisionShape3D = CollisionShape3D.new()
-	var gsh: BoxShape3D = BoxShape3D.new()
-	gsh.size = Vector3(size.x, 1.0, size.z)
-	gcs.shape = gsh
-	gb.add_child(gcs)
-	add_child(gb)
-	# lớp cát nền bên dưới gạch (lộ ra ở chỗ gạch bong)
-	deco(self, Vector3(size.x, 0.9, size.z), Vector3(0, -TILE_T - 0.45, 0), _sand_mat())
-	# lớp gạch dày 6 cm, chừa các ô hố
-	if sidewalk_mat == null:
-		sidewalk_mat = tile
-	_build_slabs(size, holes, tile)
-	mat_mat_dat.append([tile, 0.3])
-	if sidewalk_mat != tile:
-		mat_mat_dat.append([sidewalk_mat, 0.3])
-	# mặt đường nhựa + mép vỉa hè
-	var asph: StandardMaterial3D = StandardMaterial3D.new()
-	asph.albedo_texture = asphalt_tex
-	asph.roughness = 1.0
-	var curb: StandardMaterial3D = mat(Color(0.62, 0.6, 0.58))
-	mat_mat_dat.append([curb, 0.35])
+	# lòng đường: các ô chữ nhật không chồng lên nhau (trước đây mỗi tuyến một tấm, chỗ giao nhau chồng lên nhau)
+	var full: Rect2 = Rect2(-size.x / 2.0, -size.z / 2.0, size.x, size.z)
+	var road_rs: Array = []
 	for r in roads:
 		var c: Vector3 = r["center"]
 		var sz: Vector3 = r["size"]
-		var m2: StandardMaterial3D = asph.duplicate()
-		m2.uv1_scale = Vector3(sz.x / 2.0, sz.z / 2.0, 1)
-		mat_mat_dat.append([m2, 0.12])
-		deco(self, Vector3(sz.x, 0.04, sz.z), c + Vector3(0, 0.02, 0), m2)
-		# mép vỉa hè hai bên: có va chạm, bước qua thấy hơi nhấc chân
-		if sz.x > sz.z:
-			for s in [-1.0, 1.0]:
-				solid(self, Vector3(sz.x, 0.08, 0.18), c + Vector3(0, 0.04, s * (sz.z / 2.0 + 0.09)), curb)
-		else:
-			for s in [-1.0, 1.0]:
-				solid(self, Vector3(0.18, 0.08, sz.z), c + Vector3(s * (sz.x / 2.0 + 0.09), 0.04, 0), curb)
+		road_rs.append(Rect2(c.x - sz.x / 2.0, c.z - sz.z / 2.0, sz.x, sz.z))
+	var duong: Array = hop_nhat(road_rs)
+	road_rects = duong
+	var nen: Array = tru_hcn(full, duong)    # phần còn lại: vỉa hè, khe nhà, sân (cao bằng mặt gạch)
+	# va chạm: nền cát dưới lớp gạch (y = -6 cm) ở phần vỉa hè; lòng đường thấp hơn vỉa hè ROAD_Y
+	var gb: StaticBody3D = StaticBody3D.new()
+	for r in nen:
+		_hop_nen(gb, r, -TILE_T)
+	for r in duong:
+		_hop_nen(gb, r, ROAD_Y)
+	add_child(gb)
+	# lớp cát nền bên dưới gạch (lộ ra ở chỗ gạch bong); không phủ lên lòng đường
+	var sand: Material = _sand_mat()
+	for r in nen:
+		deco(self, Vector3(r.size.x, 0.9, r.size.y), Vector3(r.get_center().x, -TILE_T - 0.45, r.get_center().y), sand)
+	# lớp gạch dày 6 cm, chừa các ô hố và lòng đường
+	if sidewalk_mat == null:
+		sidewalk_mat = tile
+	var cat: Array = holes.duplicate()
+	for r in duong:
+		cat.append({"rect": r})
+	_build_slabs(size, cat, tile)
+	mat_mat_dat.append([tile, 0.3])
+	if sidewalk_mat != tile:
+		mat_mat_dat.append([sidewalk_mat, 0.3])
+	_dung_mat_duong(duong, full)
+
+
+## Mặt đường nhựa (thấp hơn vỉa hè), bó vỉa bê tông chỉ ở chỗ vỉa hè giáp đường, dải bẩn sát bó vỉa, nắp cống.
+func _dung_mat_duong(duong: Array, full: Rect2) -> void:
+	var asph: StandardMaterial3D = StandardMaterial3D.new()
+	if ResourceLoader.exists(DUONG + "nhua_albedo.png"):
+		asph.albedo_texture = load(DUONG + "nhua_albedo.png")
+		asph.normal_enabled = true
+		asph.normal_texture = load(DUONG + "nhua_normal.png")
+		asph.normal_scale = 0.8
+		asph.roughness_texture = load(DUONG + "nhua_rough.png")
+		asph.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	else:
+		asph.albedo_texture = asphalt_tex
+	asph.roughness = 1.0
+	asph.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat_mat_dat.append([asph, 0.12])
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in duong:
+		var a: Vector3 = Vector3(r.position.x, ROAD_Y, r.position.y)
+		var b: Vector3 = Vector3(r.end.x, ROAD_Y, r.end.y)
+		_quad(st, [a, Vector3(b.x, ROAD_Y, a.z), b, Vector3(a.x, ROAD_Y, b.z)], Vector3.UP, 1.0 / NHUA_LAP_M)
+	st.generate_tangents()
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = asph
+	add_child(mi)
+	# bó vỉa: dọc mép các ô lòng đường, chỗ phía ngoài không phải lòng đường (và còn trong khu phố)
+	var bv: StandardMaterial3D = StandardMaterial3D.new()
+	if ResourceLoader.exists(DUONG + "bo_via_albedo.png"):
+		bv.albedo_texture = load(DUONG + "bo_via_albedo.png")
+		bv.normal_enabled = true
+		bv.normal_texture = load(DUONG + "bo_via_normal.png")
+		bv.uv1_triplanar = true
+		bv.uv1_world_triplanar = true
+		bv.uv1_scale = Vector3(0.5, 2.0, 0.5)
+	else:
+		bv.albedo_color = Color(0.62, 0.6, 0.58)
+	bv.roughness = 0.9
+	mat_mat_dat.append([bv, 0.35])
+	var ban: StandardMaterial3D = StandardMaterial3D.new()
+	ban.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ban.albedo_texture = load(DUONG + "ban_mep.png") if ResourceLoader.exists(DUONG + "ban_mep.png") else null
+	ban.roughness = 0.95
+	ban.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cong: StandardMaterial3D = StandardMaterial3D.new()
+	cong.albedo_texture = load(DUONG + "nap_cong.png") if ResourceLoader.exists(DUONG + "nap_cong.png") else null
+	cong.roughness = 0.6
+	cong.metallic = 0.4
+	var bst: SurfaceTool = SurfaceTool.new()
+	bst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dst: SurfaceTool = SurfaceTool.new()
+	dst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vc: StaticBody3D = StaticBody3D.new()
+	var dem_cong: int = 0
+	for r in duong:
+		# 4 cạnh: [điểm đầu, điểm cuối, hướng ra ngoài lòng đường]
+		var canh: Array = [
+			[Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(0, -1)],
+			[Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.end.y), Vector2(0, 1)],
+			[Vector2(r.position.x, r.position.y), Vector2(r.position.x, r.end.y), Vector2(-1, 0)],
+			[Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(1, 0)],
+		]
+		for e in canh:
+			for doan in _doan_giap_via(e[0], e[1], e[2], duong, full):
+				var p0: Vector2 = doan[0]
+				var p1: Vector2 = doan[1]
+				var n: Vector2 = e[2]
+				_bo_via(bst, vc, p0 + n * 0.004, p1 + n * 0.004, n)   # lấn 4 mm ra đường: không trùng mặt bên gạch / cát
+				_dai_ban(dst, p0, p1, n)
+				# nắp cống sát bó vỉa, khoảng 14 m một cái
+				var dai: float = p0.distance_to(p1)
+				var k: int = int(floor(dai / 14.0))
+				for i in k:
+					var t: float = (float(i) + 0.5) / float(k)
+					var q: Vector2 = p0.lerp(p1, t) - n * 0.32
+					var sz: Vector2 = Vector2(0.4, 0.8) if absf(n.x) > 0.5 else Vector2(0.8, 0.4)
+					deco(self, Vector3(sz.x, 0.02, sz.y), Vector3(q.x, ROAD_Y + 0.004, q.y), cong)
+					dem_cong += 1
+	bst.generate_normals()
+	var bmi: MeshInstance3D = MeshInstance3D.new()
+	bmi.mesh = bst.commit()
+	bmi.material_override = bv
+	add_child(bmi)
+	add_child(vc)
+	var dmi: MeshInstance3D = MeshInstance3D.new()
+	dmi.mesh = dst.commit()
+	dmi.material_override = ban
+	dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dmi)
+
+
+## Các đoạn của cạnh (a -> b) mà phía ngoài (hướng n) không phải lòng đường và vẫn trong khu phố.
+func _doan_giap_via(a: Vector2, b: Vector2, n: Vector2, duong: Array, full: Rect2) -> Array:
+	var out: Array = []
+	var dai: float = a.distance_to(b)
+	var buoc: int = maxi(1, int(ceil(dai / 0.1)))
+	var bat_dau: float = -1.0
+	for i in buoc + 1:
+		var t: float = minf(float(i) / float(buoc), 1.0)
+		var tm: float = minf((float(i) + 0.5) / float(buoc), 1.0)
+		var q: Vector2 = a.lerp(b, tm) + n * 0.05
+		var co: bool = i < buoc and full.has_point(q)
+		if co:
+			for r in duong:
+				if (r as Rect2).has_point(q):
+					co = false
+					break
+		if co and bat_dau < 0.0:
+			bat_dau = t
+		elif not co and bat_dau >= 0.0:
+			out.append([a.lerp(b, bat_dau), a.lerp(b, t)])
+			bat_dau = -1.0
+	return out
+
+
+## Một đoạn bó vỉa: khối bê tông nằm phía vỉa hè, mặt trên nhô 1 cm trên gạch, mép trên vát, chân xuống lòng đường.
+func _bo_via(st: SurfaceTool, vc: StaticBody3D, p0: Vector2, p1: Vector2, n: Vector2) -> void:
+	var d: Vector2 = (p1 - p0).normalized()
+	var top: float = 0.012
+	var day: float = ROAD_Y - 0.03
+	var w: float = BO_VIA_W
+	var vat: float = 0.025
+	var v3: Callable = func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, y, p.y)
+	# tiết diện (từ mép đường vào trong): chân -> mặt đứng -> vát -> mặt trên -> mép trong
+	var up: Vector3 = Vector3.UP
+	var ra: Vector3 = Vector3(n.x, 0.0, n.y)
+	var pr: Array = [[0.0, day], [0.0, top - vat], [vat, top], [w, top], [w, top - 0.07]]
+	var huong: Array = [ra, (ra + up).normalized(), up, -ra]   # pháp tuyến mong muốn của từng mặt
+	for k in pr.size() - 1:
+		var o0: Vector2 = -n * float(pr[k][0])
+		var o1: Vector2 = -n * float(pr[k + 1][0])
+		var y0: float = pr[k][1]
+		var y1: float = pr[k + 1][1]
+		var a: Vector3 = v3.call(p0 + o0, y0)
+		var b: Vector3 = v3.call(p1 + o0, y0)
+		var c: Vector3 = v3.call(p1 + o1, y1)
+		var e: Vector3 = v3.call(p0 + o1, y1)
+		# Godot: mặt trước có (b-a)x(c-a) ngược chiều pháp tuyến nhìn thấy
+		var nn: Vector3 = (b - a).cross(c - a)
+		var tri: Array = [a, b, c, a, c, e] if nn.dot(huong[k]) < 0.0 else [a, c, b, a, e, c]
+		for v in tri:
+			st.add_vertex(v)
+	# va chạm: hộp từ chân tới mặt trên
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	var len: float = p0.distance_to(p1)
+	var mid: Vector2 = (p0 + p1) / 2.0 - n * (w / 2.0)
+	bs.size = Vector3(len if absf(d.x) > 0.5 else w, top - day, w if absf(d.x) > 0.5 else len)
+	cs.shape = bs
+	cs.position = Vector3(mid.x, (top + day) / 2.0, mid.y)
+	vc.add_child(cs)
+
+
+## Dải bẩn trên mặt đường sát chân bó vỉa (đất cát, nước đọng), rộng ~0,45 m.
+func _dai_ban(st: SurfaceTool, p0: Vector2, p1: Vector2, n: Vector2) -> void:
+	var y: float = ROAD_Y + 0.003
+	var w: float = 0.45
+	var len: float = p0.distance_to(p1)
+	var a: Vector3 = Vector3(p0.x, y, p0.y)
+	var b: Vector3 = Vector3(p1.x, y, p1.y)
+	var c: Vector3 = Vector3(p1.x + n.x * w, y, p1.y + n.y * w)
+	var e: Vector3 = Vector3(p0.x + n.x * w, y, p0.y + n.y * w)
+	var u0: float = (p0.x + p0.y) / 4.0
+	var u1: float = u0 + len / 4.0
+	var vs: Array = [[a, Vector2(u0, 0)], [b, Vector2(u1, 0)], [c, Vector2(u1, 1)], [a, Vector2(u0, 0)], [c, Vector2(u1, 1)], [e, Vector2(u0, 1)]]
+	for v in vs:
+		st.set_normal(Vector3.UP)
+		st.set_uv(v[1])
+		st.add_vertex(v[0])
+
+
+func _hop_nen(body: StaticBody3D, r: Rect2, top: float) -> void:
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(r.size.x, 1.0, r.size.y)
+	cs.shape = bs
+	cs.position = Vector3(r.get_center().x, top - 0.5, r.get_center().y)
+	body.add_child(cs)
+
+
+## Hợp các hình chữ nhật thành các hình chữ nhật rời nhau (quét theo trục x, gộp khoảng theo z).
+static func hop_nhat(rs: Array) -> Array:
+	var xs: Array = []
+	for r in rs:
+		xs.append((r as Rect2).position.x)
+		xs.append((r as Rect2).end.x)
+	xs.sort()
+	var out: Array = []
+	var dang: Dictionary = {}   # khoảng z đang mở -> Rect2 đang kéo dài theo x
+	for i in xs.size() - 1:
+		var xa: float = xs[i]
+		var xb: float = xs[i + 1]
+		if xb - xa < 0.0001:
+			continue
+		var khoang: Array = []
+		for r in rs:
+			var rr: Rect2 = r
+			if rr.position.x < xb - 0.0001 and rr.end.x > xa + 0.0001:
+				khoang.append(Vector2(rr.position.y, rr.end.y))
+		khoang.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var gop: Array = []
+		for k in khoang:
+			if not gop.is_empty() and k.x <= (gop[-1] as Vector2).y + 0.0001:
+				gop[-1] = Vector2((gop[-1] as Vector2).x, maxf((gop[-1] as Vector2).y, k.y))
+			else:
+				gop.append(k)
+		var moi: Dictionary = {}
+		for g in gop:
+			var key: String = "%.4f_%.4f" % [g.x, g.y]
+			if dang.has(key):
+				var rr2: Rect2 = dang[key]
+				rr2.size.x = xb - rr2.position.x
+				moi[key] = rr2
+			else:
+				moi[key] = Rect2(xa, g.x, xb - xa, g.y - g.x)
+		for key in dang:
+			if not moi.has(key):
+				out.append(dang[key])
+		dang = moi
+	for key in dang:
+		out.append(dang[key])
+	return out
+
+
+## full trừ đi các hình chữ nhật cuts -> các hình chữ nhật rời nhau.
+static func tru_hcn(full: Rect2, cuts: Array) -> Array:
+	var xs: Array = [full.position.x, full.end.x]
+	for c in cuts:
+		xs.append(clampf((c as Rect2).position.x, full.position.x, full.end.x))
+		xs.append(clampf((c as Rect2).end.x, full.position.x, full.end.x))
+	xs.sort()
+	var out: Array = []
+	for i in xs.size() - 1:
+		var xa: float = xs[i]
+		var xb: float = xs[i + 1]
+		if xb - xa < 0.0001:
+			continue
+		var khoang: Array = []
+		for c in cuts:
+			var cr: Rect2 = c
+			if cr.position.x < xb - 0.0001 and cr.end.x > xa + 0.0001:
+				khoang.append(Vector2(cr.position.y, cr.end.y))
+		khoang.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var cur: float = full.position.y
+		for k in khoang:
+			if k.x > cur + 0.0001:
+				out.append(Rect2(xa, cur, xb - xa, k.x - cur))
+			cur = maxf(cur, k.y)
+		if full.end.y > cur + 0.0001:
+			out.append(Rect2(xa, cur, xb - xa, full.end.y - cur))
+	return out
 
 
 # ====================================================================== dãy nhà ống
@@ -324,7 +570,7 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 		var info: Dictionary = _tube_house(root, cx, hw, D, floors, opts)
 		if is_main:
 			result = info
-		elif rng.randf() < 0.55:
+		elif rng.randf() < 0.3:
 			bike_spots.append({"pos": root.to_global(Vector3(cx + rng.randf_range(-0.8, 0.8), 0, D / 2.0 + 1.3)), "yaw": yaw_of(root) + rng.randf_range(-0.25, 0.25)})
 	if not result_trai.is_empty() and not result.is_empty():
 		result["trai"] = result_trai
@@ -814,30 +1060,81 @@ func _tube_house(root: Node3D, cx: float, hw: float, D: float, floors: int, o: D
 
 # ====================================================================== đồ vật đường phố
 
+## Xe máy dựng chân chống trên vỉa hè: xe số (kiểu Wave) hoặc xe ga (kiểu Vision), dựng bằng Blender
+## (tools/blender/xe_may.py -> models/xe_may). Màu sơn và biển số khác nhau từng chiếc.
+const XE_MAY: Array = ["res://models/xe_may/xe_so.glb", "res://models/xe_may/xe_so.glb", "res://models/xe_may/xe_ga.glb"]
+## màu sơn phổ biến: đỏ đô, đen, trắng ngọc trai, xanh dương, xám bạc, đỏ tươi, nâu cà phê
+const SON_XE: Array = [Color(0.42, 0.03, 0.04), Color(0.025, 0.025, 0.03), Color(0.8, 0.8, 0.78), Color(0.05, 0.14, 0.45),
+	Color(0.45, 0.46, 0.48), Color(0.62, 0.05, 0.04), Color(0.25, 0.15, 0.09), Color(0.025, 0.025, 0.03)]
+var _xe_mat: Dictionary = {}
+
+
 func build_motorbike(pos: Vector3, yaw: float) -> void:
+	var path: String = XE_MAY[rng.randi_range(0, XE_MAY.size() - 1)]
 	var r: Node3D = Node3D.new()
 	r.position = pos
 	r.rotation = Vector3(0, yaw, 0)
 	add_child(r)
-	var body: Color = [Color(0.8, 0.1, 0.1), Color(0.1, 0.2, 0.6), Color(0.1, 0.1, 0.1), Color(0.9, 0.9, 0.9), Color(0.2, 0.5, 0.3)][rng.randi_range(0, 4)]
-	var tire: StandardMaterial3D = mat(Color(0.08, 0.08, 0.08))
-	for z in [-0.6, 0.6]:
-		var w: MeshInstance3D = cyl(r, 0.28, 0.28, 0.1, Vector3(0, 0.28, z), tire, Vector3(0, 0, PI / 2.0))
-		w.name = "wheel"
-	deco(r, Vector3(0.3, 0.35, 1.0), Vector3(0, 0.55, 0.05), mat(body, 0.4, 0.3))
-	deco(r, Vector3(0.28, 0.12, 0.55), Vector3(0, 0.8, -0.15), mat(Color(0.12, 0.1, 0.1)))  # yên
-	deco(r, Vector3(0.12, 0.7, 0.12), Vector3(0, 0.75, 0.55), mat(body, 0.4, 0.3))
-	deco(r, Vector3(0.65, 0.05, 0.05), Vector3(0, 1.1, 0.55), mat(Color(0.2, 0.2, 0.2), 0.4, 0.7))  # ghi đông
-	deco(r, Vector3(0.18, 0.15, 0.08), Vector3(0, 0.95, 0.68), mat(Color(1, 1, 0.85)))
-	# va chạm nhỏ
+	if ResourceLoader.exists(path):
+		var m: Node3D = (load(path) as PackedScene).instantiate()
+		r.add_child(m)
+		var son: int = rng.randi_range(0, SON_XE.size() - 1)
+		var bien: int = rng.randi_range(0, 3)
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = (mi as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var sm: Material = mesh.surface_get_material(i)
+				if sm == null:
+					continue
+				var ten: String = sm.resource_name
+				var thay: Material = _xe_vat_lieu(ten, son, bien, sm)
+				if thay != null:
+					(mi as MeshInstance3D).set_surface_override_material(i, thay)
+	else:
+		deco(r, Vector3(0.3, 0.5, 1.6), Vector3(0, 0.5, 0), mat(SON_XE[0], 0.4))
+	# va chạm: thân xe (hộp) — người chơi đi vòng qua, không trèo lên được
 	var b: StaticBody3D = StaticBody3D.new()
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var sh: BoxShape3D = BoxShape3D.new()
-	sh.size = Vector3(0.6, 1.0, 1.7)
+	sh.size = Vector3(0.62, 1.05, 1.9)
 	cs.shape = sh
-	cs.position = Vector3(0, 0.5, 0)
+	cs.position = Vector3(0.05, 0.52, 0.0)
 	b.add_child(cs)
 	r.add_child(b)
+
+
+func _xe_vat_lieu(ten: String, son: int, bien: int, goc: Material) -> Material:
+	var key: String = "%s_%d_%d" % [ten, son, bien]
+	if _xe_mat.has(key):
+		return _xe_mat[key]
+	var m: StandardMaterial3D = null
+	match ten:
+		"SonXe":
+			m = StandardMaterial3D.new()
+			m.albedo_color = SON_XE[son]
+			m.roughness = 0.22
+			m.metallic = 0.15 if son != 2 else 0.05
+			m.clearcoat_enabled = true
+			m.clearcoat = 0.8
+			m.clearcoat_roughness = 0.15
+			key = "SonXe_%d" % son
+		"BienSoXe":
+			m = StandardMaterial3D.new()
+			if ResourceLoader.exists("res://textures/xe_may/bien_so.png"):
+				m.albedo_texture = load("res://textures/xe_may/bien_so.png")
+			m.uv1_offset = Vector3(float(bien % 2) * 0.5, float(bien / 2) * 0.5, 0) - Vector3(0, 0, 0)
+			m.roughness = 0.45
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"DenPhaXe", "DenHauXe", "XiNhanXe":
+			m = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else null
+			if m != null:
+				m.emission_enabled = true
+				m.emission = m.albedo_color * (0.12 if ten == "DenPhaXe" else 0.25)
+			key = ten
+		_:
+			return null
+	_xe_mat[key] = m
+	return m
 
 
 const STOOL_MODELS: Array = ["res://models/ban_ghe/ghe_nhua_xanh_reu.glb", "res://models/ban_ghe/ghe_nhua_vang.glb", "res://models/ban_ghe/ghe_nhua_do.glb", "res://models/ban_ghe/ghe_nhua_xanh.glb"]
@@ -1140,6 +1437,11 @@ func animate_walk(parts: Dictionary, phase: float, moving: bool) -> void:
 
 const TILE_P: float = 0.3      # chu kỳ viên gạch (khớp texture: 8 viên / 2,4 m)
 const TILE_T: float = 0.06     # độ dày viên gạch
+const ROAD_Y: float = -0.15     # mặt đường nhựa thấp hơn mặt vỉa hè 15 cm
+const BO_VIA_W: float = 0.2     # bề rộng viên bó vỉa
+const NHUA_LAP_M: float = 4.0   # texture nhựa đường lặp mỗi 4 m
+const DUONG: String = "res://textures/duong/"
+var road_rects: Array = []      # lòng đường (Rect2 theo x, z), main dùng để tính độ cao chân người
 const TILE_OCT_MODEL: String = "res://models/via_he/gach_bat_giac.glb"
 const TILE_SQ_MODEL: String = "res://models/via_he/gach_vuong.glb"
 const LEAF_MODEL: String = "res://models/via_he/la_rung.glb"
