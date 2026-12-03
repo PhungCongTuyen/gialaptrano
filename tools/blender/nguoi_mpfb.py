@@ -710,38 +710,45 @@ def anim_dung_noi(rig):
 
 
 def anim_di_bo(rig):
-    """chu kỳ đi bộ 1 giây (2 bước, ~1,3 m/s): chân trụ gần thẳng, chân lướt gập gối, gót chạm đất
-    rồi bàn chân áp sàn, mũi chân đẩy; hông xoay và hạ nhẹ, vai xoay ngược, tay vung ngược chân"""
+    """chu kỳ đi bộ 1 giây (2 bước, ~1,3 m/s), dáng người thẳng lưng:
+    - hông: cao nhất lúc hai chân lướt qua nhau (chân trụ thẳng), thấp nhất lúc hai chân cùng chạm đất;
+      xoay nhẹ theo bước, vai xoay ngược hông
+    - chân trụ gần thẳng, chân lướt gập gối (~55°), gót chạm đất rồi bàn chân áp sàn, mũi chân đẩy
+    - thân thẳng (không đổ người về trước), đầu nhìn thẳng
+    - tay buông thẳng sát thân, vung ngược chân từ vai (~±13°), khuỷu chỉ hơi gập, gập thêm chút khi vung ra trước"""
     act = new_action(rig, "di_bo")
-    A = 0.36
+    A = 0.34
     for f in range(0, 25, 2):
         p = 2 * math.pi * f / 24
         reset(rig)
-        move(rig, "pelvis", (0, 0, -0.012 - 0.014 * math.cos(2 * p)))      # thấp nhất lúc hai chân chạm đất
-        rotz(rig, "pelvis", 0.07 * math.sin(p))
+        move(rig, "pelvis", (0, 0, -0.008 + 0.01 * math.cos(2 * p)))
+        rotz(rig, "pelvis", 0.06 * math.sin(p))
         for s_, side, ph in ((1, "l", 0.0), (-1, "r", math.pi)):
             q = p + ph
             a = A * math.sin(q)                     # >0: chân ở phía trước
             lui = max(0.0, math.cos(q))             # >0: chân đang đưa về trước (pha lướt)
-            b = 0.06 + 1.0 * lui ** 1.6             # gập gối nhiều nhất giữa pha lướt
-            b += 0.12 * max(0.0, -math.cos(q)) * max(0.0, math.sin(q))   # chùng gối nhẹ khi đỡ người
-            aim(rig, "thigh_" + side, (s_ * 0.03, -math.sin(a), -math.cos(a)))
+            b = 0.03 + 0.92 * lui ** 1.8            # gập gối nhiều nhất giữa pha lướt, chân trụ gần thẳng
+            b += 0.08 * max(0.0, -math.cos(q)) * max(0.0, math.sin(q))   # chùng gối nhẹ khi gót vừa chạm
+            aim(rig, "thigh_" + side, (s_ * 0.025, -math.sin(a), -math.cos(a)))
             aim(rig, "calf_" + side, (s_ * 0.01, -math.sin(a - b), -math.cos(a - b)))
-            # bàn chân: gót chạm (mũi hếch) -> áp sàn -> nhón mũi đẩy khi chân ở sau
             sau = max(0.0, -a / A)
             truoc = max(0.0, a / A) * (1.0 - lui)
-            fp = 0.42 - 0.35 * truoc + 0.55 * sau * (1.0 - lui) + 0.25 * lui
+            fp = 0.42 - 0.35 * truoc + 0.5 * sau * (1.0 - lui) + 0.22 * lui
             aim(rig, "foot_" + side, (0, -1, -fp))
             aim(rig, "ball_" + side, (0, -1, 0.15 * sau * (1.0 - lui)))
-        rotz(rig, "spine_03", -0.12 * math.sin(p))
-        aim(rig, "spine_02", (0, -0.04, 1))
+        rotz(rig, "spine_03", -0.08 * math.sin(p))
+        aim(rig, "spine_01", (0, 0.015, 1))
+        aim(rig, "spine_02", (0, 0.02, 1))
+        aim(rig, "spine_03", (0, 0.01, 1))
         for s_, side in ((1, "l"), (-1, "r")):
-            c = -0.28 * math.sin(p) * s_            # tay trái vung ngược chân trái
-            aim(rig, "upperarm_" + side, (s_ * 0.11, -math.sin(c), -math.cos(c)))
-            aim(rig, "lowerarm_" + side, (s_ * 0.05, -math.sin(c + 0.35 + 0.15 * max(0.0, c)), -math.cos(c + 0.35)))
-            aim(rig, "hand_" + side, (s_ * 0.03, -math.sin(c + 0.3), -math.cos(c + 0.3)))
-        aim(rig, "neck_01", (0, -0.08, 1))
-        aim(rig, "head", (0, 0.05, 1))
+            c = -0.23 * math.sin(p) * s_ - 0.03     # tay trái vung ngược chân trái, hơi lệch ra sau
+            truoc_t = max(0.0, c)
+            aim(rig, "upperarm_" + side, (s_ * 0.05, -math.sin(c), -math.cos(c)))
+            ck = c + 0.1 + 0.55 * truoc_t           # khuỷu: hơi gập, gập thêm khi tay ra trước
+            aim(rig, "lowerarm_" + side, (s_ * 0.02, -math.sin(ck), -math.cos(ck)))
+            aim(rig, "hand_" + side, (s_ * 0.01, -math.sin(ck + 0.04), -math.cos(ck + 0.04)))
+        aim(rig, "neck_01", (0, -0.02, 1))
+        aim(rig, "head", (0, 0.02, 1))
         ngon_tay(rig, 0.3)
         key_all(rig, f)
     push_nla(rig, act, "di_bo")

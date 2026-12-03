@@ -48,7 +48,8 @@ var creditor_npc: Node3D     # chủ nợ đứng trước cửa (ngày 1)
 var site_gate: StaticBody3D  # cổng khóa khu công trường
 var trays: Array = []        # mâm cơm vợ nấu (phòng trọ, nhà mới)
 var junk_npc: Node3D
-var walkers: Array = []      # người đi đường (đi cả trên mặt đường, vào quán ăn, tiệm vàng)
+var walkers: Array = []
+var _dang_noi_voi: Node = null   # người đi đường đang nói chuyện với mình      # người đi đường (đi cả trên mặt đường, vào quán ăn, tiệm vàng)
 var groups: Array = []       # các nhóm người đứng nói chuyện
 var group_period: String = ""
 var robbers: Array = []      # trấn lột sau 23:00
@@ -127,11 +128,14 @@ func _process(delta: float) -> void:
 	if player.use_time < 0.0:
 		player.hold_item(GameState.selected_id() if game_live else "")
 	var free: bool = game_live and not hud.menu_open and not hud.fading and not hud.inv_open and not hud.live_open and not GameState.finished
+	# người ngoài phố vẫn đi lại bình thường khi mình đang nói chuyện / mở túi đồ (chỉ người đang nói với mình
+	# đứng lại); dừng khi tạm dừng game (ESC), đang chuyển cảnh, ở màn hình chính
+	if game_live and not hud.fading and not GameState.finished and title_menu == null:
+		_move_walkers(delta)
 	if free:
 		GameState.tick(delta)
 		_check_needs()
 		_update_world()
-		_move_walkers(delta)
 		_check_first_meet()
 		_check_robbers()
 		_update_site(delta)
@@ -3458,6 +3462,8 @@ func _move_walkers(delta: float) -> void:
 			walkers.remove_at(i)
 	for wk in walkers:
 		var n: StaticBody3D = wk["node"]
+		if hud.menu_open and is_instance_valid(_dang_noi_voi) and n == _dang_noi_voi:
+			wk["noi_chuyen"] = maxf(float(wk.get("noi_chuyen", 0.0)), 1.5)   # thoại chưa xong thì còn đứng nói
 		if float(wk.get("noi_chuyen", 0.0)) > 0.0:
 			wk["noi_chuyen"] = float(wk["noi_chuyen"]) - delta   # đang dừng lại nói chuyện với mình
 			_walk_anim(n, false)
@@ -4838,9 +4844,10 @@ func _talk_npc(t: Node) -> void:
 	if t is Node3D:
 		if t.has_meta("npc"):
 			_npc_nhin(t.get_meta("npc"), true)
+		_dang_noi_voi = t
 		for wk in walkers:
 			if wk["node"] == t:
-				wk["noi_chuyen"] = 6.0     # dừng lại nói chuyện, xong mới đi tiếp
+				wk["noi_chuyen"] = 2.0     # dừng lại nói chuyện (giữ nguyên khi thoại còn mở), xong mới đi tiếp
 	_say(who, text, _noop, "")
 
 
