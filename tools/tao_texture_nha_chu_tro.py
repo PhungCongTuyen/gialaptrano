@@ -119,12 +119,12 @@ def gach_hoa():
 
 
 def bien_cho_thue():
-    """mặt biển hộp đèn đứng trước cửa (dọc 0,62 x 0,92 m): nền xanh lá, viền trắng, chữ to đậm kiểu biển quảng cáo
-    phố: CHO THUÊ (trắng) / TRỌ (đỏ viền trắng, rất to) / GIÁ RẺ (vàng). Ảnh 512 x 768."""
+    """mặt biển hộp đèn đứng trước cửa (dọc 0,62 x 0,92 m): nền đỏ, viền vàng, chữ vàng to đậm kiểu biển quảng cáo
+    phố: CHO THUÊ / TRỌ (rất to) / GIÁ RẺ. Ảnh 512 x 768."""
     W, H = 512, 768
-    im = Image.new("RGB", (W, H), (18, 128, 62))
+    im = Image.new("RGB", (W, H), (200, 16, 22))
     d = ImageDraw.Draw(im)
-    d.rectangle([10, 10, W - 11, H - 11], outline=(245, 245, 240), width=10)
+    d.rectangle([10, 10, W - 11, H - 11], outline=(255, 214, 30), width=10)
 
     def mont(sz):
         f = ImageFont.truetype(os.path.join(GOC, "fonts", "Montserrat-VF.ttf"), sz)
@@ -147,9 +147,9 @@ def bien_cho_thue():
         else:
             d.text((x, y), txt, font=f, fill=mau)
 
-    dong("CHO THUÊ", 104, 70, (255, 255, 255))
-    dong("TRỌ", 250, 205, (225, 25, 30), (255, 255, 255), 9)
-    dong("GIÁ RẺ", 128, 530, (255, 222, 40), (120, 60, 0), 4)
+    dong("CHO THUÊ", 104, 70, (255, 220, 40), (110, 0, 0), 3)
+    dong("TRỌ", 250, 205, (255, 220, 40), (110, 0, 0), 7)
+    dong("GIÁ RẺ", 128, 530, (255, 220, 40), (110, 0, 0), 4)
     a = np.asarray(im).astype(float) / 255.0
     a = a * (1 - 0.06 * np.clip(_n((H, W), 18, False) * 0.5, 0, 1)[..., None])
     _save(a, "bien_cho_thue.png")

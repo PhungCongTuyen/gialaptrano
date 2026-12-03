@@ -430,7 +430,7 @@ func _apply_time() -> void:
 	# sương mù chỉ phủ nhẹ lên bầu trời (để thấy mây, trăng, sao); mưa thì trời mờ đặc hơn
 	env.fog_sky_affect = 0.12 + 0.55 * mua
 	env.fog_light_color = hor.lerp(xam, clampf(che * 0.6 + mua * 0.5, 0.0, 1.0))
-	town.set_night(night)
+	town.set_night(night, h)
 
 
 func _box(parent: Node, size: Vector3, pos: Vector3, color: Color, solid: bool = true) -> StaticBody3D:

@@ -9,7 +9,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var mats: Dictionary = {}
 var window_mats: Array = []     # kính cửa sổ: sáng đèn vào buổi tối
 var sign_mats: Array = []       # biển hiệu: phát sáng buổi tối
-var lamps: Array = []           # đèn đường (OmniLight3D)
+var lamps: Array = []           # đèn đường (SpotLight3D chiếu hình nón xuống mặt đường)
+var lamp_bulbs: Array = []      # bóng đèn đường (vật liệu phát sáng)
 var bike_spots: Array = []
 var shutter_tex: ImageTexture
 var tile_tex: ImageTexture
@@ -1359,16 +1360,24 @@ func build_pole_net(cot: Array, nhip: Array) -> void:
 			bulb.emission_enabled = true
 			bulb.emission = Color(1, 0.85, 0.55)
 			bulb.emission_energy_multiplier = 0.0
-			sign_mats.append(bulb)
+			lamp_bulbs.append(bulb)
 			var bong: MeshInstance3D = deco(self, Vector3(0.35, 0.1, 0.2), arm2 + Vector3(0, -0.05, 0), bulb)
 			bong.rotation.y = atan2(den.x, den.z)
-			var l: OmniLight3D = OmniLight3D.new()
-			l.position = arm2 + Vector3(0, -0.3, 0)
-			l.omni_range = 16.0
-			l.omni_attenuation = 0.8
-			l.light_energy = 0.0
-			l.light_color = Color(1.0, 0.82, 0.55)
+			# đèn chiếu hình nón xuống mặt đường, hơi nghiêng ra lòng đường: vũng sáng bán kính ~5 m dưới mỗi cột,
+			# giữa hai cột (cách nhau 15-24 m) còn khoảng tối
+			var l: SpotLight3D = SpotLight3D.new()
+			var goc_l: Vector3 = arm2 + Vector3(0, -0.12, 0)
+			var huong_l: Vector3 = (den * 1.6 + Vector3(0, -6.0, 0)).normalized()
+			l.transform = Transform3D(Basis.looking_at(huong_l, Vector3.FORWARD if absf(den.x) > 0.5 else Vector3.RIGHT), goc_l)
 			add_child(l)
+			l.spot_range = 10.0
+			l.spot_angle = 44.0
+			l.spot_angle_attenuation = 1.6
+			l.spot_attenuation = 0.7
+			l.light_energy = 0.0
+			l.light_color = Color(1.0, 0.8, 0.5)
+			l.light_specular = 0.6
+			l.shadow_enabled = false
 			lamps.append(l)
 	# dây điện võng giữa các cột (nhiều sợi, độ cao khác nhau; nhịp dài võng nhiều hơn)
 	for nh in nhip:
@@ -1383,13 +1392,31 @@ func build_pole_net(cot: Array, nhip: Array) -> void:
 
 
 ## Ban đêm: bật đèn cửa sổ, biển hiệu, đèn đường. t = 0 (ngày) .. 1 (đêm)
-func set_night(t: float) -> void:
+## Đèn buổi tối. t: độ tối (0 ngày - 1 đêm), h: giờ trong ngày (có phần lẻ).
+## - Nhà dân (cửa sổ) và biển hiệu: bật khi trời bắt đầu tối; từ 22:30 tắt dần mỗi nhà một lúc, 23:30 tắt hết
+##   (đến sáng không bật lại).
+## - Đèn đường: sáng suốt đêm theo độ tối.
+func set_night(t: float, h: float = 20.0) -> void:
+	var khuya: bool = h < 5.5
 	for i in window_mats.size():
-		(window_mats[i] as StandardMaterial3D).emission_energy_multiplier = t * (1.2 + 1.2 * float(i % 3) / 2.0)
-	for m in sign_mats:
-		(m as StandardMaterial3D).emission_energy_multiplier = t * 1.5
+		var tat: float = 22.5 + _ngau_nhien(i, 17) * 1.0
+		var bat: bool = not khuya and h < tat
+		(window_mats[i] as StandardMaterial3D).emission_energy_multiplier = (t * (1.2 + 1.2 * float(i % 3) / 2.0)) if bat else 0.0
+	for i in sign_mats.size():
+		var tat2: float = 22.5 + _ngau_nhien(i, 41) * 1.0
+		var bat2: bool = not khuya and h < tat2
+		(sign_mats[i] as StandardMaterial3D).emission_energy_multiplier = (t * 1.5) if bat2 else 0.0
+	for m in lamp_bulbs:
+		(m as StandardMaterial3D).emission_energy_multiplier = t * 2.5
 	for l in lamps:
-		(l as OmniLight3D).light_energy = t * 4.0
+		(l as SpotLight3D).light_energy = t * 9.0
+
+
+## Số giả ngẫu nhiên cố định 0..1 theo chỉ số (mỗi nhà một giờ tắt đèn riêng, không đổi giữa các lần gọi).
+static func _ngau_nhien(i: int, muoi: int) -> float:
+	var x: int = (i * 73856093) ^ (muoi * 19349663)
+	x = (x ^ (x >> 13)) * 1274126177
+	return float(absi(x) % 10007) / 10007.0
 
 
 # ====================================================================== người
