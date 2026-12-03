@@ -620,6 +620,34 @@ func _dung_cot_dien() -> void:
 	town.build_pole_net(cot, NHIP_DIEN)
 
 
+var xe_may: Array = []
+
+
+## Sau khi dựng phố: dò mặt đất dưới hai bánh từng xe; bánh nào đè lên bậc thềm / vật cao hơn mặt vỉa hè
+## thì lùi xe ra phía đường từng 15 cm (tối đa 1,2 m) để bánh không chìm vào nền nhà.
+func _ke_xe() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for xe in xe_may:
+		var n: Node3D = xe
+		if not is_instance_valid(n):
+			continue
+		var bo: Array = [(n.get_meta("than") as CollisionObject3D).get_rid()] if n.has_meta("than") else []
+		for _i in 8:
+			var cao: float = -1.0
+			for dz in [0.66, -0.67]:
+				var q: Vector3 = n.global_position + n.global_basis.z * dz
+				var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.2, 0), q - Vector3(0, 0.3, 0))
+				rq.exclude = bo
+				var hit: Dictionary = space.intersect_ray(rq)
+				if not hit.is_empty():
+					cao = maxf(cao, (hit["position"] as Vector3).y)
+			if cao <= n.global_position.y + 0.015:
+				break
+			n.global_position -= n.global_basis.z * 0.15
+
+
 ## Cột điện, dây điện, đèn đường, xe máy dựng trước cửa, cây xanh, ghế nhựa quán ăn
 func _build_street_props() -> void:
 	# cột điện dọc mép đường (đèn đường gắn trên cột)
@@ -638,7 +666,11 @@ func _build_street_props() -> void:
 				ok = false
 		if ok:
 			da_dung.append(p)
-			town.build_motorbike(Vector3(p.x, 0.0, p.z), float(bs["yaw"]) + PI)   # dắt lên vỉa hè: đầu vào nhà, đuôi ra đường
+			# dắt lên vỉa hè: đầu vào nhà, đuôi ra đường; lùi ra 0,7 m để bánh trước không đè lên bậc thềm cửa
+			var yx: float = float(bs["yaw"]) + PI
+			var ra: Vector3 = -Vector3(sin(yx), 0.0, cos(yx)) * 0.7
+			xe_may.append(town.build_motorbike(Vector3(p.x + ra.x, 0.0, p.z + ra.z), yx))
+	_ke_xe.call_deferred()
 	# cây xanh trên vỉa hè
 	for p in TREE_PIXELS:
 		var wp: Vector3 = _m(p[0], p[1])

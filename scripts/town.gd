@@ -593,6 +593,15 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 	cs.position = Vector3(cx, 6.3, D / 2.0 - 0.36 - (sau - 0.36) / 2.0)
 	b.add_child(cs)
 	root.add_child(b)
+	# biển hộp đèn đứng trước cửa (tools/blender/nha_chu_tro.py: tâm (1,32; -1,6), rộng 0,64 theo trục Y Blender)
+	var bb: StaticBody3D = StaticBody3D.new()
+	var bc: CollisionShape3D = CollisionShape3D.new()
+	var bx: BoxShape3D = BoxShape3D.new()
+	bx.size = Vector3(0.55, 1.4, 0.7)
+	bc.shape = bx
+	bc.position = Vector3(cx + 1.32, 0.7, D / 2.0 + 1.6)
+	bb.add_child(bc)
+	root.add_child(bb)
 	# chậu cây hai bên cửa
 	for sx in [-1.55, 1.55]:
 		var b2: StaticBody3D = StaticBody3D.new()
@@ -880,6 +889,15 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		if nm == "BatSoc":
 			t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if nm == "BienChoThue":
+			# biển hộp đèn: tối bật sáng (set_night chỉnh độ sáng qua sign_mats)
+			t.cull_mode = BaseMaterial3D.CULL_DISABLED
+			t.roughness = 0.4
+			t.emission_enabled = true
+			t.emission_texture = t.albedo_texture
+			t.emission = Color(0.22, 0.22, 0.22)   # đèn trong hộp: sáng vừa đủ đọc chữ, không cháy trắng
+			t.emission_energy_multiplier = 0.0
+			sign_mats.append(t)
 	elif nm in ["DenDo", "DenTuyp"]:
 		t = StandardMaterial3D.new()
 		var c: Color = Color(1.0, 0.18, 0.08) if nm == "DenDo" else Color(0.92, 0.96, 1.0)
@@ -1072,7 +1090,7 @@ var _xe_mat: Dictionary = {}
 var _xe_dem: int = -1     # chiếc thứ mấy: màu sơn lần lượt theo bảng (bắt đầu ngẫu nhiên) nên không trùng nhau
 
 
-func build_motorbike(pos: Vector3, yaw: float) -> void:
+func build_motorbike(pos: Vector3, yaw: float) -> Node3D:
 	var path: String = XE_MAY[rng.randi_range(0, XE_MAY.size() - 1)]
 	var r: Node3D = Node3D.new()
 	r.position = pos
@@ -1107,6 +1125,8 @@ func build_motorbike(pos: Vector3, yaw: float) -> void:
 	cs.position = Vector3(0.0, 0.5, -0.03)
 	b.add_child(cs)
 	r.add_child(b)
+	r.set_meta("than", b)
+	return r
 
 
 func _xe_vat_lieu(ten: String, son: int, bien: int, goc: Material) -> Material:

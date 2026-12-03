@@ -119,18 +119,39 @@ def gach_hoa():
 
 
 def bien_cho_thue():
-    im = Image.new("RGB", (1024, 320), (200, 20, 25))
+    """mặt biển hộp đèn đứng trước cửa (dọc 0,62 x 0,92 m): nền xanh lá, viền trắng, chữ to đậm kiểu biển quảng cáo
+    phố: CHO THUÊ (trắng) / TRỌ (đỏ viền trắng, rất to) / GIÁ RẺ (vàng). Ảnh 512 x 768."""
+    W, H = 512, 768
+    im = Image.new("RGB", (W, H), (18, 128, 62))
     d = ImageDraw.Draw(im)
-    d.rectangle([10, 10, 1013, 309], outline=(250, 230, 90), width=8)
-    f1, f2 = _font(110, True), _font(58, True)
-    for txt, f, yy, col in (("CHO THUÊ PHÒNG TRỌ", f1, 40, (255, 240, 120)), ("Giá rẻ - Có chỗ để xe - LH: 0912 xxx xxx", f2, 200, (255, 255, 255))):
+    d.rectangle([10, 10, W - 11, H - 11], outline=(245, 245, 240), width=10)
+
+    def mont(sz):
+        f = ImageFont.truetype(os.path.join(GOC, "fonts", "Montserrat-VF.ttf"), sz)
+        try:
+            f.set_variation_by_axes([850])
+        except Exception:
+            pass
+        return f
+
+    def dong(txt, sz, y, mau, vien=None, vien_w=0):
+        f = mont(sz)
         w = d.textlength(txt, font=f)
-        if w > 980:
-            f = _font(int(f.size * 980 / w), True)
+        while w > W - 60:
+            sz -= 4
+            f = mont(sz)
             w = d.textlength(txt, font=f)
-        d.text(((1024 - w) / 2, yy), txt, font=f, fill=col)
+        x = (W - w) / 2
+        if vien:
+            d.text((x, y), txt, font=f, fill=mau, stroke_width=vien_w, stroke_fill=vien)
+        else:
+            d.text((x, y), txt, font=f, fill=mau)
+
+    dong("CHO THUÊ", 104, 70, (255, 255, 255))
+    dong("TRỌ", 250, 205, (225, 25, 30), (255, 255, 255), 9)
+    dong("GIÁ RẺ", 128, 530, (255, 222, 40), (120, 60, 0), 4)
     a = np.asarray(im).astype(float) / 255.0
-    a = a * (1 - 0.18 * np.clip(_n((320, 1024), 18, False) * 0.5, 0, 1)[..., None])
+    a = a * (1 - 0.06 * np.clip(_n((H, W), 18, False) * 0.5, 0, 1)[..., None])
     _save(a, "bien_cho_thue.png")
 
 

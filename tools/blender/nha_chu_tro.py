@@ -25,6 +25,7 @@ M.update({
     "KinhToi": mat("KinhToi", (0.12, 0.15, 0.16), 0.08),
     "BatSoc": mat("BatSoc", (0.5, 0.6, 0.8), 0.9),
     "BienChoThue": mat("BienChoThue", (0.8, 0.1, 0.1), 0.6),
+    "InoxBien": mat("InoxBien", (0.78, 0.79, 0.8), 0.25, 0.9),
     "GachHoa": mat("GachHoa", (0.7, 0.6, 0.5), 0.6),
     "TuongTrong": mat("TuongTrong", (0.7, 0.62, 0.45), 0.9),
     "GoNau": mat("GoNau", (0.3, 0.17, 0.1), 0.5),
@@ -429,13 +430,42 @@ def nha_chu_tro():
         tb(sd_, [(x, -0.02, zt - 0.5), (x, yo + 0.05, zb)], 0.012)
 
     # ---------------- biển cho thuê trọ trên dầm cửa, số nhà, công tơ điện, dây điện
-    quad_uv(p.bm("BienChoThue"), [(-0.85, -0.01, 3.04), (0.85, -0.01, 3.04), (0.85, -0.01, 3.47), (-0.85, -0.01, 3.47)])
-    box(p.bm("SatDen"), (0, 0.0, 3.255), (1.74, 0.02, 0.47))
     box(p.bm("BangSo"), (HW - TR / 2, -0.01, 2.3), (0.22, 0.02, 0.16))
     box(p.bm("NhuaTrang", bevel=0.005), (-HW + TR / 2, -0.03, 1.9), (0.22, 0.1, 0.3))   # hộp công tơ
     dd = p.bm("DayDien")
     for k in range(3):
         tb(dd, [(-HW + TR / 2 + 0.06 * (k - 1), -0.03, 2.05), (-HW + TR / 2 + 0.06 * (k - 1), -0.05, 3.2), (-HW - 0.02, -0.25 - 0.05 * k, 4.6 + 0.08 * k)], 0.008, seg=5)
+    # ---------------- biển hộp đèn đứng trước cửa (vỉa hè, lệch phải): khung inox, hai mặt biển "CHO THUÊ TRỌ
+    # GIÁ RẺ" quay dọc theo phố (người đi hai chiều đều thấy), chân chữ T bằng inox hộp, dây điện kéo vào nhà.
+    # Mặt biển (quad) cách mặt hộp 4 mm: không trùng mặt phẳng; Godot bật phát sáng buổi tối.
+    BX, BY, BZ = 1.32, -1.6, 0.44                   # tâm đáy hộp đèn
+    BW, BH, BT = 0.64, 0.94, 0.12                   # rộng (theo Y), cao, dày (theo X)
+    inox = p.bm("InoxBien", bevel=0.006)
+    box(inox, (BX, BY, BZ + BH / 2), (BT, BW, BH))                                 # thân hộp
+    for sy in (-1, 1):                                                             # nẹp đứng hai mép
+        box(inox, (BX, BY + sy * (BW / 2 + 0.012), BZ + BH / 2), (BT + 0.012, 0.024, BH + 0.03))
+    for z in (BZ - 0.006, BZ + BH + 0.006):                                         # nẹp trên / dưới
+        box(inox, (BX, BY, z), (BT + 0.012, BW + 0.05, 0.024))
+    for sx in (-1, 1):
+        x = BX + sx * (BT / 2 + 0.004)
+        a0, a1 = BY - BW / 2 + 0.02, BY + BW / 2 - 0.02
+        z0, z1 = BZ + 0.02, BZ + BH - 0.02
+        if sx > 0:      # mặt +X: người xem đứng phía +X nhìn về -X, bên trái là -Y
+            quad_uv(p.bm("BienChoThue"), [(x, a0, z0), (x, a1, z0), (x, a1, z1), (x, a0, z1)])
+        else:           # mặt -X: bên trái người xem là +Y
+            quad_uv(p.bm("BienChoThue"), [(x, a1, z0), (x, a0, z0), (x, a0, z1), (x, a1, z1)])
+    # chân: hai trụ inox hộp + hai thanh đế chữ T + thanh giằng
+    for sy in (-1, 1):
+        y = BY + sy * (BW / 2 - 0.06)
+        box(inox, (BX, y, BZ / 2), (0.025, 0.025, BZ))
+        box(inox, (BX, y, 0.0125), (0.55, 0.035, 0.025))
+        for sx in (-1, 1):
+            box(p.bm("SatDen"), (BX + sx * 0.27, y, 0.004), (0.03, 0.04, 0.008))   # nút cao su
+    box(inox, (BX + 0.12, BY, 0.03), (0.022, BW - 0.12, 0.022))
+    # ổ khoá nhỏ trên hông, dây điện từ đáy hộp xuống đất rồi chạy vào trong nhà
+    cyl(p.bm("InoxBien"), (BX, BY - BW / 2 - 0.026, BZ + BH * 0.72), 0.012, 0.01, seg=10, rot=(math.pi / 2, 0, 0))
+    tb(p.bm("SatDen"), [(BX - 0.03, BY + 0.2, BZ), (BX - 0.05, BY + 0.24, 0.2), (BX - 0.08, BY + 0.32, 0.012),
+                         (BX - 0.2, BY + 0.7, 0.008), (BX - 0.15, BY + 1.15, 0.008), (BX - 0.3, -0.25, 0.1), (BX - 0.35, 0.1, 0.12)], 0.006, seg=5)
     # hai chậu cây hai bên cửa
     chau_cay(p, xL + 0.25, -0.35, 0.0, 0.2, 0.45)
     chau_cay(p, xR - 0.25, -0.35, 0.0, 0.18, 0.4, "LaVang")

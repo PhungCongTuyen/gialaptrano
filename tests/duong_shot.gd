@@ -99,6 +99,41 @@ func _ready() -> void:
 			await wait(0.3)
 			shot("d_xe_sau")
 		k += 1
+	# biển cho thuê trọ nhà bà chủ (trước đây nhấp nháy): nhìn chéo từ vỉa hè, xa và gần
+	if not m.nha_ba.is_empty():
+		var h: Node3D = m.nha_ba["node"]
+		var bien: Vector3 = h.to_global(Vector3(1.32, 0.9, 1.6))
+		var ra: Vector3 = h.global_basis.z
+		var ngang: Vector3 = h.global_basis.x
+		cam_at(bien + ra * 3.5 + ngang * 3.0 + Vector3(0, 0.75, 0), bien + Vector3(0, 0.2, 0), 55)
+		await wait(0.3)
+		shot("d_bien_xa")
+		cam_at(bien + ngang * 1.6 + ra * 0.6 + Vector3(0, 0.7, 0), bien, 55)
+		await wait(0.3)
+		shot("d_bien_gan")
+		cam_at(bien - ngang * 1.8 + ra * 0.9 + Vector3(0, 0.7, 0), bien, 55)
+		await wait(0.3)
+		shot("d_bien_trai")
+		GameState.minutes = 21.0 * 60.0
+		m._apply_time()
+		await wait(0.6)
+		cam_at(bien + ra * 3.5 + ngang * 3.0 + Vector3(0, 0.75, 0), bien + Vector3(0, 0.2, 0), 55)
+		await wait(0.3)
+		shot("d_bien_dem")
+		GameState.minutes = 10.0 * 60.0
+		m._apply_time()
+		await wait(0.4)
+	# bánh xe so với mặt đất (dò tia dưới bánh trước / sau)
+	var space: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+	for n in m.xe_may:
+		var t: String = ""
+		for dz in [0.66, -0.67]:
+			var q: Vector3 = n.global_position + n.global_basis.z * dz
+			var rq: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.2, 0), q - Vector3(0, 0.3, 0))
+			rq.exclude = [(n.get_meta("than") as CollisionObject3D).get_rid()]
+			var hit: Dictionary = space.intersect_ray(rq)
+			t += " %.3f" % ((hit["position"] as Vector3).y if not hit.is_empty() else -9.0)
+		print("BANH xe y=%.3f dat:%s" % [n.global_position.y, t])
 	# xe mẫu đặt giữa đường để chụp kỹ (giống ảnh tham khảo: 3/4 trước bên trái)
 	var xm: Vector3 = m._m(196, 380)
 	xm.y = R
