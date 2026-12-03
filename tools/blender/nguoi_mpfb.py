@@ -709,7 +709,7 @@ def anim_dung_noi(rig):
     push_nla(rig, act, "dung_noi")
 
 
-def anim_di_bo(rig):
+def anim_di_bo(rig, nu=False):
     """chu kỳ đi bộ 1 giây (2 bước, ~1,3 m/s), dáng người thẳng lưng (đo trên khung xương, xem tests/di_bo_do):
     - bước đều trước / sau hông (gót chạm đất ~+0,3 m trước hông, mũi chân rời đất ~-0,3 m sau hông)
     - gối gập nhiều nhất ngay sau khi nhấc chân (đùi còn ở sau), duỗi thẳng trước khi gót chạm đất: chân đưa
@@ -740,18 +740,21 @@ def anim_di_bo(rig):
             aim(rig, "foot_" + side, (0, -1, -fp))
             aim(rig, "ball_" + side, (0, -1, 0.15 * sau * (1.0 - lui)))
         rotz(rig, "spine_03", -0.08 * math.sin(p))
-        aim(rig, "spine_01", (0, 0.05, 1))
-        aim(rig, "spine_02", (0, 0.06, 1))
-        aim(rig, "spine_03", (0, 0.05, 1))
+        # nữ: khung xương MPFB nữ vốn hơi ngả sau (lúc đứng đầu ở sau hông) nên lưng dựng ít hơn nam,
+        # nếu không sẽ trông ngửa người ra sau khi đi
+        k = 0.045 if nu else 0.0
+        aim(rig, "spine_01", (0, 0.05 - k, 1))
+        aim(rig, "spine_02", (0, 0.06 - k, 1))
+        aim(rig, "spine_03", (0, 0.05 - k, 1))
         for s_, side in ((1, "l"), (-1, "r")):
-            c = -0.23 * math.sin(p) * s_ - 0.03     # tay trái vung ngược chân trái
+            c = -0.23 * math.sin(p) * s_ - 0.03 + (0.12 if nu else 0.0)   # tay trái vung ngược chân trái (nữ: bù vai ngả sau)
             truoc_t = max(0.0, c)
             aim(rig, "upperarm_" + side, (s_ * 0.02, -math.sin(c), -math.cos(c)))
             ck = c + 0.1 + 0.55 * truoc_t
             aim(rig, "lowerarm_" + side, (s_ * 0.0, -math.sin(ck), -math.cos(ck)))
             aim(rig, "hand_" + side, (-s_ * 0.01, -math.sin(ck + 0.04), -math.cos(ck + 0.04)))
-        aim(rig, "neck_01", (0, 0.02, 1))
-        aim(rig, "head", (0, 0.03, 1))
+        aim(rig, "neck_01", (0, 0.02 - k, 1))
+        aim(rig, "head", (0, 0.03 - k * 0.5, 1))
         ngon_tay(rig, 0.3)
         key_all(rig, f)
     push_nla(rig, act, "di_bo")
@@ -953,47 +956,47 @@ for i, (name, g, age, w, h, skin, hair, clothes, brow, lashes, kind, mx) in enum
     elif kind == "linh":
         anim_dung(rig)
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
     elif kind == "vo":
         anim_dung(rig)
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
         anim_nam_ngu(rig)
     elif kind == "chu_no":
         anim_dung(rig, "buong")
         anim_chi_tay(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
     elif kind == "chu_tu":
         anim_dung(rig, "buong", cui=0.18)
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
     elif kind == "chu_tro":   # bà chủ nhà trọ: lưng hơi còng, tay đan trước bụng; ngồi ghế xem tivi
         anim_dung(rig, "dan_truoc", cui=0.12)
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
         anim_ngoi_yen(rig)
     elif kind == "chu_photo":  # chị chủ quán photo: đứng sau quầy, tay đặt trước, hay nói chuyện với khách
         anim_dung(rig, "dan_truoc")
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
     elif kind == "bui":       # người ngồi xổm trong bụi cây
         anim_ngoi_xom(rig)
         anim_dung(rig, "buong")
     elif kind == "bao_ve":
         anim_dung(rig, "sau_lung")
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
     elif kind == "toi":
         do_chieu_cao(rig, bm)
         anim_dung(rig, "buong")
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
         anim_chay(rig)
         anim_ngoi_yen(rig)
         anim_ngoi_xom(rig)
     else:   # người đi đường
         anim_dung(rig, "buong")
         anim_dung_noi(rig)
-        anim_di_bo(rig)
+        anim_di_bo(rig, g < 0.5)
     xuat(name, rig, TEX_NHO.get(kind, 1024))
 
 _WIN.scene = _OLD
