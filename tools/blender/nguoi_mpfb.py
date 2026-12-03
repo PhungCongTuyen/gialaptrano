@@ -710,14 +710,16 @@ def anim_dung_noi(rig):
 
 
 def anim_di_bo(rig):
-    """chu kỳ đi bộ 1 giây (2 bước, ~1,3 m/s), dáng người thẳng lưng:
-    - hông: cao nhất lúc hai chân lướt qua nhau (chân trụ thẳng), thấp nhất lúc hai chân cùng chạm đất;
-      xoay nhẹ theo bước, vai xoay ngược hông
-    - chân trụ gần thẳng, chân lướt gập gối (~55°), gót chạm đất rồi bàn chân áp sàn, mũi chân đẩy
-    - thân thẳng (không đổ người về trước), đầu nhìn thẳng
-    - tay buông thẳng sát thân, vung ngược chân từ vai (~±13°), khuỷu chỉ hơi gập, gập thêm chút khi vung ra trước"""
+    """chu kỳ đi bộ 1 giây (2 bước, ~1,3 m/s), dáng người thẳng lưng (đo trên khung xương, xem tests/di_bo_do):
+    - bước đều trước / sau hông (gót chạm đất ~+0,3 m trước hông, mũi chân rời đất ~-0,3 m sau hông)
+    - gối gập nhiều nhất ngay sau khi nhấc chân (đùi còn ở sau), duỗi thẳng trước khi gót chạm đất: chân đưa
+      ra trước chứ không lê phía sau
+    - hai bàn chân gần như trên một đường (cách nhau ~10 cm), đùi khép vào trong, không dạng háng
+    - hông cao nhất lúc hai chân lướt qua nhau; thân thẳng, đầu nhìn thẳng
+    - tay buông sát thân, vung ngược chân từ vai, khuỷu chỉ hơi gập"""
     act = new_action(rig, "di_bo")
-    A = 0.34
+    A = 0.36            # biên độ đùi (rad)
+    LECH = 0.05         # đùi lệch về trước một chút: bước cân hai phía hông
     for f in range(0, 25, 2):
         p = 2 * math.pi * f / 24
         reset(rig)
@@ -725,30 +727,31 @@ def anim_di_bo(rig):
         rotz(rig, "pelvis", 0.06 * math.sin(p))
         for s_, side, ph in ((1, "l", 0.0), (-1, "r", math.pi)):
             q = p + ph
-            a = A * math.sin(q)                     # >0: chân ở phía trước
-            lui = max(0.0, math.cos(q))             # >0: chân đang đưa về trước (pha lướt)
-            b = 0.03 + 0.92 * lui ** 1.8            # gập gối nhiều nhất giữa pha lướt, chân trụ gần thẳng
-            b += 0.08 * max(0.0, -math.cos(q)) * max(0.0, math.sin(q))   # chùng gối nhẹ khi gót vừa chạm
-            aim(rig, "thigh_" + side, (s_ * 0.025, -math.sin(a), -math.cos(a)))
-            aim(rig, "calf_" + side, (s_ * 0.01, -math.sin(a - b), -math.cos(a - b)))
-            sau = max(0.0, -a / A)
-            truoc = max(0.0, a / A) * (1.0 - lui)
+            a = A * math.sin(q) + LECH              # >0: đùi ở phía trước
+            # gối: đỉnh ~0,85 rad sớm trong pha lướt (đùi còn ở sau), duỗi gần thẳng khi gót sắp chạm đất
+            b = 0.04 + 0.66 * max(0.0, math.cos(q + 0.4)) ** 2
+            b += 0.1 * max(0.0, -math.cos(q)) * max(0.0, math.sin(q))     # chùng gối nhẹ khi gót vừa chạm
+            aim(rig, "thigh_" + side, (-s_ * 0.075, -math.sin(a), -math.cos(a)))   # khép đùi vào trong
+            aim(rig, "calf_" + side, (-s_ * 0.03, -math.sin(a - b), -math.cos(a - b)))
+            lui = max(0.0, math.cos(q))
+            sau = max(0.0, -(a - LECH) / A)
+            truoc = max(0.0, (a - LECH) / A) * (1.0 - lui)
             fp = 0.42 - 0.35 * truoc + 0.5 * sau * (1.0 - lui) + 0.22 * lui
             aim(rig, "foot_" + side, (0, -1, -fp))
             aim(rig, "ball_" + side, (0, -1, 0.15 * sau * (1.0 - lui)))
         rotz(rig, "spine_03", -0.08 * math.sin(p))
-        aim(rig, "spine_01", (0, 0.015, 1))
-        aim(rig, "spine_02", (0, 0.02, 1))
-        aim(rig, "spine_03", (0, 0.01, 1))
+        aim(rig, "spine_01", (0, 0.05, 1))
+        aim(rig, "spine_02", (0, 0.06, 1))
+        aim(rig, "spine_03", (0, 0.05, 1))
         for s_, side in ((1, "l"), (-1, "r")):
-            c = -0.23 * math.sin(p) * s_ - 0.03     # tay trái vung ngược chân trái, hơi lệch ra sau
+            c = -0.23 * math.sin(p) * s_ - 0.03     # tay trái vung ngược chân trái
             truoc_t = max(0.0, c)
-            aim(rig, "upperarm_" + side, (s_ * 0.05, -math.sin(c), -math.cos(c)))
-            ck = c + 0.1 + 0.55 * truoc_t           # khuỷu: hơi gập, gập thêm khi tay ra trước
-            aim(rig, "lowerarm_" + side, (s_ * 0.02, -math.sin(ck), -math.cos(ck)))
-            aim(rig, "hand_" + side, (s_ * 0.01, -math.sin(ck + 0.04), -math.cos(ck + 0.04)))
-        aim(rig, "neck_01", (0, -0.02, 1))
-        aim(rig, "head", (0, 0.02, 1))
+            aim(rig, "upperarm_" + side, (s_ * 0.02, -math.sin(c), -math.cos(c)))
+            ck = c + 0.1 + 0.55 * truoc_t
+            aim(rig, "lowerarm_" + side, (s_ * 0.0, -math.sin(ck), -math.cos(ck)))
+            aim(rig, "hand_" + side, (-s_ * 0.01, -math.sin(ck + 0.04), -math.cos(ck + 0.04)))
+        aim(rig, "neck_01", (0, 0.02, 1))
+        aim(rig, "head", (0, 0.03, 1))
         ngon_tay(rig, 0.3)
         key_all(rig, f)
     push_nla(rig, act, "di_bo")
