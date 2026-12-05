@@ -4113,6 +4113,85 @@
    ],
    "fan": "Chị quét đường mà nghe tiếng em stream từ nhà vọng ra, vui ghê.",
    "nguy_hiem": "Đêm qua chị quét đường thấy hai đứa đứng rình nhà em đến tận khuya. Báo công an đi em."
+  },
+  {
+   "id": "tu",
+   "ten": "Tú",
+   "gioi": "nam",
+   "tuoi": "tre",
+   "nghe": "trực quán net",
+   "model": "tripo_nam_1",
+   "ao": [
+    0.1,
+    0.1,
+    0.1
+   ],
+   "quan": [
+    0.15,
+    0.15,
+    0.15
+   ],
+   "toc_do": 1.25,
+   "hay_den": [
+    "food",
+    "tra_da"
+   ],
+   "lich": [
+    [
+     7,
+     9,
+     "di"
+    ],
+    [
+     9,
+     12,
+     "di"
+    ],
+    [
+     12,
+     13,
+     "tan_gau",
+     "tra_da"
+    ],
+    [
+     13,
+     17,
+     "di"
+    ],
+    [
+     17,
+     19,
+     "di"
+    ],
+    [
+     19,
+     22,
+     "tan_gau",
+     "tra_da"
+    ],
+    [
+     22,
+     23,
+     "di"
+    ]
+   ],
+   "gioi_thieu": "Em Tú, trực ca ở quán net cuối phố. Anh chơi game à? Nhìn tay là biết.",
+   "thoai": [
+    "Quán net giờ vắng lắm anh, ai cũng có máy ở nhà, chỉ còn mấy đứa trốn học với mấy ông chơi game cũ.",
+    "Em đang học năm cuối, chiều đi học tối trực quán, ngủ được năm tiếng là may.",
+    "Ông chủ bảo cuối năm bán quán, em lại phải tìm chỗ khác làm thêm.",
+    "Anh mà stream thì nhớ chọn giờ tối, giờ đấy người xem đông nhất.",
+    "Hôm trước có thằng nợ tiền giờ chạy mất, em phải bù ba trăm. Đen thật.",
+    "Đi ngang chú Bảy uống cốc trà đá đi anh, trà nhà chú đậm mà rẻ."
+   ],
+   "sang": [
+    "Sáng nay em vừa hết ca đêm, đi ăn bát phở rồi về ngủ."
+   ],
+   "toi": [
+    "Tối nay quán có giải đấu nhỏ, anh rảnh qua xem cho vui."
+   ],
+   "fan": "Ơ anh là cái anh stream hôm trước à? Em xem rồi, đoạn cuối hay phết.",
+   "nguy_hiem": "Anh cẩn thận, có mấy người lạ hỏi quán em có ai tên giống anh hay ra vào không."
   }
  ]
 }

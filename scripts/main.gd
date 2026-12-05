@@ -1401,7 +1401,7 @@ const TRANG_PHUC_NHA: Dictionary = {
 const AO_PHO: Array = [Color(0.92, 0.92, 0.9), Color(0.06, 0.06, 0.07), Color(0.6, 0.1, 0.1), Color(0.1, 0.16, 0.32),
 	Color(0.5, 0.5, 0.52), Color(0.9, 0.78, 0.35), Color(0.3, 0.45, 0.3), Color(0.62, 0.75, 0.9), Color(0.85, 0.6, 0.65), Color(0.85, 0.5, 0.2)]
 const QUAN_PHO: Array = [Vector3(0.0, 1.0, 1.0), Color(0.06, 0.06, 0.07), Color(0.55, 0.48, 0.36), Color(0.3, 0.3, 0.32), Color(0.12, 0.14, 0.25)]
-const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4", "pho_nam_5", "pho_nam_6", "pho_nam_8", "pho_nam_9", "pho_nam_10", "tripo_nam_1"]   # tripo_*: nhân vật Tripo3D gắn khung MPFB (tools/blender/tripo_nhan_vat.py)
+const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4", "pho_nam_5", "pho_nam_6", "pho_nam_8", "pho_nam_9", "pho_nam_10"]
 const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4", "pho_nu_5", "pho_nu_6", "pho_nu_8", "pho_nu_9", "pho_nu_10"]
 ## tên trên đầu -> người MPFB
 const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": "vo"}
@@ -2963,58 +2963,111 @@ func _ngo_bui_cay2() -> void:
 	_say("Người trong bụi cây", cau, _noop, "")
 
 
-## Đồng bộ người ngoài phố với lịch: người hết giờ thì đi khuất rồi mới biến mất, người mới tới xuất hiện
-## ở chỗ khuất tầm nhìn; nhóm nói chuyện / người bán hàng dựng lại khi thành phần thay đổi.
+## Đồng bộ người ngoài phố với lịch, không để ai hiện ra / biến mất ngay trước mắt người chơi:
+## - hết giờ đứng (nói chuyện / bán hàng) thì rời chỗ đi bộ tiếp, nhóm còn lại vẫn đứng nguyên;
+## - hết giờ ra phố thì đi tiếp cho tới khi khuất mới biến mất (_move_walkers);
+## - người mới tới (đi bộ hay đứng) chỉ xuất hiện ở chỗ người chơi không nhìn thấy, chưa có chỗ khuất thì chờ.
+## Lần dựng đầu (vào game, sang ngày mới, nạp màn) thì dựng ngay cả nhóm.
 func _cap_nhat_cu_dan(h: int) -> void:
 	if cu_dan.is_empty():
 		_nap_cu_dan()
 	var hien: Dictionary = _cu_dan_luc(h)
+	var lan_dau: bool = _nhom_key == ""
+	if lan_dau:
+		_nhom_key = "da_dung"
+		_clear_groups()
+	# 1) người đang đứng: ai không còn lịch đứng đúng chỗ đó thì rời nhóm đi bộ
+	var dang_dung: Dictionary = {}
+	for gi in range(groups.size() - 1, -1, -1):
+		var g: Array = groups[gi]
+		for j in range(g.size() - 1, -1, -1):
+			var n: Node3D = g[j]
+			if not is_instance_valid(n):
+				g.remove_at(j)
+				continue
+			var id: String = str(n.get_meta("cu_dan", ""))
+			if id == "":
+				continue
+			if hien.has(id) and "%s:%s" % [hien[id][0], hien[id][1]] == str(n.get_meta("don_vi", "")):
+				dang_dung[id] = true
+				continue
+			if bool(n.get_meta("ngoi", false)):
+				# ngồi trong nhà: đợi lúc không ai nhìn rồi mới cất
+				if _thay_duoc(n.global_position):
+					dang_dung[id] = true
+					continue
+				g.remove_at(j)
+				n.queue_free()
+				continue
+			g.remove_at(j)
+			_dung_thanh_di(n as StaticBody3D, id, not (hien.has(id) and hien[id][0] == "di"))
+		if g.is_empty():
+			groups.remove_at(gi)
+		elif g.size() == 1 and is_instance_valid(g[0]):
+			(g[0] as Node3D).set_meta("in_group", false)
+			(g[0] as Node3D).set_meta("idle_anim", "dung")
+	# 2) người đang đi bộ: hết giờ đi bộ thì đi khuất rồi biến mất
 	var co: Dictionary = {}
-	for i in range(walkers.size() - 1, -1, -1):
-		var id0: String = str(walkers[i].get("id", ""))
-		if hien.has(id0) and hien[id0][0] != "di":
-			(walkers[i]["node"] as Node).queue_free()   # chuyển sang đứng nói chuyện / bán hàng: không để trùng người
-			walkers.remove_at(i)
 	for wk in walkers:
-		var id: String = str(wk.get("id", ""))
-		co[id] = true
-		if not (hien.has(id) and hien[id][0] == "di"):
+		var id2: String = str(wk.get("id", ""))
+		co[id2] = true
+		if not (hien.has(id2) and hien[id2][0] == "di"):
 			wk["roi_di"] = true
 		else:
 			wk.erase("roi_di")
-	var lan_dau: bool = walkers.is_empty() and groups.is_empty()
-	for id in hien:
-		if hien[id][0] == "di" and not co.has(id):
-			walkers.append(_spawn_cu_dan_walker(_cu_dan_by_id[id], lan_dau))
-	# nhóm đứng: tan_gau theo nơi, người bán hàng đứng riêng
-	var dung: Array = []
-	for id in hien:
-		if hien[id][0] != "di":
-			dung.append("%s:%s:%s" % [id, hien[id][0], hien[id][1]])
-	dung.sort()
-	var key: String = ",".join(dung)
-	if key != _nhom_key:
-		_nhom_key = key
-		_clear_groups()
-		var theo_noi: Dictionary = {}
-		for e in dung:
-			var parts: PackedStringArray = (e as String).split(":")
-			if parts[1] == "ban":
-				_spawn_ban_hang(_cu_dan_by_id[parts[0]], parts[2])
-			elif parts[1] == "o_nha":
-				_spawn_o_nha(_cu_dan_by_id[parts[0]])
-			else:
-				if not theo_noi.has(parts[2]):
-					theo_noi[parts[2]] = []
-				theo_noi[parts[2]].append(parts[0])
-		for noi in theo_noi:
-			var ids: Array = theo_noi[noi]
-			var i: int = 0
-			while i < ids.size():
-				var con: int = ids.size() - i
-				var n: int = 2 if (con == 4 or con == 2) else mini(3, con)
-				_spawn_nhom_cu_dan(ids.slice(i, i + n), noi)
-				i += n
+	for id3 in hien:
+		if hien[id3][0] == "di" and not co.has(id3) and not dang_dung.has(id3):
+			walkers.append(_spawn_cu_dan_walker(_cu_dan_by_id[id3], lan_dau))
+	# 3) người mới tới chỗ đứng (đã hết bóng đi bộ của chính họ): dựng ở chỗ khuất, ~4 lần / giây là đủ
+	if not lan_dau and Engine.get_process_frames() % 15 != 0:
+		return
+	var theo_noi: Dictionary = {}
+	for id4 in hien:
+		var kieu: String = str(hien[id4][0])
+		if kieu == "di" or dang_dung.has(id4) or co.has(id4):
+			continue
+		var noi: String = str(hien[id4][1])
+		if kieu == "ban":
+			_spawn_ban_hang(_cu_dan_by_id[id4], noi, not lan_dau)
+		elif kieu == "o_nha":
+			_spawn_o_nha(_cu_dan_by_id[id4], not lan_dau)
+		else:
+			if not theo_noi.has(noi):
+				theo_noi[noi] = []
+			theo_noi[noi].append(id4)
+	for noi2 in theo_noi:
+		var ids: Array = theo_noi[noi2]
+		ids.sort()
+		var i: int = 0
+		while i < ids.size():
+			var con: int = ids.size() - i
+			var k: int = 2 if (con == 4 or con == 2) else mini(3, con)
+			_spawn_nhom_cu_dan(ids.slice(i, i + k), noi2, not lan_dau)
+			i += k
+
+
+## Người chơi có đang nhìn thấy chỗ này không (trong khung hình, đủ gần để nhận ra người)
+func _thay_duoc(p: Vector3, xa: float = 45.0) -> bool:
+	if in_room or player == null:
+		return false
+	return _flat_dist(p, player.global_position) < xa and player.cam.is_position_in_frustum(p + Vector3(0, 1.0, 0))
+
+
+## Người đang đứng (nhóm / bán hàng) rời chỗ, đi bộ tiếp; roi = hết giờ ra phố, đi khuất thì biến mất.
+func _dung_thanh_di(n: StaticBody3D, id: String, roi: bool) -> void:
+	var rng: RandomNumberGenerator = GameState.rng
+	var c: Dictionary = _cu_dan_by_id.get(id, {})
+	n.set_meta("in_group", false)
+	n.set_meta("idle_anim", "dung")
+	if str(n.get_meta("don_vi", "")).begins_with("ban:") and n.has_meta("khong_o"):
+		n.remove_meta("khong_o")   # rời mái hiên: mưa thì mở ô như mọi người
+	n.remove_meta("don_vi")
+	var wk: Dictionary = {"node": n, "id": id, "path": [], "shop": "", "wait": rng.randf_range(0.3, 2.0),
+		"speed": float(c.get("toc_do", 1.2)) * rng.randf_range(0.92, 1.08)}
+	if roi:
+		wk["roi_di"] = true
+	_walker_new_goal(wk)
+	walkers.append(wk)
 
 
 ## Một cư dân (StaticBody: nhìn vào, bấm E nói chuyện). Model + màu áo quần riêng theo dữ liệu.
@@ -3059,13 +3112,18 @@ func _cho_xuat_hien(khuat: bool) -> Vector3:
 	var p: Vector3 = _rand_in_corr(GameState.rng.randi_range(0, CORRIDORS.size() - 1))
 	if not khuat or player == null:
 		return p
-	for _i in 25:
-		var far: bool = _flat_dist(p, player.global_position) > 18.0
-		var thay: bool = player.cam.is_position_in_frustum(p + Vector3(0, 1.0, 0))
-		if far and not thay:
+	var tot: Vector3 = p
+	var xa_nhat: float = -1.0
+	for _i in 40:
+		var d: float = _flat_dist(p, player.global_position)
+		if d > 18.0 and not _thay_duoc(p, 70.0):
 			return p
+		var diem: float = d + (0.0 if _thay_duoc(p, 70.0) else 1000.0)
+		if diem > xa_nhat:
+			xa_nhat = diem
+			tot = p
 		p = _rand_in_corr(GameState.rng.randi_range(0, CORRIDORS.size() - 1))
-	return p
+	return tot
 
 
 func _spawn_cu_dan_walker(c: Dictionary, lan_dau: bool) -> Dictionary:
@@ -3091,10 +3149,18 @@ func _cho_dung_quanh(noi: String, r: float) -> Vector3:
 	return _random_sidewalk_pos()
 
 
-func _spawn_nhom_cu_dan(ids: Array, noi: String) -> void:
+func _spawn_nhom_cu_dan(ids: Array, noi: String, khuat: bool = false) -> bool:
 	var cnt: int = ids.size()
 	var rad: float = 0.75 if cnt > 1 else 0.0
 	var center: Vector3 = _cho_dung_quanh(noi, rad + 0.55)
+	if khuat:
+		var thu: int = 0
+		while _thay_duoc(center) and thu < 6:
+			center = _cho_dung_quanh(noi, rad + 0.55)
+			thu += 1
+		if _thay_duoc(center):
+			return false   # chỗ đứng đang trong tầm mắt: để lúc khác
+	center.y = 0.0
 	var members: Array = []
 	var goc: float = GameState.rng.randf() * TAU
 	for i in cnt:
@@ -3108,23 +3174,28 @@ func _spawn_nhom_cu_dan(ids: Array, noi: String) -> void:
 			n.rotation.y = GameState.rng.randf() * TAU
 		n.set_meta("in_group", cnt > 1)
 		n.set_meta("idle_anim", "dung_noi" if i == 0 and cnt > 1 else "dung")
+		n.set_meta("don_vi", "tan_gau:" + noi)
 		_walk_anim(n, false)
 		members.append(n)
 	groups.append(members)
+	return true
 
 
 ## Bà Năm ngồi ghế bành trong nhà xem tivi; bấm E ở cửa xếp để nói chuyện với bà.
-func _spawn_o_nha(c: Dictionary) -> void:
+func _spawn_o_nha(c: Dictionary, khuat: bool = false) -> void:
 	if nha_ba.is_empty():
 		return
 	var h: Node3D = nha_ba["node"]
 	var pos: Vector3 = h.to_global(nha_ba["ghe"])
+	if khuat and _thay_duoc(pos, 25.0):
+		return
 	var n: StaticBody3D = _make_cu_dan(pos, c)
 	var dv: Vector3 = h.to_global(nha_ba["tv"]) - pos
 	n.rotation.y = atan2(-dv.x, -dv.z)
 	n.set_meta("in_group", false)
 	n.set_meta("idle_anim", "ngoi_yen")
 	n.set_meta("ngoi", true)
+	n.set_meta("don_vi", "o_nha:nha_chu_tro")
 	_walk_anim(n, false)
 	if n.has_meta("interact"):
 		n.remove_meta("interact")
@@ -3148,7 +3219,7 @@ func _spawn_o_nha(c: Dictionary) -> void:
 
 
 ## Người bán hàng: đứng cạnh hàng / cửa quán, quay mặt ra đường.
-func _spawn_ban_hang(c: Dictionary, noi: String) -> void:
+func _spawn_ban_hang(c: Dictionary, noi: String, khuat: bool = false) -> void:
 	var p: Vector3
 	var yaw: float = 0.0
 	if noi == "tra_da":
@@ -3162,8 +3233,11 @@ func _spawn_ban_hang(c: Dictionary, noi: String) -> void:
 		p = Vector3(sp["pos"].x, 0.0, sp["pos"].z) + (f * 0.2 + side * 0.5 if noi == "nha_chu_tro" else f * 0.6 + side * 1.7)
 	else:
 		p = _cho_dung_quanh(noi, 0.6)
+	if khuat and _thay_duoc(p):
+		return   # đợi người chơi nhìn đi chỗ khác mới bày hàng
 	var n: StaticBody3D = _make_cu_dan(p, c)
 	n.rotation.y = yaw
+	n.set_meta("don_vi", "ban:" + noi)
 	n.set_meta("in_group", false)
 	n.set_meta("khong_o", true)   # đứng dưới mái hiên quán
 	n.set_meta("idle_anim", "dung")
@@ -3457,7 +3531,7 @@ func _move_walkers(delta: float) -> void:
 		if not w0.has("roi_di"):
 			continue
 		var n0: Node3D = w0["node"]
-		if _flat_dist(n0.global_position, player.global_position) > 16.0 or not player.cam.is_position_in_frustum(n0.global_position + Vector3(0, 1.0, 0)) or in_room:
+		if not _thay_duoc(n0.global_position):
 			n0.queue_free()
 			walkers.remove_at(i)
 	for wk in walkers:
