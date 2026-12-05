@@ -13,7 +13,7 @@
 # Chạy trong Blender (Windows, có MPFB):
 #   TRIPO = [("tripo_nam_1", "E:/gialaptrano/models/tripo/Nam_1.glb", 1.0, 1.70, "pho")]   # tên, file, gioi(1 nam/0 nữ), cao, kiểu
 #   exec(open("E:/gialaptrano/tools/blender/tripo_nhan_vat.py", encoding="utf-8").read())
-# Model đã auto-rig trên Tripo (khung kiểu UE5, có trọng số) thì dùng lam_rig, gọn và sạch hơn nhiều:
+# Model đã auto-rig trên Tripo (khung UE5 hoặc Humanoid, có trọng số) thì dùng lam_rig, gọn và sạch hơn nhiều:
 #   TRIPO_RIG = [("tripo_nam_1r", "E:/gialaptrano/models/tripo/Nam_1_rig.glb", 1.0, 1.70)]
 import bpy
 import numpy as np, bmesh, math, os, io, contextlib
@@ -591,6 +591,22 @@ print("\n".join(LOG_T))
 
 
 # ------------------------------------------------------------------ nhân vật Tripo đã auto-rig sẵn (khung xương kiểu UE5)
+def _ten_ue(rig):
+    """ánh xạ tên xương khung Humanoid của Tripo sang tên UE5; khung đã là UE5 thì trả về rỗng"""
+    B = rig.data.bones
+    if "pelvis" in B or "Hips" not in B:
+        return {}
+    m = {"Hips": "pelvis", "Spine": "spine_01", "Chest": "spine_02", "UpperChest": "spine_03", "Neck": "neck_01", "Head": "head"}
+    for ben, b in (("Left", "l"), ("Right", "r")):
+        m.update({ben + "_Shoulder": "clavicle_" + b, ben + "_UpperArm": "upperarm_" + b, ben + "_LowerArm": "lowerarm_" + b,
+                  ben + "_Hand": "hand_" + b, ben + "_UpperLeg": "thigh_" + b, ben + "_LowerLeg": "calf_" + b,
+                  ben + "_Foot": "foot_" + b, ben + "_Toes": "ball_" + b})
+        for ngon, ue in (("Thumb", "thumb"), ("Index", "index"), ("Middle", "middle"), ("Ring", "ring"), ("Pinky", "pinky")):
+            for dot, so in (("Proximal", 1), ("Intermediate", 2), ("Distal", 3)):
+                m["%s_%s%s" % (ben, ngon, dot)] = "%s_%02d_%s" % (ue, so, b)
+    return {k: v for k, v in m.items() if k in B}
+
+
 def lam_rig(ten, path, gioi, cao, kieu="pho"):
     """GLB Tripo đã auto-rig (xương pelvis / spine_01..05 / upperarm_l ... giống UE5, trọng số có sẵn):
     không cần đo khớp hay chép trọng số, chỉ co về chiều cao CAO rồi dựng động tác bằng chính các hàm của
@@ -618,10 +634,10 @@ def lam_rig(ten, path, gioi, cao, kieu="pho"):
         moi = [o for o in sc.objects if o not in truoc]
         rig = next(o for o in moi if o.type == 'ARMATURE')
         ms = [o for o in moi if o.type == 'MESH']
-        for o in moi:
-            if o != rig and o not in ms:
+        ob = max(ms, key=lambda o: len(o.data.vertices) + (10 ** 7 if o.parent == rig else 0))
+        for o in list(sc.objects):
+            if o != rig and o != ob:
                 bpy.data.objects.remove(o, do_unlink=True)
-        ob = ms[0]
         rig.name = ten + "_rig"
         ob.name = ten
         if rig.animation_data:
@@ -637,6 +653,10 @@ def lam_rig(ten, path, gioi, cao, kieu="pho"):
             o.select_set(o in (rig, ob))
         bpy.context.view_layer.objects.active = rig
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        # khung "Humanoid" (Unity/VRM: Hips, Left_UpperArm, Left_IndexProximal ...) -> tên UE5 mà các hàm động tác dùng;
+        # đổi tên xương thì Blender tự đổi tên nhóm đỉnh của mesh theo
+        for cu_ten, moi_ten in _ten_ue(rig).items():
+            rig.data.bones[cu_ten].name = moi_ten
         for pb in rig.pose.bones:
             pb.rotation_mode = 'QUATERNION'
         g["reset"](rig)
@@ -649,10 +669,23 @@ def lam_rig(ten, path, gioi, cao, kieu="pho"):
         # tuyệt đối nên với khung Tripo đầu sẽ bị ngửa ra sau: đổi hướng đích của thân / cổ / đầu theo độ lệch
         # tư thế nghỉ giữa hai khung (tay chân giữ nguyên vì đích của chúng là hướng thật: buông xuôi, bước...)
         lech = {n: dm.rotation_difference((B[n].tail_local - B[n].head_local).normalized()) for n, dm in huong_mpfb.items()}
+        # Tripo nặn áo rộng hơn thân MPFB: tay khép sát theo động tác MPFB sẽ lút vào trong áo.
+        # Giữ tay (cánh, cẳng, bàn) không khép vào trong hơn góc dạng của chính tư thế nghỉ Tripo
+        dang = {}
+        for ben, dau in (("l", 1.0), ("r", -1.0)):
+            for n in ("upperarm_", "lowerarm_", "hand_"):
+                v = (B[n + ben].tail_local - B[n + ben].head_local).normalized()
+                dang[n + ben] = (dau, dau * v.x / max(math.hypot(v.y, v.z), 1e-6))
         aim0 = g["aim"]
         def aim_lech(r, bone, d):
+            d = Vector(d)
             if bone in lech:
-                d = lech[bone] @ Vector(d)
+                d = lech[bone] @ d
+            if bone in dang:
+                dau, toi_thieu = dang[bone]
+                ngang = math.hypot(d.y, d.z)
+                if dau * d.x < toi_thieu * ngang:
+                    d.x = dau * toi_thieu * ngang
             aim0(r, bone, d)
         g["aim"] = aim_lech
         try:

@@ -82,4 +82,12 @@ func _ready() -> void:
 	cam_at(o0.global_position + Vector3(0, 1.0, -2.6), o0.global_position + Vector3(0, 0.9, 0), 45)
 	await wait(0.2)
 	shot("dibo_di_ngang")
+	# nhìn thẳng mặt lúc đang đi: tay có lút vào áo không
+	for k in 2:
+		ap0.seek(0.25 + 0.25 * k, true)
+		await get_tree().process_frame
+		var huong: float = -1.0 if k == 0 else 1.0
+		cam_at(o0.global_position + Vector3(3.8 * huong, 1.2, 0.0), o0.global_position + Vector3(0, 0.95, 0), 38)
+		await wait(0.2)
+		shot("dibo_di_truoc_%d" % k)
 	get_tree().quit()
