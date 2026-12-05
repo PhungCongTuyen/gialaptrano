@@ -1,0 +1,582 @@
+# -*- coding: utf-8 -*-
+# Đưa nhân vật tạo bằng Tripo3D (GLB tĩnh, chưa có xương) vào game "60 Ngày".
+#
+# Cách làm:
+#   1. Nhập GLB Tripo, gộp mesh, co giãn về chiều cao CAO (m), đặt chân chạm đất, mặt quay về -Y.
+#   2. Dựng khung xương gốc MPFB "game_engine" (53 xương, cùng tên / hướng xoắn với mọi nhân vật trong game:
+#      pelvis, spine_01..03, upperarm_l, hand_r, index_01_r ...), rồi dời từng khớp tới đúng chỗ trên thân Tripo:
+#      đo mặt cắt ngang mesh để tìm vai, khuỷu, cổ tay, đầu ngón (tay buông xuôi), hông, gối, cổ chân, mũi giày.
+#      Hướng xoắn của từng xương quay theo cùng phép quay với xương -> động tác (ngón tay nắm, quay đầu...) giữ đúng.
+#   3. Gán da tự động (heat weighting); nếu thất bại thì gán qua một bản sao remesh kín rồi chuyển trọng số.
+#   4. Tạo động tác bằng chính các hàm trong nguoi_mpfb.py (dung, dung_noi, di_bo ...), xuất GLB ra models/nguoi.
+#
+# Chạy trong Blender (Windows, có MPFB):
+#   TRIPO = [("tripo_nam_1", "E:/gialaptrano/models/tripo/Nam_1.glb", 1.0, 1.70, "pho")]   # tên, file, gioi(1 nam/0 nữ), cao, kiểu
+#   exec(open("E:/gialaptrano/tools/blender/tripo_nhan_vat.py", encoding="utf-8").read())
+import bpy
+import numpy as np, bmesh, math, os, io, contextlib
+from mathutils import Vector, Matrix
+
+R = "E:/gialaptrano"
+OUT_NV = R + "/models/nguoi"
+_g = {"__name__": "__main__", "OUT": R + "/_tam", "CHI_TAO": ["__khong__"]}
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    exec(open(R + "/tools/blender/nguoi_mpfb.py", encoding="utf-8").read(), _g)
+LOG_T = []
+
+
+def _vw(ob):
+    M = ob.matrix_world
+    return [M @ v.co for v in ob.data.vertices]
+
+
+def nhap_tripo(path, cao, sc):
+    truoc = set(sc.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    moi = [o for o in sc.objects if o not in truoc]
+    ms = [o for o in moi if o.type == 'MESH']
+    for o in sc.objects:
+        o.select_set(o in ms)
+    bpy.context.view_layer.objects.active = ms[0]
+    if len(ms) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    for o in moi:
+        if o != ob and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+    ob.parent = None
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    V = _vw(ob)
+    zmin = min(v.z for v in V)
+    zmax = max(v.z for v in V)
+    s = cao / (zmax - zmin)
+    cx = (min(v.x for v in V) + max(v.x for v in V)) / 2
+    # tâm trước / sau lấy theo phần thân (giữa chiều cao) để mũi giày không kéo lệch
+    giua = [v for v in V if abs(v.z - (zmin + zmax) * 0.55) < (zmax - zmin) * 0.1]
+    cy = (min(v.y for v in giua) + max(v.y for v in giua)) / 2
+    for v in ob.data.vertices:
+        p = ob.matrix_world @ v.co
+        v.co = Vector(((p.x - cx) * s, (p.y - cy) * s, (p.z - zmin) * s))
+    ob.matrix_world = Matrix.Identity(4)
+    return ob
+
+
+def _lat(V, z, d, dk=None):
+    """các đỉnh trong lát cắt ngang |z - z0| < d (lọc thêm theo điều kiện dk)"""
+    return [v for v in V if abs(v.z - z) < d and (dk is None or dk(v))]
+
+
+def _tam_y(V, z, d=0.02, dk=None):
+    L = _lat(V, z, d, dk)
+    if not L:
+        return 0.0
+    return (min(v.y for v in L) + max(v.y for v in L)) / 2
+
+
+def _cum_tay(V, z, d, s_):
+    """lát cắt ở độ cao z phía bên s_ (1: +X trái, -1: -X phải): tách cụm tay khỏi thân theo khe hở lớn nhất theo X.
+    Trả về các đỉnh thuộc tay (hoặc [] nếu không tách được)."""
+    L = [v for v in V if abs(v.z - z) < d and v.x * s_ > 0.02]
+    if len(L) < 8:
+        return []
+    xs = sorted(v.x * s_ for v in L)
+    best, at = 0.0, None
+    for a, b in zip(xs, xs[1:]):
+        if b - a > best and 0.06 < a < 0.4:
+            best, at = b - a, (a + b) / 2
+    if at is None or best < 0.008:
+        return []
+    return [v for v in L if v.x * s_ > at]
+
+
+
+def lay_mau(ob, n=150000, seed=7):
+    """rải đều n điểm trên bề mặt mesh (theo diện tích tam giác)"""
+    import random
+    rnd = random.Random(seed)
+    me = ob.data
+    me.calc_loop_triangles()
+    M = ob.matrix_world
+    tris = [[M @ me.vertices[i].co for i in t.vertices] for t in me.loop_triangles]
+    dt = [((b - a).cross(c - a)).length / 2 for a, b, c in tris]
+    tong = sum(dt)
+    out = []
+    for (a, b, c), ar in zip(tris, dt):
+        k = ar / tong * n
+        m = int(k) + (1 if rnd.random() < k - int(k) else 0)
+        for _ in range(m):
+            u, v = rnd.random(), rnd.random()
+            if u + v > 1:
+                u, v = 1 - u, 1 - v
+            out.append(a + (b - a) * u + (c - a) * v)
+    return out
+
+
+def _dai_x(P, z, s_, d=0.004, o=0.005):
+    """hàng ngang ở độ cao z (một bên): các dải x liên tục [(x0, x1, [điểm])] từ trong ra ngoài"""
+    if isinstance(P, dict):
+        k0 = int(z / 0.004)
+        L = [p for k in (k0 - 1, k0, k0 + 1) for p in P.get(k, ()) if abs(p.z - z) < d and p.x * s_ > 0.0]
+    else:
+        L = [p for p in P if abs(p.z - z) < d and p.x * s_ > 0.0]
+    if not L:
+        return []
+    o_ = {}
+    for p in L:
+        o_.setdefault(int(p.x * s_ / o), []).append(p)
+    ks = sorted(o_)
+    runs = []
+    cur = [ks[0]]
+    for k in ks[1:]:
+        if k - cur[-1] <= 1:
+            cur.append(k)
+        else:
+            runs.append(cur)
+            cur = [k]
+    runs.append(cur)
+    return [(r[0] * o, (r[-1] + 1) * o, [p for k in r for p in o_[k]]) for r in runs]
+
+
+def xo_z(P):
+    D = {}
+    for p in P:
+        D.setdefault(int(p.z / 0.004), []).append(p)
+    return D
+
+
+def tim_tay(P, s_, z_tren, z_duoi):
+    """đường tâm cánh tay buông xuôi: dải ngoài cùng tách khỏi thân, đi từ trên xuống tới đầu ngón.
+    Vài lát tay dính sát thân (tay áo, khuỷu) thì bỏ qua; hết hẳn dải tay (>= 4 lát liền) thì dừng."""
+    tam = []
+    mat = 0
+    z = z_tren
+    while z > z_duoi:
+        rs = _dai_x(P, z, s_)
+        if len(rs) >= 2 and rs[-1][0] > 0.08:
+            pts = rs[-1][2]
+            c = Vector((sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), z))
+            if tam and (c.xy - tam[-1].xy).length > 0.06:
+                break
+            tam.append(c)
+            mat = 0
+        elif tam:
+            mat += 1
+            if mat >= 4 and len(tam) >= 5:
+                break
+        z -= 0.01
+    return tam
+
+
+def nua_rong_than(P, z, s_):
+    rs = _dai_x(P, z, s_)
+    return rs[0][1] if rs else 0.15
+
+
+def do_khop(ob, ref_rig, ref_body):
+    """tính vị trí khớp mới cho các xương dựa trên mesh Tripo. Trả về dict tên xương -> (head, tail)."""
+    V = _vw(ob)
+    Vr = _vw(ref_body)
+    P0 = lay_mau(ob)
+    P = xo_z(P0)
+    Pr = xo_z(lay_mau(ref_body, 120000))
+    rb = ref_rig.data.bones
+    H = max(v.z for v in V)
+    Hr = max(v.z for v in Vr)
+    s = H / Hr
+    pos = {}
+    for b in rb:
+        pos[b.name] = [b.head_local.copy(), b.tail_local.copy()]
+
+    def dat(name, h=None, t=None):
+        if h is not None:
+            pos[name][0] = Vector(h)
+        if t is not None:
+            pos[name][1] = Vector(t)
+
+    # ---- trục giữa: pelvis, spine, neck, head (giữ lệch trước/sau so với tâm thân như bản gốc)
+    truc = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"]
+    for n in truc:
+        h, t = pos[n]
+        hz, tz = h.z * s, t.z * s
+        dh = h.y - _tam_y(Vr, h.z, 0.02, lambda v: abs(v.x) < 0.12)
+        dt = t.y - _tam_y(Vr, t.z, 0.02, lambda v: abs(v.x) < 0.12)
+        dat(n, (0, _tam_y(V, hz, 0.02, lambda v: abs(v.x) < 0.12) + dh, hz),
+            (0, _tam_y(V, tz, 0.02, lambda v: abs(v.x) < 0.12) + dt, tz))
+    dat("Root", (0, 0, 0), (0, 0.0266 * s, 0))
+    for s_, sd in ((1, "l"), (-1, "r")):
+        # ---- chân
+        zk = rb["calf_" + sd].head_local.z * s
+        zh = rb["thigh_" + sd].head_local.z * s
+        goi = _lat(V, zk, 0.02, lambda v: v.x * s_ > 0.02)
+        kx = sum(v.x for v in goi) / max(1, len(goi))
+        ky = (min(v.y for v in goi) + max(v.y for v in goi)) / 2 if goi else 0.0
+        hong_x = s_ * max(0.075, min(abs(kx) * 0.95, 0.12))
+        hong = Vector((hong_x, pos["pelvis"][0].y + 0.01, zh))
+        za = 0.075 * s
+        co_chan = _lat(V, za + 0.02, 0.015, lambda v: v.x * s_ > 0.02)
+        ax = sum(v.x for v in co_chan) / max(1, len(co_chan))
+        ay = (min(v.y for v in co_chan) + max(v.y for v in co_chan)) / 2 if co_chan else 0.0
+        goi_p = Vector((kx, ky - 0.01, zk))
+        co_p = Vector((ax, ay + 0.02, za))
+        ban = [v for v in V if v.z < 0.05 and v.x * s_ > 0.02]
+        mui = min(ban, key=lambda v: v.y) if ban else Vector((ax, ay - 0.18, 0.01))
+        ball = co_p.lerp(Vector((mui.x, mui.y, 0.0)), 0.68)
+        ball.z = 0.012
+        dat("thigh_" + sd, hong, goi_p)
+        dat("calf_" + sd, goi_p, co_p)
+        dat("foot_" + sd, co_p, ball)
+        dat("ball_" + sd, ball, Vector((mui.x, mui.y + 0.01, 0.015)))
+        # ---- tay: đường tâm cánh tay từ vai xuống đầu ngón (tay buông xuôi), dò trên hình bóng nhìn từ trước
+        zv = rb["upperarm_" + sd].head_local.z * s
+        tam = tim_tay(P, s_, zv - 0.08 * s, 0.3 * H)
+        if len(tam) < 5:
+            LOG_T.append("khong tach duoc tay " + sd + " (%d lat)" % len(tam))
+            continue
+        # đầu ngón: điểm thấp nhất gần đường tâm cuối (trong bán kính 5 cm)
+        # đầu ngón: ngay dưới lát tay cuối cùng còn tách khỏi đùi
+        tip = Vector((tam[-1].x, tam[-1].y, tam[-1].z - 0.025))
+        # khớp vai: ~1,05 lần nửa bề rộng thân ở eo (người 1,7 m: ~0,18 m)
+        vai_x = min(0.21, max(0.15, 1.05 * (nua_rong_than(P, 0.62 * H, 1) + nua_rong_than(P, 0.62 * H, -1)) / 2))   # hai vai cân nhau
+        vai = Vector((s_ * vai_x, (tam[0].y + pos["spine_03"][1].y) / 2, zv))
+        LOG_T.append("tay %s: %d lat, vai x=%.3f, tam dau %.3f z=%.2f, dau ngon z=%.2f" % (sd, len(tam), vai_x, tam[0].x, tam[0].z, tip.z))
+        duong = [vai] + tam + [tip]
+        dai = [0.0]
+        for a, b in zip(duong, duong[1:]):
+            dai.append(dai[-1] + (b - a).length)
+        L = dai[-1]
+
+        def diem(t):
+            d = t * L
+            for i in range(len(duong) - 1):
+                if dai[i + 1] >= d:
+                    k = (d - dai[i]) / max(1e-6, dai[i + 1] - dai[i])
+                    return duong[i].lerp(duong[i + 1], k)
+            return duong[-1]
+        Lu = (rb["lowerarm_" + sd].head_local - rb["upperarm_" + sd].head_local).length
+        Lf = (rb["hand_" + sd].head_local - rb["lowerarm_" + sd].head_local).length
+        Lh = (rb["middle_03_" + sd].tail_local - rb["hand_" + sd].head_local).length
+        tong = Lu + Lf + Lh
+        khuyu = diem(Lu / tong)
+        khuyu.y += 0.015          # khuỷu hơi lùi sau (gập về trước khi co tay)
+        co_tay = diem((Lu + Lf) / tong)
+        dat("clavicle_" + sd, None, vai)
+        dat("upperarm_" + sd, vai, khuyu)
+        dat("lowerarm_" + sd, khuyu, co_tay)
+        # bàn tay + ngón: quay cả cụm bàn tay gốc theo hướng cổ tay -> đầu ngón, co giãn theo độ dài
+        h0 = rb["hand_" + sd].head_local
+        d0 = (rb["middle_03_" + sd].tail_local - h0)
+        d1 = tip - co_tay
+        Rq = d0.normalized().rotation_difference(d1.normalized())
+        k = d1.length / d0.length
+        for b in rb:
+            if b.name == "hand_" + sd or (b.parent and b.parent.name == "hand_" + sd) or (b.parent and b.parent.parent and b.parent.parent.name == "hand_" + sd) \
+                    or (b.parent and b.parent.parent and b.parent.parent.parent and b.parent.parent.parent.name == "hand_" + sd):
+                hh = co_tay + Rq @ ((b.head_local - h0) * k)
+                tt = co_tay + Rq @ ((b.tail_local - h0) * k)
+                dat(b.name, hh, tt)
+    return pos
+
+
+def dung_khung(ref_rig, pos, ten, sc):
+    """chép khung xương gốc rồi dời khớp; hướng xoắn (roll) quay theo phép quay của từng xương"""
+    data = ref_rig.data.copy()
+    data.name = ten + "_rig"
+    rig = bpy.data.objects.new(ten + "_rig", data)
+    sc.collection.objects.link(rig)
+    rig.matrix_world = Matrix.Identity(4)
+    goc = {b.name: (b.head_local.copy(), b.tail_local.copy(), b.z_axis.copy()) for b in ref_rig.data.bones}
+    for o in sc.objects:
+        o.select_set(False)
+    bpy.context.view_layer.objects.active = rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = data.edit_bones
+    for b in eb:
+        b.use_connect = False
+    for b in eb:
+        h0, t0, z0 = goc[b.name]
+        h1, t1 = pos[b.name]
+        if (t1 - h1).length < 1e-4:
+            t1 = h1 + (t0 - h0)
+        q = (t0 - h0).normalized().rotation_difference((t1 - h1).normalized())
+        b.head = h1
+        b.tail = t1
+        b.align_roll(q @ z0)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return rig
+
+
+def _dinh_mau_da(ob):
+    """chỉ số đỉnh có màu texture giống da người (hồng/nâu sáng, đủ bão hoà)"""
+    me = ob.data
+    im = None
+    for m in me.materials:
+        for nd in m.node_tree.nodes:
+            if nd.type == 'TEX_IMAGE' and nd.image and "basecolor" in nd.image.name.lower():
+                im = nd.image
+    if im is None or not me.uv_layers:
+        return set()
+    w, h = im.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    uv = me.uv_layers.active.data
+    kq = set()
+    for li, lp in enumerate(me.loops):
+        u, v = uv[li].uv
+        r, g, b, _ = px[min(h - 1, max(0, int((v % 1.0) * h))), min(w - 1, max(0, int((u % 1.0) * w)))]
+        if r > 0.25 and r > g * 1.12 and g > b * 1.02 and r - b > 0.12:
+            kq.add(lp.vertex_index)
+    return kq
+
+
+def gan_da(ob, rig, ref, sc):
+    """Trọng số da: đặt người MPFB gốc (đã có trọng số chuẩn cho đúng bộ xương) vào tư thế của nhân vật Tripo,
+    rồi chép trọng số từ bề mặt gần nhất sang mesh Tripo. Không dùng heat weighting (mesh Tripo nhiều mảnh rời,
+    hở -> heat weighting treo / hỏng)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    # tư thế: mỗi xương gốc nhận đúng ma trận nghỉ của xương mới (thứ tự cha trước con)
+    ref.data.pose_position = 'POSE'
+    def sau(b):
+        yield b
+        for c in b.children:
+            yield from sau(c)
+    goc = [b for b in ref.data.bones if b.parent is None]
+    for r0 in goc:
+        for b in sau(r0):
+            pb = ref.pose.bones[b.name]
+            pb.matrix = rig.data.bones[b.name].matrix_local.copy()
+            bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    # gộp thân + quần áo MPFB đã tạo dáng thành một mesh nguồn (giữ nhóm đỉnh)
+    nguon = []
+    for o in [c for c in sc.objects if c.parent == ref and c.type == 'MESH']:
+        if not any(t in o.name for t in ("eyebrow", "eyelash", "teeth", "tongue", "short0", "long0", "bob0", "ponytail")):
+            nguon.append(o)
+    bm = bmesh.new()
+    ten_nhom = [b.name for b in rig.data.bones]
+    lop = bm.verts.layers.deform.verify()
+    for o in nguon:
+        oe = o.evaluated_get(dg)
+        me = oe.to_mesh()
+        M = o.matrix_world
+        idx = {vg.index: vg.name for vg in o.vertex_groups}
+        base = len(bm.verts)
+        vmap = []
+        for v in me.vertices:
+            nv = bm.verts.new(M @ v.co)
+            dv = nv[lop]
+            for gw in o.data.vertices[v.index].groups:
+                nm = idx.get(gw.group)
+                if nm in ten_nhom and gw.weight > 0.0:
+                    dv[ten_nhom.index(nm)] = gw.weight
+            vmap.append(nv)
+        for f in me.polygons:
+            try:
+                bm.faces.new([vmap[i] for i in f.vertices])
+            except ValueError:
+                pass
+        oe.to_mesh_clear()
+    me_n = bpy.data.meshes.new("nguon_trong_so")
+    bm.to_mesh(me_n)
+    bm.free()
+    src = bpy.data.objects.new("nguon_trong_so", me_n)
+    sc.collection.objects.link(src)
+    for n in ten_nhom:
+        src.vertex_groups.new(name=n)
+        if n not in ob.vertex_groups:
+            ob.vertex_groups.new(name=n)
+    # chép trọng số: đỉnh Tripo lấy nội suy trên mặt gần nhất của thân MPFB đã tạo dáng
+    dt = ob.modifiers.new("dt", 'DATA_TRANSFER')
+    dt.object = src
+    dt.use_vert_data = True
+    dt.data_types_verts = {'VGROUP_WEIGHTS'}
+    dt.vert_mapping = 'POLYINTERP_NEAREST'
+    dt.layers_vgroup_select_src = 'ALL'
+    dt.layers_vgroup_select_dst = 'NAME'
+    with bpy.context.temp_override(object=ob, active_object=ob):
+        bpy.ops.object.modifier_apply(modifier="dt")
+    bpy.data.objects.remove(src, do_unlink=True)
+    bpy.data.meshes.remove(me_n)
+    # bàn tay Tripo là một khối (ngón dính nhau, nắm sẵn): gộp trọng số ngón về xương bàn tay,
+    # nếu không ngón co theo hoạt ảnh MPFB sẽ kéo méo khối tay thành tấm dẹt
+    ngon = ("thumb_", "index_", "middle_", "ring_", "pinky_")
+    vg = ob.vertex_groups
+    for ben in ("l", "r"):
+        tay = vg.get("hand_" + ben)
+        ds = [g for g in vg if g.name.startswith(ngon) and g.name.endswith("_" + ben)]
+        if tay is None or not ds:
+            continue
+        chi = {g.index for g in ds}
+        for v in ob.data.vertices:
+            w = sum(g.weight for g in v.groups if g.group in chi)
+            if w > 0.0:
+                cu = next((g.weight for g in v.groups if g.group == tay.index), 0.0)
+                tay.add([v.index], cu + w, 'REPLACE')
+        for g in ds:
+            vg.remove(g)
+    # tay buông sát đùi: mặt gần nhất có khi là đùi/hông MPFB -> nắm tay bị chân kéo dãn thành tấm khi bước.
+    # phân vùng đỉnh theo khoảng cách (chuẩn hoá theo bán kính chi) tới đoạn xương tay / chân / thân
+    B = rig.data.bones
+    def _p(n, tail=False):
+        return Vector((B[n].tail_local if tail else B[n].head_local))
+    def _dseg(p, a, b):
+        ab = b - a
+        t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+        return (p - (a + ab * t)).length
+    vung = []   # (tên vùng, [(a, b, bán kính)])
+    for ben in ("l", "r"):
+        vai, khuyu, co = _p("upperarm_" + ben), _p("lowerarm_" + ben), _p("hand_" + ben)
+        ngon = co + (co - khuyu).normalized() * 0.17
+        vung.append(("tay_" + ben, [(vai, khuyu, 0.065), (khuyu, co, 0.05), (co, ngon, 0.055)]))
+        vung.append(("chan_" + ben, [(_p("thigh_" + ben), _p("calf_" + ben), 0.095), (_p("calf_" + ben), _p("foot_" + ben), 0.07)]))
+    vung.append(("than", [(_p("pelvis"), _p("neck_01"), 0.16)]))
+    def _loai(nm):
+        for ben in ("l", "r"):
+            if nm.endswith("_" + ben) and nm.startswith(("hand_", "lowerarm_", "upperarm_")):
+                return "tay_" + ben
+            if nm.endswith("_" + ben) and nm.startswith(("thigh_", "calf_", "foot_", "ball_")):
+                return "chan_" + ben
+        return "than"
+    loai_g = {g.index: _loai(g.name) for g in vg}
+    mw = rig.matrix_world.inverted() @ ob.matrix_world
+    # màu da theo texture: dưới cổ, da chỉ có ở tay -> đỉnh màu da chắc chắn thuộc tay
+    da = _dinh_mau_da(ob)
+    z_co = _p("neck_01").z
+    sua = 0
+    vung_dinh = {}
+    for v in ob.data.vertices:
+        p = mw @ v.co
+        if v.index in da and p.z < z_co - 0.12 and abs(p.x) > 0.12:
+            tot = "tay_l" if p.x > 0 else "tay_r"
+        else:
+            tot = min(((min(_dseg(p, a, b) / r for a, b, r in segs), ten) for ten, segs in vung))[1]
+        vung_dinh[v.index] = (tot, p.z)
+        if not tot.startswith("tay"):
+            # đỉnh chân/thân: bỏ trọng số tay (nắm tay không được kéo vải quần)
+            for g in v.groups:
+                if loai_g.get(g.group, "").startswith("tay") and g.weight > 0.0 and not (
+                        tot == "than" and vg[g.group].name.startswith("upperarm_")):
+                    g.weight = 0.0
+                    sua += 1
+            if not any(g.weight > 0.0 for g in v.groups):
+                vg[("thigh_" + tot[-1]) if tot.startswith("chan") else "spine_01"].add([v.index], 1.0, 'REPLACE')
+            continue
+        ben = tot[-1]
+        bo = [g for g in v.groups if g.weight > 0.0 and loai_g.get(g.group) != tot and not (
+              loai_g.get(g.group) == "than" and vg[g.group].name.startswith(("clavicle_" + ben, "spine_03")))]
+        for g in bo:
+            g.weight = 0.0
+            sua += 1
+        if not any(g.weight > 0.0 for g in v.groups):
+            vai, khuyu, co = _p("upperarm_" + ben), _p("lowerarm_" + ben), _p("hand_" + ben)
+            ds = [(_dseg(p, vai, khuyu), "upperarm_"), (_dseg(p, khuyu, co), "lowerarm_"), (_dseg(p, co, co + (co - khuyu).normalized() * 0.17), "hand_")]
+            vg[min(ds)[1] + ben].add([v.index], 1.0, 'REPLACE')
+    LOG_T.append("phan vung tay/chan: %d dinh mau da, bo %d trong so lan" % (len(da), sua))
+    # Tripo nặn tay dính liền đùi / vạt áo: tam giác nối tay với chân (hoặc thân dưới ngực) sẽ bị kéo
+    # thành tấm khi vung tay -> xoá; lúc đứng yên chỗ đó bị nắm tay che nên không lộ lỗ
+    xoa = []
+    for f in ob.data.polygons:
+        ls = [vung_dinh[i] for i in f.vertices]
+        co_tay = {t for t, z in ls if t.startswith("tay")}
+        khac = {t for t, z in ls if t.startswith("chan") or (t == "than" and z < z_co - 0.35)}
+        if co_tay and khac:
+            xoa.append(f.index)
+    if xoa:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in xoa], context='FACES_ONLY')
+        bm.to_mesh(ob.data)
+        bm.free()
+    LOG_T.append("xoa %d mat noi tay voi than/dui" % len(xoa))
+    # chuẩn hoá, tối đa 4 xương / đỉnh (glTF)
+    for v in ob.data.vertices:
+        gs = sorted([g for g in v.groups if g.weight > 0.0], key=lambda g: -g.weight)
+        for g in gs[4:]:
+            g.weight = 0.0
+        tong = sum(g.weight for g in gs[:4])
+        if tong > 0:
+            for g in gs[:4]:
+                g.weight /= tong
+    ob.parent = rig
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    m = ob.modifiers.new("Armature", 'ARMATURE')
+    m.object = rig
+    thieu = sum(1 for v in ob.data.vertices if not any(g.weight > 0.01 for g in v.groups))
+    ref.data.pose_position = 'REST'
+    LOG_T.append("%s: %d dinh, %d dinh chua co trong so" % (ob.name, len(ob.data.vertices), thieu))
+
+
+def lam(ten, path, gioi, cao, kieu="pho"):
+    g = _g
+    sc = bpy.data.scenes.get("TripoNV") or bpy.data.scenes.new("TripoNV")
+    for o in list(sc.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    win = bpy.context.window_manager.windows[0]
+    cu = win.scene
+    win.scene = sc
+    try:
+        # khung xương gốc MPFB cùng giới tính
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            g["SC"] = sc
+            bm, ref = g["tao_nguoi"]("ref_" + ten, g["macro"](gioi, 0.42, 0.45, 0.5 + g["DH"]), "young_asian_male" if gioi > 0.5 else "young_asian_female",
+                                     "short02", ["male_casualsuit02" if gioi > 0.5 else "female_casualsuit01", "shoes05"], "eyebrow002", "eyelashes01", {}, seed=1, mat_day_du=False)
+        ob = nhap_tripo(path, cao, sc)
+        ob.name = ten
+        pos = do_khop(ob, ref, bm)
+        rig = dung_khung(ref, pos, ten, sc)
+        gan_da(ob, rig, ref, sc)
+        for o in list(sc.objects):
+            if o == ref or o.parent == ref:
+                bpy.data.objects.remove(o, do_unlink=True)
+        if kieu == "pho":
+            g["anim_dung"](rig, "buong")
+            g["anim_dung_noi"](rig)
+            g["anim_di_bo"](rig, gioi < 0.5)
+        # tên ảnh gọn, không đuôi ".jpg.003" (Godot bỏ sót ảnh màu khi tách texture nhúng có tên kiểu đó)
+        for m in ob.data.materials:
+            m.name = ten
+            for nd in m.node_tree.nodes:
+                if nd.type == 'TEX_IMAGE' and nd.image:
+                    nm = nd.image.name.lower()
+                    loai = "mau" if "basecolor" in nm or "albedo" in nm or "diffuse" in nm else ("phap" if "normal" in nm else "rm")
+                    # chép sang ảnh mới (không gắn file) 1024² để glTF ghi PNG: JPEG gốc của Tripo
+                    # làm bộ giải JPEG của Godot 4.7 báo lỗi, mất ảnh màu (nhân vật trắng toát)
+                    cu_im = nd.image
+                    if max(cu_im.size) > 1024:
+                        cu_im.scale(1024, 1024)
+                    w, h = cu_im.size
+                    px = np.empty(w * h * 4, dtype=np.float32)
+                    cu_im.pixels.foreach_get(px)
+                    moi = bpy.data.images.new("%s_%s" % (ten, loai), w, h, alpha=False)
+                    moi.colorspace_settings.name = cu_im.colorspace_settings.name
+                    moi.pixels.foreach_set(px)
+                    moi.file_format = 'PNG'
+                    moi.pack()
+                    nd.image = moi
+        # bỏ chọn mọi thứ khác trong view layer (khối Cube mặc định từng lọt vào glb)
+        for s2 in bpy.data.scenes:
+            if s2 == sc:
+                continue
+            for vl in s2.view_layers:
+                for o in vl.objects:
+                    o.select_set(False, view_layer=vl)
+        g["OUT"] = OUT_NV
+        cu = bpy.context.window.scene
+        bpy.context.window.scene = sc   # xuất từ đúng scene, không kéo theo vật thể của scene đang mở
+        try:
+            g["xuat"](ten, rig, 1024)
+        finally:
+            bpy.context.window.scene = cu
+        LOG_T.extend(g["LOG"][-1:])
+    finally:
+        win.scene = cu
+    return sc
+
+
+for _t in globals().get("TRIPO", []):
+    lam(*_t)
+print("\n".join(LOG_T))

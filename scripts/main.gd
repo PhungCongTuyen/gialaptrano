@@ -1401,7 +1401,7 @@ const TRANG_PHUC_NHA: Dictionary = {
 const AO_PHO: Array = [Color(0.92, 0.92, 0.9), Color(0.06, 0.06, 0.07), Color(0.6, 0.1, 0.1), Color(0.1, 0.16, 0.32),
 	Color(0.5, 0.5, 0.52), Color(0.9, 0.78, 0.35), Color(0.3, 0.45, 0.3), Color(0.62, 0.75, 0.9), Color(0.85, 0.6, 0.65), Color(0.85, 0.5, 0.2)]
 const QUAN_PHO: Array = [Vector3(0.0, 1.0, 1.0), Color(0.06, 0.06, 0.07), Color(0.55, 0.48, 0.36), Color(0.3, 0.3, 0.32), Color(0.12, 0.14, 0.25)]
-const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4", "pho_nam_5", "pho_nam_6", "pho_nam_8", "pho_nam_9", "pho_nam_10"]
+const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4", "pho_nam_5", "pho_nam_6", "pho_nam_8", "pho_nam_9", "pho_nam_10", "tripo_nam_1"]   # tripo_*: nhân vật Tripo3D gắn khung MPFB (tools/blender/tripo_nhan_vat.py)
 const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4", "pho_nu_5", "pho_nu_6", "pho_nu_8", "pho_nu_9", "pho_nu_10"]
 ## tên trên đầu -> người MPFB
 const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": "vo"}

@@ -28,6 +28,8 @@ func _ready() -> void:
 	m = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(m)
 	await wait(2.0)
+	while m.title_menu == null:
+		await get_tree().process_frame
 	m.title_menu.start_game.emit()
 	await wait(1.0)
 	m.hud.hide_menu()
@@ -42,7 +44,9 @@ func _ready() -> void:
 	var goc: Vector3 = m._m(196, 300)
 	goc.y = m.town.ROAD_Y
 	var ds: Array = []
-	var mau: Array = ["pho_nam_1", "pho_nu_2", "pho_nam_5", "pho_nu_7"]
+	var mau: Array = ["tripo_nam_1", "pho_nam_1", "tripo_nam_1", "pho_nu_2"]
+	if OS.get_cmdline_user_args().size() > 0:
+		mau = OS.get_cmdline_user_args()[0].split(",")
 	for i in mau.size():
 		var o: Node3D = m._npc(m, mau[i], goc + Vector3(float(i) * 1.6, 0, 0), PI / 2.0, "di_bo")
 		ds.append(o)
@@ -62,4 +66,20 @@ func _ready() -> void:
 	cam_at(goc + Vector3(-3.0, 1.5, -3.5), goc + Vector3(1.5, 0.9, 0), 50)
 	await wait(0.2)
 	shot("dibo_cheo")
+	# cận cảnh người đầu tiên: đứng yên và đang đi
+	var o0: Node3D = ds[0]
+	var ap0: AnimationPlayer = o0.get_meta("anim")
+	ap0.play("dung")
+	ap0.speed_scale = 1.0
+	await wait(0.5)
+	cam_at(o0.global_position + Vector3(-2.6, 1.0, 0.3), o0.global_position + Vector3(0, 0.9, 0), 45)
+	await wait(0.2)
+	shot("dibo_dung_truoc")
+	ap0.play("di_bo")
+	ap0.seek(0.25, true)
+	ap0.speed_scale = 0.0
+	await get_tree().process_frame
+	cam_at(o0.global_position + Vector3(0, 1.0, -2.6), o0.global_position + Vector3(0, 0.9, 0), 45)
+	await wait(0.2)
+	shot("dibo_di_ngang")
 	get_tree().quit()
