@@ -13,6 +13,8 @@
 # Chạy trong Blender (Windows, có MPFB):
 #   TRIPO = [("tripo_nam_1", "E:/gialaptrano/models/tripo/Nam_1.glb", 1.0, 1.70, "pho")]   # tên, file, gioi(1 nam/0 nữ), cao, kiểu
 #   exec(open("E:/gialaptrano/tools/blender/tripo_nhan_vat.py", encoding="utf-8").read())
+# Model đã auto-rig trên Tripo (khung kiểu UE5, có trọng số) thì dùng lam_rig, gọn và sạch hơn nhiều:
+#   TRIPO_RIG = [("tripo_nam_1r", "E:/gialaptrano/models/tripo/Nam_1_rig.glb", 1.0, 1.70)]
 import bpy
 import numpy as np, bmesh, math, os, io, contextlib
 from mathutils import Vector, Matrix
@@ -510,6 +512,46 @@ def gan_da(ob, rig, ref, sc):
     LOG_T.append("%s: %d dinh, %d dinh chua co trong so" % (ob.name, len(ob.data.vertices), thieu))
 
 
+
+def _xuat_game(ten, ob, rig, sc):
+    """đổi texture sang PNG 1024 tên gọn rồi xuất GLB vào models/nguoi (chỉ khung xương + mesh con)"""
+    # tên ảnh gọn, không đuôi ".jpg.003" (Godot bỏ sót ảnh màu khi tách texture nhúng có tên kiểu đó)
+    for m in ob.data.materials:
+        m.name = ten
+        for nd in m.node_tree.nodes:
+            if nd.type == 'TEX_IMAGE' and nd.image:
+                nm = nd.image.name.lower()
+                loai = "mau" if "basecolor" in nm or "albedo" in nm or "diffuse" in nm else ("phap" if "normal" in nm else "rm")
+                # chép sang ảnh mới (không gắn file) 1024² để glTF ghi PNG: JPEG gốc của Tripo
+                # làm bộ giải JPEG của Godot 4.7 báo lỗi, mất ảnh màu (nhân vật trắng toát)
+                cu_im = nd.image
+                if max(cu_im.size) > 1024:
+                    cu_im.scale(1024, 1024)
+                w, h = cu_im.size
+                px = np.empty(w * h * 4, dtype=np.float32)
+                cu_im.pixels.foreach_get(px)
+                moi = bpy.data.images.new("%s_%s" % (ten, loai), w, h, alpha=False)
+                moi.colorspace_settings.name = cu_im.colorspace_settings.name
+                moi.pixels.foreach_set(px)
+                moi.file_format = 'PNG'
+                moi.pack()
+                nd.image = moi
+    # bỏ chọn mọi thứ khác trong view layer (khối Cube mặc định từng lọt vào glb)
+    for s2 in bpy.data.scenes:
+        if s2 == sc:
+            continue
+        for vl in s2.view_layers:
+            for o in vl.objects:
+                o.select_set(False, view_layer=vl)
+    _g["OUT"] = OUT_NV
+    cu = bpy.context.window.scene
+    bpy.context.window.scene = sc   # xuất từ đúng scene, không kéo theo vật thể của scene đang mở
+    try:
+        _g["xuat"](ten, rig, 1024)
+    finally:
+        bpy.context.window.scene = cu
+
+
 def lam(ten, path, gioi, cao, kieu="pho"):
     g = _g
     sc = bpy.data.scenes.get("TripoNV") or bpy.data.scenes.new("TripoNV")
@@ -536,41 +578,7 @@ def lam(ten, path, gioi, cao, kieu="pho"):
             g["anim_dung"](rig, "buong")
             g["anim_dung_noi"](rig)
             g["anim_di_bo"](rig, gioi < 0.5)
-        # tên ảnh gọn, không đuôi ".jpg.003" (Godot bỏ sót ảnh màu khi tách texture nhúng có tên kiểu đó)
-        for m in ob.data.materials:
-            m.name = ten
-            for nd in m.node_tree.nodes:
-                if nd.type == 'TEX_IMAGE' and nd.image:
-                    nm = nd.image.name.lower()
-                    loai = "mau" if "basecolor" in nm or "albedo" in nm or "diffuse" in nm else ("phap" if "normal" in nm else "rm")
-                    # chép sang ảnh mới (không gắn file) 1024² để glTF ghi PNG: JPEG gốc của Tripo
-                    # làm bộ giải JPEG của Godot 4.7 báo lỗi, mất ảnh màu (nhân vật trắng toát)
-                    cu_im = nd.image
-                    if max(cu_im.size) > 1024:
-                        cu_im.scale(1024, 1024)
-                    w, h = cu_im.size
-                    px = np.empty(w * h * 4, dtype=np.float32)
-                    cu_im.pixels.foreach_get(px)
-                    moi = bpy.data.images.new("%s_%s" % (ten, loai), w, h, alpha=False)
-                    moi.colorspace_settings.name = cu_im.colorspace_settings.name
-                    moi.pixels.foreach_set(px)
-                    moi.file_format = 'PNG'
-                    moi.pack()
-                    nd.image = moi
-        # bỏ chọn mọi thứ khác trong view layer (khối Cube mặc định từng lọt vào glb)
-        for s2 in bpy.data.scenes:
-            if s2 == sc:
-                continue
-            for vl in s2.view_layers:
-                for o in vl.objects:
-                    o.select_set(False, view_layer=vl)
-        g["OUT"] = OUT_NV
-        cu = bpy.context.window.scene
-        bpy.context.window.scene = sc   # xuất từ đúng scene, không kéo theo vật thể của scene đang mở
-        try:
-            g["xuat"](ten, rig, 1024)
-        finally:
-            bpy.context.window.scene = cu
+        _xuat_game(ten, ob, rig, sc)
         LOG_T.extend(g["LOG"][-1:])
     finally:
         win.scene = cu
@@ -580,3 +588,88 @@ def lam(ten, path, gioi, cao, kieu="pho"):
 for _t in globals().get("TRIPO", []):
     lam(*_t)
 print("\n".join(LOG_T))
+
+
+# ------------------------------------------------------------------ nhân vật Tripo đã auto-rig sẵn (khung xương kiểu UE5)
+def lam_rig(ten, path, gioi, cao, kieu="pho"):
+    """GLB Tripo đã auto-rig (xương pelvis / spine_01..05 / upperarm_l ... giống UE5, trọng số có sẵn):
+    không cần đo khớp hay chép trọng số, chỉ co về chiều cao CAO rồi dựng động tác bằng chính các hàm của
+    nguoi_mpfb.py (aim theo hướng trong toạ độ khung xương nên dùng được với mọi khung cùng tên xương)."""
+    g = _g
+    sc = bpy.data.scenes.get("TripoNV") or bpy.data.scenes.new("TripoNV")
+    for o in list(sc.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    win = bpy.context.window_manager.windows[0]
+    cu = win.scene
+    win.scene = sc
+    try:
+        # hướng tư thế nghỉ của khung MPFB (tạo trước: tao_nguoi dọn scene)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            g["SC"] = sc
+            _bm, ref = g["tao_nguoi"]("ref_" + ten, g["macro"](gioi, 0.42, 0.45, 0.5 + g["DH"]), "young_asian_male" if gioi > 0.5 else "young_asian_female",
+                                      "short02", ["shoes05"], "eyebrow002", "eyelashes01", {}, seed=1, mat_day_du=False)
+        huong_mpfb = {n: (ref.data.bones[n].tail_local - ref.data.bones[n].head_local).normalized()
+                      for n in ("spine_01", "spine_02", "spine_03", "neck_01", "head")}
+        for o in list(sc.objects):
+            bpy.data.objects.remove(o, do_unlink=True)
+        truoc = set(sc.objects)
+        with contextlib.redirect_stdout(io.StringIO()):
+            bpy.ops.import_scene.gltf(filepath=path)
+        moi = [o for o in sc.objects if o not in truoc]
+        rig = next(o for o in moi if o.type == 'ARMATURE')
+        ms = [o for o in moi if o.type == 'MESH']
+        for o in moi:
+            if o != rig and o not in ms:
+                bpy.data.objects.remove(o, do_unlink=True)
+        ob = ms[0]
+        rig.name = ten + "_rig"
+        ob.name = ten
+        if rig.animation_data:
+            rig.animation_data_clear()
+        # co về chiều cao thật, chân chạm đất, áp dụng phép co vào khung xương + mesh
+        zs = [(ob.matrix_world @ v.co).z for v in ob.data.vertices]
+        k = cao / (max(zs) - min(zs))
+        rig.scale = rig.scale * k
+        bpy.context.view_layer.update()
+        zs = [(ob.matrix_world @ v.co).z for v in ob.data.vertices]
+        rig.location.z -= min(zs)
+        for o in sc.objects:
+            o.select_set(o in (rig, ob))
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        for pb in rig.pose.bones:
+            pb.rotation_mode = 'QUATERNION'
+        g["reset"](rig)
+        B = rig.data.bones
+        thieu = [n for n in ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l",
+                             "thigh_l", "calf_l", "foot_l", "ball_l") if n not in B]
+        if thieu:
+            raise RuntimeError("khung xương thiếu: %s" % thieu)
+        # Tripo đặt cổ / đầu nghiêng ra trước ~20° (MPFB gần thẳng đứng). Các hàm động tác aim() theo hướng
+        # tuyệt đối nên với khung Tripo đầu sẽ bị ngửa ra sau: đổi hướng đích của thân / cổ / đầu theo độ lệch
+        # tư thế nghỉ giữa hai khung (tay chân giữ nguyên vì đích của chúng là hướng thật: buông xuôi, bước...)
+        lech = {n: dm.rotation_difference((B[n].tail_local - B[n].head_local).normalized()) for n, dm in huong_mpfb.items()}
+        aim0 = g["aim"]
+        def aim_lech(r, bone, d):
+            if bone in lech:
+                d = lech[bone] @ Vector(d)
+            aim0(r, bone, d)
+        g["aim"] = aim_lech
+        try:
+            if kieu == "pho":
+                g["anim_dung"](rig, "buong")
+                g["anim_dung_noi"](rig)
+                g["anim_di_bo"](rig, gioi < 0.5)
+        finally:
+            g["aim"] = aim0
+        LOG_T.append("lech nghi (do): " + ", ".join("%s %.0f" % (n, math.degrees(q.angle)) for n, q in lech.items()))
+        LOG_T.append("%s: khung Tripo %d xuong, cao %.2f m, %d dinh" % (ten, len(B), cao, len(ob.data.vertices)))
+        _xuat_game(ten, ob, rig, sc)
+    finally:
+        win.scene = cu
+    return sc
+
+
+G = globals()
+for _t in globals().get("TRIPO_RIG", []):
+    lam_rig(*_t)
