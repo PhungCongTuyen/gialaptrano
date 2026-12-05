@@ -30,6 +30,8 @@ func _ready() -> void:
 	m = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(m)
 	await wait(2.0)
+	while m.title_menu == null:
+		await get_tree().process_frame
 	m.title_menu.start_game.emit()
 	await wait(1.0)
 	m.hud.hide_menu()

@@ -32,7 +32,7 @@ def _vw(ob):
     return [M @ v.co for v in ob.data.vertices]
 
 
-def nhap_tripo(path, cao, sc):
+def nhap_tripo(path, cao, sc, toi_da=0):
     truoc = set(sc.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     moi = [o for o in sc.objects if o not in truoc]
@@ -50,6 +50,22 @@ def nhap_tripo(path, cao, sc):
     bpy.ops.object.select_all(action='DESELECT')
     ob.select_set(True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    tam_giac = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if toi_da and tam_giac > toi_da:
+        # Tripo xuất tới 150k tam giác: gộp cạnh xuống mức game (giữ UV, đường may texture)
+        # hàn các đỉnh trùng (glTF tách đỉnh theo đường may UV): giảm lưới trên bề mặt liền, không nứt khe giữa các mảnh UV
+        bm_ = bmesh.new()
+        bm_.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(bm_, verts=bm_.verts, dist=1e-5)
+        bm_.to_mesh(ob.data)
+        bm_.free()
+        dm = ob.modifiers.new("giam", 'DECIMATE')
+        dm.decimate_type = 'COLLAPSE'
+        dm.ratio = toi_da / tam_giac
+        dm.use_collapse_triangulate = True
+        with bpy.context.temp_override(object=ob, active_object=ob):
+            bpy.ops.object.modifier_apply(modifier="giam")
+        LOG_T.append("giam luoi %d -> %d tam giac" % (tam_giac, sum(len(p.vertices) - 2 for p in ob.data.polygons)))
     V = _vw(ob)
     zmin = min(v.z for v in V)
     zmax = max(v.z for v in V)
@@ -176,6 +192,14 @@ def nua_rong_than(P, z, s_):
     return rs[0][1] if rs else 0.15
 
 
+def t_pose(ob):
+    """tay dang ngang: bề ngang ở tầm vai lớn hơn ~35% chiều cao"""
+    V = _vw(ob)
+    H = max(v.z for v in V)
+    L = [abs(v.x) for v in V if 0.7 * H < v.z < 0.88 * H]
+    return bool(L) and max(L) > 0.3 * H
+
+
 def do_khop(ob, ref_rig, ref_body):
     """tính vị trí khớp mới cho các xương dựa trên mesh Tripo. Trả về dict tên xương -> (head, tail)."""
     V = _vw(ob)
@@ -230,17 +254,33 @@ def do_khop(ob, ref_rig, ref_body):
         dat("calf_" + sd, goi_p, co_p)
         dat("foot_" + sd, co_p, ball)
         dat("ball_" + sd, ball, Vector((mui.x, mui.y + 0.01, 0.015)))
-        # ---- tay: đường tâm cánh tay từ vai xuống đầu ngón (tay buông xuôi), dò trên hình bóng nhìn từ trước
         zv = rb["upperarm_" + sd].head_local.z * s
-        tam = tim_tay(P, s_, zv - 0.08 * s, 0.3 * H)
-        if len(tam) < 5:
-            LOG_T.append("khong tach duoc tay " + sd + " (%d lat)" % len(tam))
-            continue
-        # đầu ngón: điểm thấp nhất gần đường tâm cuối (trong bán kính 5 cm)
-        # đầu ngón: ngay dưới lát tay cuối cùng còn tách khỏi đùi
-        tip = Vector((tam[-1].x, tam[-1].y, tam[-1].z - 0.025))
         # khớp vai: ~1,05 lần nửa bề rộng thân ở eo (người 1,7 m: ~0,18 m)
         vai_x = min(0.21, max(0.15, 1.05 * (nua_rong_than(P, 0.62 * H, 1) + nua_rong_than(P, 0.62 * H, -1)) / 2))   # hai vai cân nhau
+        if t_pose(ob):
+            # ---- tay dang ngang (T-pose): đường tâm theo các lát cắt dọc trục X, từ vai ra đầu ngón
+            xmax = max(v.x * s_ for v in V if v.z > 0.6 * H)
+            tam = []
+            x = vai_x + 0.03
+            while x < xmax - 0.03:
+                L = [v for v in V if abs(v.x * s_ - x) < 0.008 and v.z > 0.6 * H]
+                if L:
+                    tam.append(Vector((s_ * x, (min(v.y for v in L) + max(v.y for v in L)) / 2, (min(v.z for v in L) + max(v.z for v in L)) / 2)))
+                x += 0.02
+            if len(tam) < 5:
+                LOG_T.append("khong tach duoc tay " + sd + " (T-pose, %d lat)" % len(tam))
+                continue
+            dau = max((v for v in V if v.x * s_ > xmax - 0.01), key=lambda v: v.x * s_)
+            tip = Vector((s_ * xmax, tam[-1].y, tam[-1].z))
+            zv = tam[0].z
+        else:
+            # ---- tay buông xuôi: đường tâm cánh tay từ vai xuống đầu ngón, dò trên hình bóng nhìn từ trước
+            tam = tim_tay(P, s_, zv - 0.08 * s, 0.3 * H)
+            if len(tam) < 5:
+                LOG_T.append("khong tach duoc tay " + sd + " (%d lat)" % len(tam))
+                continue
+            # đầu ngón: ngay dưới lát tay cuối cùng còn tách khỏi đùi
+            tip = Vector((tam[-1].x, tam[-1].y, tam[-1].z - 0.025))
         vai = Vector((s_ * vai_x, (tam[0].y + pos["spine_03"][1].y) / 2, zv))
         LOG_T.append("tay %s: %d lat, vai x=%.3f, tam dau %.3f z=%.2f, dau ngon z=%.2f" % (sd, len(tam), vai_x, tam[0].x, tam[0].z, tip.z))
         duong = [vai] + tam + [tip]
@@ -445,7 +485,7 @@ def gan_da(ob, rig, ref, sc):
     loai_g = {g.index: _loai(g.name) for g in vg}
     mw = rig.matrix_world.inverted() @ ob.matrix_world
     # màu da theo texture: dưới cổ, da chỉ có ở tay -> đỉnh màu da chắc chắn thuộc tay
-    da = _dinh_mau_da(ob)
+    da = set() if t_pose(ob) else _dinh_mau_da(ob)
     z_co = _p("neck_01").z
     sua = 0
     vung_dinh = {}
@@ -513,7 +553,7 @@ def gan_da(ob, rig, ref, sc):
 
 
 
-def _xuat_game(ten, ob, rig, sc):
+def _xuat_game(ten, ob, rig, sc, tex=1024):
     """đổi texture sang PNG 1024 tên gọn rồi xuất GLB vào models/nguoi (chỉ khung xương + mesh con)"""
     # tên ảnh gọn, không đuôi ".jpg.003" (Godot bỏ sót ảnh màu khi tách texture nhúng có tên kiểu đó)
     for m in ob.data.materials:
@@ -525,8 +565,9 @@ def _xuat_game(ten, ob, rig, sc):
                 # chép sang ảnh mới (không gắn file) 1024² để glTF ghi PNG: JPEG gốc của Tripo
                 # làm bộ giải JPEG của Godot 4.7 báo lỗi, mất ảnh màu (nhân vật trắng toát)
                 cu_im = nd.image
-                if max(cu_im.size) > 1024:
-                    cu_im.scale(1024, 1024)
+                cap = tex if loai == "mau" else min(tex, 1024)   # ảnh màu nét hơn, ảnh pháp tuyến / nhám 1024 là đủ
+                if max(cu_im.size) > cap:
+                    cu_im.scale(cap, cap)
                 w, h = cu_im.size
                 px = np.empty(w * h * 4, dtype=np.float32)
                 cu_im.pixels.foreach_get(px)
@@ -547,12 +588,57 @@ def _xuat_game(ten, ob, rig, sc):
     cu = bpy.context.window.scene
     bpy.context.window.scene = sc   # xuất từ đúng scene, không kéo theo vật thể của scene đang mở
     try:
-        _g["xuat"](ten, rig, 1024)
+        _g["xuat"](ten, rig, tex)
     finally:
         bpy.context.window.scene = cu
 
 
-def lam(ten, path, gioi, cao, kieu="pho"):
+def _tay_ngoai_than(rig, ob):
+    """góc dạng tay tối thiểu (tan) để bàn tay buông xuống vẫn nằm ngoài hông / váy áo Tripo"""
+    B = rig.data.bones
+    V = _vw(ob)
+    H = max(v.z for v in V)
+    kq = {}
+    for ben, dau in (("l", 1.0), ("r", -1.0)):
+        vai = B["upperarm_" + ben].head_local
+        L = (B["lowerarm_" + ben].head_local - vai).length + (B["hand_" + ben].head_local - B["lowerarm_" + ben].head_local).length
+        hong = max([v.x * dau for v in V if 0.42 * H < v.z < 0.56 * H and abs(v.x) < 0.3 * H] or [0.15])
+        sin_g = max(0.0, min(0.35, (hong + 0.035 - vai.x * dau) / L))
+        t = math.tan(math.asin(sin_g))
+        for n in ("upperarm_", "lowerarm_", "hand_"):
+            kq[n + ben] = (dau, t)
+    return kq
+
+
+def _dong_tac(rig, kieu, gioi, lech=None, dang=None):
+    """dựng các động tác game bằng hàm của nguoi_mpfb.py; lech: bù tư thế nghỉ thân/cổ/đầu, dang: góc dạng tay tối thiểu"""
+    g = _g
+    lech = lech or {}
+    dang = dang or {}
+    aim0 = g["aim"]
+
+    def aim_lech(r, bone, d):
+        d = Vector(d)
+        if bone in lech:
+            d = lech[bone] @ d
+        if bone in dang:
+            dau, toi_thieu = dang[bone]
+            ngang = math.hypot(d.y, d.z)
+            if dau * d.x < toi_thieu * ngang:
+                d.x = dau * toi_thieu * ngang
+        aim0(r, bone, d)
+    g["aim"] = aim_lech
+    try:
+        g["anim_dung"](rig, "buong")
+        g["anim_dung_noi"](rig)
+        g["anim_di_bo"](rig, gioi < 0.5)
+        if kieu == "vo":
+            g["anim_nam_ngu"](rig)   # ngủ trên giường ban đêm
+    finally:
+        g["aim"] = aim0
+
+
+def lam(ten, path, gioi, cao, kieu="pho", toi_da=24000, tex=1024):
     g = _g
     sc = bpy.data.scenes.get("TripoNV") or bpy.data.scenes.new("TripoNV")
     for o in list(sc.objects):
@@ -566,7 +652,7 @@ def lam(ten, path, gioi, cao, kieu="pho"):
             g["SC"] = sc
             bm, ref = g["tao_nguoi"]("ref_" + ten, g["macro"](gioi, 0.42, 0.45, 0.5 + g["DH"]), "young_asian_male" if gioi > 0.5 else "young_asian_female",
                                      "short02", ["male_casualsuit02" if gioi > 0.5 else "female_casualsuit01", "shoes05"], "eyebrow002", "eyelashes01", {}, seed=1, mat_day_du=False)
-        ob = nhap_tripo(path, cao, sc)
+        ob = nhap_tripo(path, cao, sc, toi_da)
         ob.name = ten
         pos = do_khop(ob, ref, bm)
         rig = dung_khung(ref, pos, ten, sc)
@@ -574,11 +660,8 @@ def lam(ten, path, gioi, cao, kieu="pho"):
         for o in list(sc.objects):
             if o == ref or o.parent == ref:
                 bpy.data.objects.remove(o, do_unlink=True)
-        if kieu == "pho":
-            g["anim_dung"](rig, "buong")
-            g["anim_dung_noi"](rig)
-            g["anim_di_bo"](rig, gioi < 0.5)
-        _xuat_game(ten, ob, rig, sc)
+        _dong_tac(rig, kieu, gioi, dang=_tay_ngoai_than(rig, ob))
+        _xuat_game(ten, ob, rig, sc, tex)
         LOG_T.extend(g["LOG"][-1:])
     finally:
         win.scene = cu
@@ -676,25 +759,7 @@ def lam_rig(ten, path, gioi, cao, kieu="pho"):
             for n in ("upperarm_", "lowerarm_", "hand_"):
                 v = (B[n + ben].tail_local - B[n + ben].head_local).normalized()
                 dang[n + ben] = (dau, dau * v.x / max(math.hypot(v.y, v.z), 1e-6))
-        aim0 = g["aim"]
-        def aim_lech(r, bone, d):
-            d = Vector(d)
-            if bone in lech:
-                d = lech[bone] @ d
-            if bone in dang:
-                dau, toi_thieu = dang[bone]
-                ngang = math.hypot(d.y, d.z)
-                if dau * d.x < toi_thieu * ngang:
-                    d.x = dau * toi_thieu * ngang
-            aim0(r, bone, d)
-        g["aim"] = aim_lech
-        try:
-            if kieu == "pho":
-                g["anim_dung"](rig, "buong")
-                g["anim_dung_noi"](rig)
-                g["anim_di_bo"](rig, gioi < 0.5)
-        finally:
-            g["aim"] = aim0
+        _dong_tac(rig, kieu, gioi, lech, dang)
         LOG_T.append("lech nghi (do): " + ", ".join("%s %.0f" % (n, math.degrees(q.angle)) for n, q in lech.items()))
         LOG_T.append("%s: khung Tripo %d xuong, cao %.2f m, %d dinh" % (ten, len(B), cao, len(ob.data.vertices)))
         _xuat_game(ten, ob, rig, sc)

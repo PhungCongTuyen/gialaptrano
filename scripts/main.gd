@@ -1047,9 +1047,10 @@ func _make_wife(parent: Node3D, pos: Vector3) -> void:
 	b.set_meta("home_pos", pos)
 	wives.append(b)
 	b.position = pos
-	if ResourceLoader.exists(NGUOI + "vo.glb"):
+	var mv: String = MODEL_VO if ResourceLoader.exists(NGUOI + MODEL_VO + ".glb") else "vo"
+	if ResourceLoader.exists(NGUOI + mv + ".glb"):
 		parent.add_child(b)
-		_gan_nguoi(b, "vo", -0.8, "dung")
+		_gan_nguoi(b, mv, -0.8, "dung")
 		parent.remove_child(b)
 	else:
 		var parts: Dictionary = town.humanoid(b, {"shirt": Color(0.95, 0.6, 0.7), "pants": Color(0.2, 0.2, 0.3), "female": true, "skin": Color(0.95, 0.8, 0.68)})
@@ -1404,7 +1405,9 @@ const QUAN_PHO: Array = [Vector3(0.0, 1.0, 1.0), Color(0.06, 0.06, 0.07), Color(
 const PHO_NAM: Array = ["pho_nam_1", "pho_nam_2", "pho_nam_3", "pho_nam_4", "pho_nam_5", "pho_nam_6", "pho_nam_8", "pho_nam_9", "pho_nam_10"]
 const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4", "pho_nu_5", "pho_nu_6", "pho_nu_8", "pho_nu_9", "pho_nu_10"]
 ## tên trên đầu -> người MPFB
-const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": "vo"}
+## Người vợ: nhân vật Tripo (tools/blender/tripo_nhan_vat.py); thiếu file thì dùng bản MPFB "vo"
+const MODEL_VO: String = "tripo_vo"
+const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": MODEL_VO}
 # mức bạc tóc của người già (0..1)
 const TOC_BAC: Dictionary = {"chu_tro": 0.9, "pho_nu_4": 0.75, "pho_nu_7": 0.85, "pho_nam_4": 0.6, "pho_nam_7": 0.85, "chu_tu": 0.7}
 const TOC_MAU: Dictionary = {"nv_nu_3": Color(0.42, 0.3, 0.22), "nv_nam_4": Color(0.3, 0.29, 0.28), "nv_nu_4": Color(0.36, 0.28, 0.22)}
