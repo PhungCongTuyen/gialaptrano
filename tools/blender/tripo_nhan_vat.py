@@ -15,6 +15,8 @@
 #   exec(open("E:/gialaptrano/tools/blender/tripo_nhan_vat.py", encoding="utf-8").read())
 # Model đã auto-rig trên Tripo (khung UE5 hoặc Humanoid, có trọng số) thì dùng lam_rig, gọn và sạch hơn nhiều:
 #   TRIPO_RIG = [("tripo_nam_1r", "E:/gialaptrano/models/tripo/Nam_1_rig.glb", 1.0, 1.70)]
+#   Tay Tripo ngắn thì kéo dài (hệ số cánh tay, cẳng tay, bàn tay), ví dụ Vy:
+#   lam_rig("tripo_nu_1", ".../Nu_1_rig.glb", 0.0, 1.60, "pho", 2048, (1.6, 1.35, 1.15))
 import bpy
 import numpy as np, bmesh, math, os, io, contextlib
 from mathutils import Vector, Matrix
@@ -699,7 +701,70 @@ def _ten_ue(rig):
     return {k: v for k, v in m.items() if k in B}
 
 
-def lam_rig(ten, path, gioi, cao, kieu="pho", tex=1024):
+def keo_dai_tay(rig, ob, he_so):
+    """Tripo hay nặn tay ngắn (sải tay chỉ ~70% chiều cao). Kéo dài cánh tay / cẳng tay / bàn tay theo he_so = (k_canh, k_cang, k_ban):
+    dời đỉnh dọc trục tay theo hàm tuyến tính từng đoạn, nhân với tổng trọng số xương tay của đỉnh (vai chuyển mượt sang thân),
+    rồi dời đầu / đuôi xương tay theo đúng hàm đó. Mesh đang ở tư thế nghỉ của khung nên chỉ cần sửa cả hai cho khớp nhau."""
+    k1, k2, k3 = he_so
+    B = rig.data.bones
+    vg = ob.vertex_groups
+    TAY = ("upperarm_", "lowerarm_", "hand_", "thumb_", "index_", "middle_", "ring_", "pinky_")
+    doi = {}
+    doi_xuong = []
+    for ben in ("l", "r"):
+        S = B["upperarm_" + ben].head_local.copy()
+        E = B["lowerarm_" + ben].head_local.copy()
+        W = B["hand_" + ben].head_local.copy()
+        a = (W - S).normalized()
+        tE, tW = (E - S).dot(a), (W - S).dot(a)
+
+        def f(t, tE=tE, tW=tW):
+            if t <= 0:
+                return t
+            if t <= tE:
+                return t * k1
+            if t <= tW:
+                return tE * k1 + (t - tE) * k2
+            return tE * k1 + (tW - tE) * k2 + (t - tW) * k3
+        nhom = {g.index for g in vg if g.name.startswith(TAY) and g.name.endswith("_" + ben)}
+        for v in ob.data.vertices:
+            w = sum(x.weight for x in v.groups if x.group in nhom)
+            if w <= 0.0:
+                continue
+            t = (v.co - S).dot(a)
+            if t > 0:
+                doi[v.index] = doi.get(v.index, Vector()) + a * ((f(t) - t) * w)
+        for b in B:
+            if b.name.startswith(TAY) and b.name.endswith("_" + ben) or b.name.startswith(("upperarm_twist", "lowerarm_twist")) and b.name.endswith("_" + ben):
+                doi_xuong.append((b.name, S, a, f))
+    for i, d in doi.items():
+        ob.data.vertices[i].co += d
+    ob.data.update()
+    sc = rig.users_scene[0]
+    vl = sc.view_layers[0]
+    vl.objects.active = rig
+    ctx = dict(scene=sc, view_layer=vl, active_object=rig, object=rig, selected_objects=[rig])
+    with bpy.context.temp_override(**ctx):
+        bpy.ops.object.mode_set(mode='EDIT')
+    eb = rig.data.edit_bones
+    if len(eb) == 0:
+        raise RuntimeError("khong vao duoc che do sua xuong")
+    # tính hết vị trí mới từ vị trí gốc trước rồi mới gán (xương nối liền: đổi đầu con là đổi luôn đuôi cha)
+    moi = []
+    for ten_x, S, a, f in doi_xuong:
+        e = eb[ten_x]
+        for thuoc in ("head", "tail"):
+            p = getattr(e, thuoc).copy()
+            t = (p - S).dot(a)
+            moi.append((ten_x, thuoc, p + a * (f(t) - t) if t > 0 else p))
+    for ten_x, thuoc, p in moi:
+        setattr(eb[ten_x], thuoc, p)
+    with bpy.context.temp_override(**ctx):
+        bpy.ops.object.mode_set(mode='OBJECT')
+    LOG_T.append("keo dai tay x(%.2f, %.2f, %.2f): %d dinh" % (k1, k2, k3, len(doi)))
+
+
+def lam_rig(ten, path, gioi, cao, kieu="pho", tex=1024, dai_tay=None):
     """GLB Tripo đã auto-rig (xương pelvis / spine_01..05 / upperarm_l ... giống UE5, trọng số có sẵn):
     không cần đo khớp hay chép trọng số, chỉ co về chiều cao CAO rồi dựng động tác bằng chính các hàm của
     nguoi_mpfb.py (aim theo hướng trong toạ độ khung xương nên dùng được với mọi khung cùng tên xương)."""
@@ -749,6 +814,8 @@ def lam_rig(ten, path, gioi, cao, kieu="pho", tex=1024):
         # đổi tên xương thì Blender tự đổi tên nhóm đỉnh của mesh theo
         for cu_ten, moi_ten in _ten_ue(rig).items():
             rig.data.bones[cu_ten].name = moi_ten
+        if dai_tay:
+            keo_dai_tay(rig, ob, dai_tay)
         for pb in rig.pose.bones:
             pb.rotation_mode = 'QUATERNION'
         g["reset"](rig)
