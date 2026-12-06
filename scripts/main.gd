@@ -2618,7 +2618,7 @@ const PHOTO_MO: int = 7
 const PHOTO_DONG: int = 21
 
 
-## Chị Thảo chủ quán đứng sau quầy kính, quay mặt ra cửa; biển chữ A trên vỉa hè trước quán.
+## Anh Thắng chủ quán đứng sau quầy kính, quay mặt ra cửa; biển chữ A trên vỉa hè trước quán.
 func _dung_quan_photo(info: Dictionary) -> void:
 	quan_photo = info
 	var root: Node3D = info["root"]
@@ -2635,12 +2635,14 @@ func _dung_quan_photo(info: Dictionary) -> void:
 	cs.shape = sh
 	cs.position = Vector3(0, 0.8, 0)
 	b.add_child(cs)
-	chu_photo = _npc(b, "chu_photo", Vector3.ZERO, yaw, "dung")
+	chu_photo = _npc(b, "tripo_chu_photo", Vector3.ZERO, yaw, "dung")
+	if chu_photo == null:
+		chu_photo = _npc(b, "chu_photo", Vector3.ZERO, yaw, "dung")
 	if chu_photo == null:
 		chu_photo = _npc(b, "pho_nu_8", Vector3.ZERO, yaw, "dung")
-	b.set_meta("npc_name", "Chị Thảo")
+	b.set_meta("npc_name", "Anh Thắng")
 	b.set_meta("npc_role", "chủ quán photo")
-	_mark(b, "photo_chu", "Nói chuyện với chị Thảo (quán photo)")
+	_mark(b, "photo_chu", "Nói chuyện với anh Thắng (quán photo)")
 	if chu_photo != null:
 		b.set_meta("vien", chu_photo)
 	info["than_chu"] = b
@@ -2667,7 +2669,7 @@ func _hop_vc_nho(root: Node3D, pos: Vector3, size: Vector3) -> void:
 	root.add_child(b)
 
 
-## Giờ mở cửa 7h - 21h: cửa cuốn kéo lên, đèn sáng, chị Thảo đứng quầy; ngoài giờ cửa cuốn hạ.
+## Giờ mở cửa 7h - 21h: cửa cuốn kéo lên, đèn sáng, anh Thắng đứng quầy; ngoài giờ cửa cuốn hạ.
 func _cap_nhat_quan_photo(h: int) -> void:
 	if quan_photo.is_empty():
 		return
@@ -2705,15 +2707,15 @@ func _cap_nhat_quan_photo(h: int) -> void:
 
 
 const PHOTO_CHAO: Array = [
-	"Em cần photo gì không? Giấy tờ để đây chị làm cho, nhanh lắm.",
+	"Em cần photo gì không? Giấy tờ để đây anh làm cho, nhanh lắm.",
 	"Hôm nay đông khách quá, sinh viên in đề cương ôn thi cả sáng.",
 	"Máy photo bên kia lại kẹt giấy, chiều thợ mới qua sửa.",
-	"In màu thì đợi chị tí, máy in ảnh thẻ đang chạy.",
+	"In màu thì đợi anh tí, máy in ảnh thẻ đang chạy.",
 	"Em ở dãy bên kia đúng không? Chị hay thấy em đi qua.",
 ]
 
 
-## Nói chuyện với chị Thảo. Chỗ "hỏi việc" là đầu mối nhiệm vụ sau này (_nhiem_vu_photo).
+## Nói chuyện với anh Thắng. Chỗ "hỏi việc" là đầu mối nhiệm vụ sau này (_nhiem_vu_photo).
 func _noi_chu_photo() -> void:
 	var g = GameState
 	if chu_photo != null:
@@ -2723,17 +2725,17 @@ func _noi_chu_photo() -> void:
 	var cau: String
 	if not g.flags.has("photo_da_gap"):
 		g.flags["photo_da_gap"] = g.day
-		cau = "Chào em! Chị là Thảo, mở quán photo này cũng chục năm rồi. Cần in ấn, photo, ép plastic gì cứ qua chị nhé, hàng xóm chị lấy giá rẻ."
+		cau = "Chào em! Anh là Thắng, mở quán photo này cũng chục năm rồi. Cần in ấn, photo, ép plastic gì cứ qua anh nhé, hàng xóm anh lấy giá rẻ."
 	else:
 		cau = str(PHOTO_CHAO[g.rng.randi_range(0, PHOTO_CHAO.size() - 1)])
-	hud.show_menu("Chị Thảo (chủ quán photo)", cau, [
+	hud.show_menu("Anh Thắng (chủ quán photo)", cau, [
 		{"label": "Hỏi xem có việc gì làm", "cb": _nhiem_vu_photo},
-		{"label": "Thôi, em chào chị", "cb": _xong_chu_photo}])
+		{"label": "Thôi, em chào anh", "cb": _xong_chu_photo}])
 
 
 ## Đầu mối nhiệm vụ của quán photo (sẽ bổ sung sau): hiện chỉ có lời hẹn.
 func _nhiem_vu_photo() -> void:
-	_say("Chị Thảo (chủ quán photo)", "Việc thì chị đang có mấy đầu việc cần người chạy giúp, mà chưa sắp xếp xong. Vài hôm nữa em ghé, chị nói cụ thể nhé.", _xong_chu_photo, "")
+	_say("Anh Thắng (chủ quán photo)", "Việc thì anh đang có mấy đầu việc cần người chạy giúp, mà chưa sắp xếp xong. Vài hôm nữa em ghé, anh nói cụ thể nhé.", _xong_chu_photo, "")
 
 
 func _xong_chu_photo() -> void:

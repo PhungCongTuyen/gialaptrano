@@ -613,7 +613,35 @@ def _tay_ngoai_than(rig, ob):
     return kq
 
 
-def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False):
+def _xoan(rig, bone, ang):
+    """xoắn xương quanh chính trục của nó (đầu -> đuôi), giữ nguyên hướng xương"""
+    bpy.context.view_layer.update()
+    pb = rig.pose.bones[bone]
+    M = pb.matrix.copy()
+    R = (Matrix.Rotation(ang, 3, M.to_3x3().col[1].normalized()) @ M.to_3x3()).to_4x4()
+    R.translation = M.translation
+    pb.matrix = R
+
+
+def _goc_xoan_tay(rig, ben, d):
+    """góc cần xoắn quanh trục bàn tay để ngón cái chỉ về trước (-Y) khi tay buông, lên trên khi tay đưa ra trước:
+    lòng bàn tay quay vào hông thay vì ngửa ra trước như tư thế chữ T của Tripo"""
+    bpy.context.view_layer.update()
+    P = rig.pose.bones
+    if "thumb_02_" + ben not in P:
+        return 0.0
+    a = (P["hand_" + ben].tail - P["hand_" + ben].head).normalized()
+    v = P["thumb_02_" + ben].head - P["hand_" + ben].head
+    buong = max(0.0, min(1.0, -Vector(d).normalized().z))
+    t = Vector((0.0, -buong, 1.0 - buong))
+    v = v - a * v.dot(a)
+    t = t - a * t.dot(a)
+    if v.length < 1e-5 or t.length < 1e-3:
+        return 0.0
+    return math.atan2(a.dot(v.cross(t)), v.dot(t))
+
+
+def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=False):
     """dựng các động tác game bằng hàm của nguoi_mpfb.py; lech: bù tư thế nghỉ thân/cổ/đầu, dang: góc dạng tay tối thiểu"""
     g = _g
     lech = lech or {}
@@ -632,6 +660,15 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False):
             if dau * d.x < toi_thieu * ngang:
                 d.x = dau * toi_thieu * ngang
         aim0(r, bone, d)
+        if up_tay and bone.startswith("hand_") and Vector(d).normalized().z < -0.3:
+            # tay buông / vung khi đi: chia độ xoắn cho vai (xoay trong), cẳng tay (sấp ngửa), cổ tay phần còn lại
+            # để không dồn hết vào một khớp (Tripo chỉ gán trọng số cho upperarm / lowerarm / hand, không có xương xoắn)
+            ben = bone[-1]
+            th = _goc_xoan_tay(r, ben, d)
+            _xoan(r, "upperarm_" + ben, th * 0.2)
+            _xoan(r, "lowerarm_" + ben, th * 0.55)
+            aim0(r, bone, d)
+            _xoan(r, bone, _goc_xoan_tay(r, ben, d))
     g["aim"] = aim_lech
     ngon0 = g["ngon_tay"]
     if giu_ngon:
@@ -859,7 +896,17 @@ def lam_rig(ten, path, gioi, cao, kieu="pho", tex=1024, dai_tay=None):
         if dang["upperarm_l"][1] > 1.0:
             # khung rig ở tư thế chữ T (tay dang > 45°): lấy góc dạng tối thiểu theo bề ngang hông thay vì tư thế nghỉ
             dang = _tay_ngoai_than(rig, ob)
-        _dong_tac(rig, kieu, gioi, lech, dang, giu_ngon=True)
+        # Tripo nặn tư thế chữ T với lòng bàn tay ngửa ra trước: buông tay xuống thì mu bàn tay quay vào đùi,
+        # lòng bàn tay chĩa ra ngoài. Xoắn cẳng tay + bàn tay để lòng bàn tay úp vào hông (ngón cái ra trước)
+        # tắt biến dạng lưới khi dựng động tác: mỗi aim() cập nhật depsgraph, lưới ~100k đỉnh làm chậm gấp nhiều lần
+        tat = [m for m in ob.modifiers if m.type == 'ARMATURE' and m.show_viewport]
+        for m in tat:
+            m.show_viewport = False
+        try:
+            _dong_tac(rig, kieu, gioi, lech, dang, giu_ngon=True, up_tay=True)
+        finally:
+            for m in tat:
+                m.show_viewport = True
         LOG_T.append("lech nghi (do): " + ", ".join("%s %.0f" % (n, math.degrees(q.angle)) for n, q in lech.items()))
         LOG_T.append("%s: khung Tripo %d xuong, cao %.2f m, %d dinh" % (ten, len(B), cao, len(ob.data.vertices)))
         _xuat_game(ten, ob, rig, sc, tex)
