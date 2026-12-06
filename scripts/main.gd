@@ -1407,7 +1407,7 @@ const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4", "pho_nu_5
 ## tên trên đầu -> người MPFB
 ## Người vợ: bản MPFB "vo" (đổi thành tên glb khác trong models/nguoi để thay model, thiếu file thì quay về "vo")
 const MODEL_VO: String = "vo"
-const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "tripo_chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": MODEL_VO}
+const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "tripo_chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "tripo_bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": MODEL_VO}
 # mức bạc tóc của người già (0..1)
 const TOC_BAC: Dictionary = {"chu_tro": 0.9, "pho_nu_4": 0.75, "pho_nu_7": 0.85, "pho_nam_4": 0.6, "pho_nam_7": 0.85, "chu_tu": 0.7}
 const TOC_MAU: Dictionary = {"nv_nu_3": Color(0.42, 0.3, 0.22), "nv_nam_4": Color(0.3, 0.29, 0.28), "nv_nu_4": Color(0.36, 0.28, 0.22)}
