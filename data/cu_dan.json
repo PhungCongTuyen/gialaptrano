@@ -407,7 +407,7 @@
     "Nghe bảo sắp có máy bay không người lái giao hàng, đến lúc đấy thì anh em shipper nghỉ hết.",
     "Vợ em sắp sinh rồi, em phải chạy thêm đơn đêm cho có tiền sữa.",
     "Ứng dụng nó tính điểm từng phút, chậm một tí là bị trừ, áp lực hơn đi làm văn phòng anh ạ.",
-    "Quán cơm đầu ngõ đơn nhiều nhất, chị Hằng nấu ngon nên khách đặt suốt.",
+    "Quán cơm đầu ngõ đơn nhiều nhất, chú Hưng nấu ngon nên khách đặt suốt.",
     "Đi giao hàng nhiều mới biết, thành phố này đường nào cũng tắc.",
     "Thôi em đi đây, còn ba đơn trễ giờ rồi!"
    ],
@@ -1466,7 +1466,7 @@
     "Chồng chị làm ca đêm, chị đi làm ca ngày, con gửi bà ngoại, cả nhà ít khi ăn cơm cùng nhau.",
     "Cuối tháng quyết toán, chị ở lại công ty đến chín giờ tối.",
     "Có khoản vay nào thì ghi chép rõ ràng ra em, nợ mà không sổ sách là rối lắm.",
-    "Trưa nào chị cũng ăn cơm hộp chỗ quán chị Hằng, rẻ mà sạch."
+    "Trưa nào chị cũng ăn cơm hộp chỗ quán chú Hưng, rẻ mà sạch."
    ],
    "sang": [],
    "toi": [],
@@ -1547,11 +1547,11 @@
   },
   {
    "id": "hang",
-   "ten": "Chị Hằng",
-   "gioi": "nu",
+   "ten": "Chú Hưng",
+   "gioi": "nam",
    "tuoi": "trung",
    "nghe": "chủ quán cơm",
-   "model": "pho_nu_6",
+   "model": "tripo_chu_com",
    "ao": [
     0.85,
     0.35,
@@ -1596,19 +1596,19 @@
      "food"
     ]
    ],
-   "gioi_thieu": "Chị Hằng, quán cơm đầu ngõ là của chị. Đói thì vào ăn, cơm bình dân mà đầy đặn.",
+   "gioi_thieu": "Chú Hưng, quán cơm đầu ngõ là của chú. Đói thì vào ăn, cơm bình dân mà đầy đặn.",
    "thoai": [
-    "Chợ hôm nay thịt lên giá, chị cắt bớt lời chứ không bớt suất.",
-    "Shipper đặt cơm suốt, cả trưa chị không kịp ngồi.",
-    "Chồng chị phụ bếp, nấu ăn thì dở mà rửa bát thì nhanh, hehe.",
-    "Ăn uống phải đủ bữa em ạ, đói thì nghĩ gì cũng thấy bế tắc.",
-    "Em cứ ăn trước, khi nào khó khăn quá chị ghi sổ cho mấy bữa.",
-    "Nghe bảo có nhà hàng dùng rô-bốt bưng đồ. Quán chị chắc phải trăm năm nữa."
+    "Chợ hôm nay thịt lên giá, chú cắt bớt lời chứ không bớt suất.",
+    "Shipper đặt cơm suốt, cả trưa chú không kịp ngồi.",
+    "Vợ chú đứng quầy thu tiền, chú đứng bếp. Cãi nhau thì cũng chỉ cãi chuyện mặn nhạt thôi, hehe.",
+    "Ăn uống phải đủ bữa cháu ạ, đói thì nghĩ gì cũng thấy bế tắc.",
+    "Cháu cứ ăn trước, khi nào khó khăn quá chú ghi sổ cho mấy bữa.",
+    "Nghe bảo có nhà hàng dùng rô-bốt bưng đồ. Quán chú chắc phải trăm năm nữa."
    ],
    "sang": [],
    "toi": [],
-   "fan": "Lúc nào stream thì quảng cáo quán chị một câu nhé, chị bao một bữa.",
-   "nguy_hiem": "Có mấy đứa vào quán hỏi về em, ăn xong còn không trả tiền. Chị nghĩ không phải người tử tế đâu."
+   "fan": "Lúc nào stream thì quảng cáo quán chú một câu nhé, chú bao một bữa.",
+   "nguy_hiem": "Có mấy đứa vào quán hỏi về cháu, ăn xong còn không trả tiền. Chú nghĩ không phải người tử tế đâu."
   },
   {
    "id": "ngoc",
@@ -3129,7 +3129,7 @@
     "Nấu ăn cả ngày cho khách mà về nhà toàn ăn mì tôm, buồn cười không.",
     "Vợ anh bảo anh nấu ở nhà hàng ngon mà ở nhà thì lười.",
     "Bếp nóng năm mươi độ, đứng tám tiếng là người bã ra.",
-    "Muốn ăn ngon mà rẻ thì ra quán chị Hằng, anh là đầu bếp mà vẫn khen.",
+    "Muốn ăn ngon mà rẻ thì ra quán chú Hưng, anh là đầu bếp mà vẫn khen.",
     "Anh đang để dành tiền mở quán phở riêng, chắc vài năm nữa."
    ],
    "sang": [],
