@@ -603,14 +603,15 @@ def _tay_ngoai_than(rig, ob):
         vai = B["upperarm_" + ben].head_local
         L = (B["lowerarm_" + ben].head_local - vai).length + (B["hand_" + ben].head_local - B["lowerarm_" + ben].head_local).length
         hong = max([v.x * dau for v in V if 0.42 * H < v.z < 0.56 * H and abs(v.x) < 0.3 * H] or [0.15])
-        sin_g = max(0.0, min(0.35, (hong + 0.035 - vai.x * dau) / L))
+        L = max(L, 0.27 * H)   # vai -> cổ tay ~0,27 chiều cao (khung Tripo có khi đặt đầu xương lệch khớp)
+        sin_g = max(0.0, min(0.3, (hong + 0.02 - vai.x * dau) / L))
         t = math.tan(math.asin(sin_g))
         for n in ("upperarm_", "lowerarm_", "hand_"):
-            kq[n + ben] = (dau, t)
+            kq[n + ben] = (dau, t, 0.35)   # động tác MPFB vốn dạng tay theo thân MPFB: khép bớt rồi mới chặn ở góc tối thiểu
     return kq
 
 
-def _dong_tac(rig, kieu, gioi, lech=None, dang=None):
+def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False):
     """dựng các động tác game bằng hàm của nguoi_mpfb.py; lech: bù tư thế nghỉ thân/cổ/đầu, dang: góc dạng tay tối thiểu"""
     g = _g
     lech = lech or {}
@@ -622,12 +623,19 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None):
         if bone in lech:
             d = lech[bone] @ d
         if bone in dang:
-            dau, toi_thieu = dang[bone]
+            dau, toi_thieu = dang[bone][0], dang[bone][1]
+            if len(dang[bone]) > 2 and dau * d.x > 0:
+                d.x *= dang[bone][2]
             ngang = math.hypot(d.y, d.z)
             if dau * d.x < toi_thieu * ngang:
                 d.x = dau * toi_thieu * ngang
         aim0(r, bone, d)
     g["aim"] = aim_lech
+    ngon0 = g["ngon_tay"]
+    if giu_ngon:
+        # khung Tripo: trục xoay riêng của xương ngón khác MPFB, co ngón theo trục X làm ngón xoè ngang;
+        # ngón Tripo vốn nặn thả lỏng nên giữ nguyên
+        g["ngon_tay"] = lambda r, curl=0.35, cai=0.2: None
     try:
         g["anim_dung"](rig, "buong")
         g["anim_dung_noi"](rig)
@@ -636,6 +644,7 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None):
             g["anim_nam_ngu"](rig)   # ngủ trên giường ban đêm
     finally:
         g["aim"] = aim0
+        g["ngon_tay"] = ngon0
 
 
 def lam(ten, path, gioi, cao, kieu="pho", toi_da=24000, tex=1024):
@@ -690,7 +699,7 @@ def _ten_ue(rig):
     return {k: v for k, v in m.items() if k in B}
 
 
-def lam_rig(ten, path, gioi, cao, kieu="pho"):
+def lam_rig(ten, path, gioi, cao, kieu="pho", tex=1024):
     """GLB Tripo đã auto-rig (xương pelvis / spine_01..05 / upperarm_l ... giống UE5, trọng số có sẵn):
     không cần đo khớp hay chép trọng số, chỉ co về chiều cao CAO rồi dựng động tác bằng chính các hàm của
     nguoi_mpfb.py (aim theo hướng trong toạ độ khung xương nên dùng được với mọi khung cùng tên xương)."""
@@ -759,10 +768,13 @@ def lam_rig(ten, path, gioi, cao, kieu="pho"):
             for n in ("upperarm_", "lowerarm_", "hand_"):
                 v = (B[n + ben].tail_local - B[n + ben].head_local).normalized()
                 dang[n + ben] = (dau, dau * v.x / max(math.hypot(v.y, v.z), 1e-6))
-        _dong_tac(rig, kieu, gioi, lech, dang)
+        if dang["upperarm_l"][1] > 1.0:
+            # khung rig ở tư thế chữ T (tay dang > 45°): lấy góc dạng tối thiểu theo bề ngang hông thay vì tư thế nghỉ
+            dang = _tay_ngoai_than(rig, ob)
+        _dong_tac(rig, kieu, gioi, lech, dang, giu_ngon=True)
         LOG_T.append("lech nghi (do): " + ", ".join("%s %.0f" % (n, math.degrees(q.angle)) for n, q in lech.items()))
         LOG_T.append("%s: khung Tripo %d xuong, cao %.2f m, %d dinh" % (ten, len(B), cao, len(ob.data.vertices)))
-        _xuat_game(ten, ob, rig, sc)
+        _xuat_game(ten, ob, rig, sc, tex)
     finally:
         win.scene = cu
     return sc
