@@ -639,7 +639,8 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False):
         # ngón Tripo vốn nặn thả lỏng nên giữ nguyên
         g["ngon_tay"] = lambda r, curl=0.35, cai=0.2: None
     try:
-        g["anim_dung"](rig, "buong")
+        # chu_tu / gia: người già, lưng hơi còng khi đứng
+        g["anim_dung"](rig, "buong", cui=0.18 if kieu in ("chu_tu", "gia") else 0.0)
         g["anim_dung_noi"](rig)
         g["anim_di_bo"](rig, gioi < 0.5)
         if kieu == "vo":
