@@ -823,6 +823,18 @@ def lam_rig(ten, path, gioi, cao, kieu="pho", tex=1024, dai_tay=None):
         # đổi tên xương thì Blender tự đổi tên nhóm đỉnh của mesh theo
         for cu_ten, moi_ten in _ten_ue(rig).items():
             rig.data.bones[cu_ten].name = moi_ten
+        # đưa hông về gốc toạ độ (x, y): model Tripo có khi nằm lệch chỗ trong scene lúc xuất
+        # (bảo vệ từng lệch 1,4 m -> vùng bấm chuột và nhãn tên đứng một chỗ, người đứng chỗ khác)
+        hong = rig.data.bones["pelvis"].head_local
+        if abs(hong.x) > 0.01 or abs(hong.y) > 0.01:
+            rig.location.x -= hong.x
+            rig.location.y -= hong.y
+            bpy.context.view_layer.update()
+            for o in sc.objects:
+                o.select_set(o in (rig, ob))
+            bpy.context.view_layer.objects.active = rig
+            bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+            LOG_T.append("%s: doi hong ve goc" % ten)
         if dai_tay:
             keo_dai_tay(rig, ob, dai_tay)
         for pb in rig.pose.bones:

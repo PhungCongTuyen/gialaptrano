@@ -1074,6 +1074,7 @@ func _make_wife(parent: Node3D, pos: Vector3) -> void:
 func _build_npcs() -> void:
 	var p: Vector3 = _m(260, 60)
 	var tu: StaticBody3D = _person(self, p + Vector3(0, 0.8, 0), Color(0.45, 0.38, 0.25), "Chú Tư ve chai")
+	tu.rotation.y = PI / 2.0   # quay mặt ra đường dọc tây (người mặc định nhìn về -Z, sau lưng là tường bao phía bắc)
 	junk_npc = tu
 	_mark(tu, "junk_npc", "Chú Tư ve chai (thu mua ve chai, bán lockpick)")
 	_box(self, Vector3(1.0, 0.7, 1.6), p + Vector3(0, 0.35, 1.3), Color(0.35, 0.25, 0.15))
