@@ -702,7 +702,7 @@ const BLOCK_SPECS: Dictionary = {
 	# quán photocopy: căn đầu dãy phía nam (cạnh khe có bụi cây thứ hai), tầng trệt mở, đi thẳng vào
 	"photo": {"main_i": 0, "main_model": "res://models/nha/quan_photo.glb", "main_rong": 4.4, "main_kieu": "photo", "di_vao": true},
 	# nhà cấp 4 mình thuê (model riêng, một tầng); bên trái: nhà bà chủ trọ
-	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
+	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro_tripo.glb", "main_du_phong": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
 		"trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2,
 		"phai_model": "res://models/nha/nha_ben.glb", "phai_rong": 4.1},   # bên phải: nhà hàng xóm (chỉ để nhìn)
 }
@@ -738,6 +738,8 @@ func _map_building(b: Dictionary) -> void:
 	if kind != "":
 		spec = BLOCK_SPECS.get(kind, {"front": "gate"}).duplicate()
 		spec["kind"] = kind
+		if spec.has("main_du_phong") and not ResourceLoader.exists(str(spec["main_model"])):
+			spec["main_model"] = spec["main_du_phong"]   # chưa có mặt tiền Tripo: dùng model Blender cũ
 	var info: Dictionary = town.build_block(c, L, D, yaw, spec)
 	if kind == "" or info.is_empty():
 		return

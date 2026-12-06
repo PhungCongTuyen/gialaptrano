@@ -823,7 +823,10 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 		(node as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	var f: float = D / 2.0
 	var sau: float = 12.8
-	# thân nhà, thềm, thùng xốp hành, ghế nhựa, xô (toạ độ Blender (x, y, z) -> Godot (x, z, -y))
+	# mặt tiền Tripo (tools: nha_tro_tripo.glb): cửa đi bên trái, thùng xốp + ghế nhựa bên trái, xô + chổi bên phải
+	var tripo: bool = path.ends_with("_tripo.glb")
+	var cua_x: float = -0.53 if tripo else 0.6
+	# thân nhà, thềm, đồ trước cửa (toạ độ Blender (x, y, z) -> Godot (x, z, -y))
 	var khoi: Array = [
 		[Vector3(hw, 3.95, sau), Vector3(cx, 3.95 / 2.0, f - sau / 2.0)],
 		[Vector3(2.3, 0.15, 0.44), Vector3(cx + 0.35, 0.075, f + 0.22)],
@@ -831,6 +834,13 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 		[Vector3(0.32, 0.45, 0.32), Vector3(cx + 1.55, 0.225, f + 0.45)],
 		[Vector3(0.3, 0.32, 0.3), Vector3(cx + 1.85, 0.16, f + 0.22)],
 	]
+	if tripo:
+		khoi = [
+			[Vector3(hw, 4.6, sau), Vector3(cx, 2.3, f - sau / 2.0)],
+			[Vector3(0.95, 0.15, 0.45), Vector3(cx - 0.25, 0.075, f + 0.225)],      # bậc thềm trước cửa
+			[Vector3(1.2, 0.5, 0.8), Vector3(cx - 1.32, 0.25, f + 0.4)],            # thùng xốp hành + ghế nhựa
+			[Vector3(0.54, 0.5, 0.46), Vector3(cx + 1.15, 0.25, f + 0.23)],         # xô
+		]
 	for k in khoi:
 		var b: StaticBody3D = StaticBody3D.new()
 		var cs: CollisionShape3D = CollisionShape3D.new()
@@ -842,7 +852,19 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 		root.add_child(b)
 	# đèn tuýp trên cửa (bật buổi tối)
 	var den: OmniLight3D = OmniLight3D.new()
-	den.position = Vector3(0.6, 2.25, 0.45)
+	den.position = Vector3(cua_x, 2.9 if tripo else 2.25, 0.45)
+	if tripo:
+		# bóng tuýp trên cửa (mặt tiền Tripo chỉ vẽ trên texture): thêm ống thật, tên vật liệu DenTuyp để main bật sáng buổi tối
+		var ong: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = Vector3(0.92, 0.035, 0.035)
+		var dm: StandardMaterial3D = StandardMaterial3D.new()
+		dm.resource_name = "DenTuyp"
+		dm.albedo_color = Color(0.62, 0.63, 0.62)
+		bm.material = dm
+		ong.mesh = bm
+		ong.position = Vector3(cua_x - 0.02, 3.1, 0.07)
+		n.add_child(ong)
 	den.light_color = Color(0.92, 0.96, 1.0)
 	den.light_energy = 1.2
 	den.omni_range = 5.0
@@ -850,7 +872,7 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	den.visible = false
 	n.add_child(den)
 	n.set_meta("den", den)
-	return {"root": root, "node": n, "door_local": Vector3(cx + 0.6, 1.2, f + 0.15), "width": 1.4}
+	return {"root": root, "node": n, "door_local": Vector3(cx + cua_x, 1.2, f + 0.15), "width": 1.4}
 
 
 ## Quán photocopy (tools/blender/quan_photo.py): tầng trệt mở, đi thẳng vào không cần bấm cửa.
