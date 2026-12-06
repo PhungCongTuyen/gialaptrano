@@ -662,6 +662,10 @@ static func tru_hcn(full: Rect2, cuts: Array) -> Array:
 
 ## Dựng một dãy nhà ống lấp đầy ô (center, frontage dài L, sâu D), mặt tiền quay theo yaw.
 ## spec: {"kind", "sign", "floors"}. Trả về thông tin cửa của căn chính (nếu có).
+## Danh sách từng căn nhà đã dựng (cho bản đồ / kế hoạch): tâm mặt tiền, bề ngang, sâu, số tầng, kiểu mặt tiền, biển
+var nha_list: Array = []
+
+
 func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictionary) -> Dictionary:
 	var root: Node3D = Node3D.new()
 	root.position = center
@@ -723,6 +727,15 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 				opts = {"front": "shutter"}
 			else:
 				opts = {"front": "gate"}
+		var ghi: Dictionary = {"tam": root.to_global(Vector3(cx, 0, 0)), "mat": root.to_global(Vector3(cx, 0, D / 2.0)), "rong": hw, "sau": D,
+			"tang": floors, "kind": kind if is_main else "", "front": str(opts.get("front", "")), "sign": str(opts.get("sign", "")), "yaw": yaw}
+		if i == trai_i:
+			ghi["model"] = str(spec["trai_model"]).get_file()
+		elif i == phai_i:
+			ghi["model"] = str(spec["phai_model"]).get_file()
+		elif is_main and main_m:
+			ghi["model"] = str(spec["main_model"]).get_file()
+		nha_list.append(ghi)
 		if i == trai_i:
 			result_trai = _nha_model(root, str(spec["trai_model"]), cx, hw, D)
 			continue
