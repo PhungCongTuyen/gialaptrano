@@ -522,8 +522,8 @@ const CORRIDORS: Array = [
 ## kind: loại tương tác ("" = nhà thường). side: mặt có cửa, hướng ra đường (e/w/n/s).
 ## style "site": công trường bỏ hoang (dựng riêng).
 const BUILDINGS: Array = [
-	{"r": [0, 0, 122, 130], "c": Color(0.0, 0.64, 0.91), "h": 7.0, "side": "e", "kind": "", "sign": ""},
-	{"r": [0, 147, 123, 268], "c": Color(0.13, 0.69, 0.3), "h": 5.0, "side": "e", "kind": "food", "sign": "QUÁN ĂN", "label": "Vào quán ăn"},
+	{"r": [0, 0, 122, 130], "c": Color(0.0, 0.64, 0.91), "h": 7.0, "side": "e", "kind": "pho", "sign": "QUÁN PHỞ", "label": "Vào quán phở"},
+	{"r": [0, 147, 123, 268], "c": Color(0.13, 0.69, 0.3), "h": 5.0, "side": "e", "kind": "food", "sign": "QUÁN CƠM", "label": "Vào quán cơm"},
 	{"r": [0, 289, 128, 425], "c": Color(0.85, 0.7, 0.2), "h": 6.0, "side": "e", "kind": "jewelry_shop", "sign": "TIỆM VÀNG BẠC", "label": "Tiệm vàng bạc (mua bán trang sức)"},
 	{"r": [0, 447, 128, 577], "c": Color(0.0, 0.64, 0.91), "h": 6.5, "side": "e", "kind": "photo", "sign": "", "label": "Quán photocopy"},
 	{"r": [0, 597, 129, 720], "c": Color(0.64, 0.29, 0.64), "h": 6.0, "side": "e", "kind": "door_old", "sign": "NHÀ MÌNH", "label": "Vào nhà"},
@@ -688,12 +688,21 @@ func _build_street_props() -> void:
 	if door_spots.has("food"):
 		var fp: Vector3 = door_spots["food"]["pos"]
 		town.build_stools(Vector3(fp.x + 0.4, 0, fp.z - 3.5), PI / 2.0)
+	if door_spots.has("pho"):
+		var pp: Vector3 = door_spots["pho"]["pos"]
+		town.build_stools(Vector3(pp.x + 0.4, 0, pp.z + 2.2), PI / 2.0)
 	# quán trà đá góc phố
 	town.build_stools(_m(255, 240) , 0.0)
 
 
 const BLOCK_SPECS: Dictionary = {
-	"food": {"sign": "CƠM BÌNH DÂN • PHỞ", "sub": "Bún - Phở - Cơm tấm", "sign_bg": Color(0.8, 0.1, 0.1), "sign_fg": Color(1, 0.9, 0.2), "front": "shop", "floors": 2},
+	# quán cơm: gộp A5 + A6 (hai căn giữa dãy thứ hai) thành một căn rộng; "goc" = dãy trước khi gộp (giữ rng các căn khác)
+	"food": {"sign": "CƠM BÌNH DÂN", "sub": "Cơm suất - Canh chua - Cá kho tộ", "sign_bg": Color(0.8, 0.1, 0.1), "sign_fg": Color(1, 0.9, 0.2), "front": "shop", "floors": 2,
+		"gop": [0, 1], "main_i": 0,
+		"goc": {"kind": "food", "sign": "CƠM BÌNH DÂN • PHỞ", "sub": "Bún - Phở - Cơm tấm", "sign_bg": Color(0.8, 0.1, 0.1), "sign_fg": Color(1, 0.9, 0.2), "front": "shop", "floors": 2}},
+	# quán phở: gộp A2 + A3 (dãy đầu tiên, trước là nhà ở)
+	"pho": {"sign": "PHỞ BÒ GIA TRUYỀN", "sub": "Phở tái - Phở chín - Quẩy nóng", "sign_bg": Color(0.98, 0.86, 0.3), "sign_fg": Color(0.7, 0.05, 0.05), "front": "shop", "floors": 3,
+		"gop": [0, 1], "main_i": 0, "goc": {}},
 	"jewelry_shop": {"sign": "TIỆM VÀNG KIM HOA", "sub": "Mua bán vàng bạc - đá quý", "sign_bg": Color(0.75, 0.05, 0.05), "sign_fg": Color(1, 0.85, 0.3), "front": "shop", "floors": 3},
 	"shop": {"sign": "LINH KIỆN MÁY TÍNH", "sub": "PC - Gaming - Livestream", "sign_bg": Color(0.1, 0.3, 0.7), "sign_fg": Color(1, 1, 1), "front": "shop", "floors": 3},
 	"creditor": {"sign": "CẦM ĐỒ • CHO VAY", "sub": "Giải ngân nhanh trong ngày", "sign_bg": Color(0.12, 0.12, 0.14), "sign_fg": Color(1, 0.8, 0.2), "front": "gate", "floors": 3},
@@ -4544,7 +4553,7 @@ func _quit() -> void:
 func _on_interact(t: Node) -> void:
 	var kind: String = str(t.get_meta("interact"))
 	if kind in ["casino", "jewelry_shop", "shop", "creditor", "junk_npc"] and not _shops_open():
-		_show_result("Đóng cửa", "Đã đóng cửa. Mở lại lúc 07:00 sáng. (Sau 23:00 chỉ còn quán ăn mở.)", [])
+		_show_result("Đóng cửa", "Đã đóng cửa. Mở lại lúc 07:00 sáng. (Sau 23:00 chỉ còn quán cơm mở.)", [])
 		return
 	match kind:
 		"door_old":
@@ -4575,6 +4584,8 @@ func _on_interact(t: Node) -> void:
 				_linh_scene()
 			else:
 				_menu_food()
+		"pho":
+			_menu_pho()
 		"creditor":
 			_menu_creditor("")
 		"casino":
@@ -4873,9 +4884,26 @@ func _menu_food() -> void:
 		var info: Dictionary = g.item_info(id)
 		var price: int = int(info.get("buy", 0))
 		opts.append({"label": "Mua %s (%s)" % [g.item_name(id).to_lower(), g.fmt_money(price)], "disabled": g.money < price, "cb": func(): _food_buy(id)})
-	opts.append({"label": "Rủ vợ đi ăn (600k, tăng tình cảm)", "disabled": g.money < 600000, "cb": func(): _do_eat("date")})
+	opts.insert(0, {"label": "Ăn suất cơm bình dân tại quán (35k)", "disabled": g.money < 35000, "cb": func(): _do_eat("com_suat", "Quán cơm")})
+	opts.append({"label": "Rủ vợ đi ăn (600k, tăng tình cảm)", "disabled": g.money < 600000, "cb": func(): _do_eat("date", "Quán cơm")})
 	opts.append({"label": "Rời đi", "cb": _noop})
-	hud.show_menu("Quán ăn", "Đồ mua sẽ vào túi đồ. Chọn trên thanh nhanh (1-5) rồi bấm F để ăn uống. Bạn có %s." % g.fmt_money(g.money), opts)
+	hud.show_menu("Quán cơm", "Cơm bình dân ăn tại chỗ, hoặc mua mang về (vào túi đồ, chọn trên thanh nhanh 1-5 rồi bấm F để ăn uống). Bạn có %s." % g.fmt_money(g.money), opts)
+
+
+# ---------------------------------------------------------------- quán phở (A2 + A3)
+func _menu_pho() -> void:
+	var g = GameState
+	var h: int = g.hour()
+	if h < 6 or h >= 22:
+		_show_result("Quán phở", "Quán đã dọn hàng. Phở bán từ 6 giờ sáng đến 10 giờ tối.", [])
+		return
+	var opts: Array = [
+		{"label": "Ăn bát phở tái (45k)", "disabled": g.money < 45000, "cb": func(): _do_eat("pho_tai", "Quán phở")},
+		{"label": "Ăn bát phở đặc biệt, thêm quẩy (70k)", "disabled": g.money < 70000, "cb": func(): _do_eat("pho_db", "Quán phở")},
+		{"label": "Rủ vợ đi ăn phở (140k, tăng tình cảm)", "disabled": g.money < 140000, "cb": func(): _do_eat("pho_vo", "Quán phở")},
+		{"label": "Rời đi", "cb": _noop},
+	]
+	hud.show_menu("Quán phở", "Phở bò gia truyền, nồi nước dùng ninh xương từ 3 giờ sáng. Bạn có %s." % g.fmt_money(g.money), opts)
 
 
 func _food_buy(id: String) -> void:
@@ -4889,7 +4917,7 @@ func _food_buy(id: String) -> void:
 func _menu_junk(note: String) -> void:
 	var g = GameState
 	var body: String = (note + "\n\n") if note != "" else ""
-	body += "Chú Tư: \"Ve chai, đồng nát chú mua hết. Vàng bạc thì cháu mang sang tiệm vàng cạnh quán ăn ấy. À, chú còn có lockpick nếu cháu cần.\""
+	body += "Chú Tư: \"Ve chai, đồng nát chú mua hết. Vàng bạc thì cháu mang sang tiệm vàng cạnh quán cơm ấy. À, chú còn có lockpick nếu cháu cần.\""
 	var junk_n: int = 0
 	for id in _owned_of_type("junk"):
 		junk_n += g.count_item(id)
@@ -5099,9 +5127,9 @@ func _menu_kitchen() -> void:
 		{"label": "Thôi", "cb": _noop}])
 
 
-func _do_eat(kind: String) -> void:
+func _do_eat(kind: String, quan: String = "Quán ăn") -> void:
 	var r: Dictionary = GameState.eat(kind)
-	_show_result("Quán ăn", str(r["text"]), r["lines"])
+	_show_result(quan, str(r["text"]), r["lines"])
 
 
 func _menu_creditor(note: String) -> void:

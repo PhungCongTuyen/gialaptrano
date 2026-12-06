@@ -944,6 +944,22 @@ func eat(kind: String) -> Dictionary:
 			cost = 300_000
 			eff = {"hunger": 75, "thirst": 25, "health": 8, "mood": 8}
 			text = "Bạn gọi một bữa ra trò. Lâu lắm mới thấy dễ chịu."
+		"com_suat":
+			cost = 35_000
+			eff = {"hunger": 55, "thirst": 10, "health": 2, "mood": 1}
+			text = "Một suất cơm bình dân: cơm trắng, rau muống xào, đậu sốt cà chua, bát canh rau. Ấm bụng."
+		"pho_tai":
+			cost = 45_000
+			eff = {"hunger": 55, "thirst": 20, "health": 3, "mood": 4}
+			text = "Bát phở tái nóng hổi, nước dùng trong, thơm quế hồi. Húp đến giọt cuối."
+		"pho_db":
+			cost = 70_000
+			eff = {"hunger": 70, "thirst": 20, "health": 4, "mood": 6}
+			text = "Bát phở đặc biệt đủ tái, nạm, gầu, thêm đĩa quẩy giòn. No đến tận chiều."
+		"pho_vo":
+			cost = 140_000
+			eff = {"hunger": 60, "thirst": 20, "health": 3, "mood": 5, "wife": 6}
+			text = "Hai vợ chồng ngồi ghế nhựa ăn phở. Cô ấy gắp quẩy sang bát bạn như hồi mới yêu."
 		"date":
 			cost = 600_000
 			eff = {"hunger": 65, "thirst": 25, "health": 5, "mood": 5, "wife": 10}

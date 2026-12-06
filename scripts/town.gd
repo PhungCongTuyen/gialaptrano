@@ -666,11 +666,43 @@ static func tru_hcn(full: Rect2, cuts: Array) -> Array:
 var nha_list: Array = []
 
 
+var _root_cuoi: Node3D = null
+var _st_nha: Array = []   # trạng thái rng lúc bắt đầu dựng từng căn của dãy vừa dựng
+
+
+## spec["gop"] = [i, i + 1]: gộp hai căn liền nhau thành một căn rộng (quán cơm A5+A6, quán phở A2+A3).
+## Để không xáo trộn các căn khác trên phố (mọi căn dùng chung rng theo thứ tự), dựng thử dãy gốc (spec["goc"])
+## rồi bỏ đi, chỉ để rng chạy đúng như cũ; dãy đã gộp dựng bằng rng từ cùng trạng thái đầu.
 func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictionary) -> Dictionary:
+	if spec.has("gop"):
+		var st0: int = rng.state
+		var co: Array = [window_mats.size(), sign_mats.size(), nha_list.size(), bike_spots.size()]
+		build_block(center, L, D, yaw, spec.get("goc", {}))
+		var st1: int = rng.state
+		var st_goc: Array = _st_nha.duplicate()
+		var gi: int = int(spec["gop"][0])
+		st_goc.remove_at(gi + 1)   # căn gộp dùng trạng thái của căn đầu cặp
+		_root_cuoi.free()
+		window_mats.resize(co[0])
+		sign_mats.resize(co[1])
+		nha_list.resize(co[2])
+		bike_spots.resize(co[3])
+		rng.state = st0
+		var spec2: Dictionary = spec.duplicate()
+		spec2.erase("goc")
+		spec2["_st"] = st_goc
+		var kq: Dictionary = _build_block(center, L, D, yaw, spec2)
+		rng.state = st1
+		return kq
+	return _build_block(center, L, D, yaw, spec)
+
+
+func _build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictionary) -> Dictionary:
 	var root: Node3D = Node3D.new()
 	root.position = center
 	root.rotation = Vector3(0, yaw, 0)
 	add_child(root)
+	_root_cuoi = root
 	var n: int = maxi(1, int(round(L / 4.6)))
 	var widths: Array = []
 	var total: float = 0.0
@@ -680,6 +712,11 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 		total += wv
 	for i in n:
 		widths[i] = float(widths[i]) / total * L
+	if spec.has("gop"):
+		var gi: int = int(spec["gop"][0])
+		widths[gi] = float(widths[gi]) + float(widths[gi + 1])
+		widths.remove_at(gi + 1)
+		n -= 1
 	var kind: String = str(spec.get("kind", ""))
 	var main_i: int = clampi(int(spec.get("main_i", n / 2)), 0, n - 1)
 	# căn bên trái căn chính (nhìn từ phố) dựng bằng model riêng có bề ngang cố định
@@ -708,7 +745,11 @@ func build_block(center: Vector3, L: float, D: float, yaw: float, spec: Dictiona
 	var x: float = -L / 2.0
 	var result: Dictionary = {}
 	var result_trai: Dictionary = {}
+	_st_nha.clear()
 	for i in n:
+		if spec.has("_st"):
+			rng.state = int(spec["_st"][i])   # dãy đã gộp: mỗi căn bốc ngẫu nhiên y như căn tương ứng của dãy gốc
+		_st_nha.append(rng.state)
 		var hw: float = widths[i]
 		var cx: float = x + hw / 2.0
 		x += hw
