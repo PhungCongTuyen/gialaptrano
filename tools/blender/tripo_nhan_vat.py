@@ -641,6 +641,65 @@ def _goc_xoan_tay(rig, ben, d):
     return math.atan2(a.dot(v.cross(t)), v.dot(t))
 
 
+def _tay_dat_ho(rig):
+    """hai tay đặt hờ trên mép bàn trước bụng, cổ tay gần nhau, ngón không chạm nhau"""
+    aim = _g["aim"]
+    for s_, side in ((1, "l"), (-1, "r")):
+        aim(rig, "upperarm_" + side, (s_ * 0.27, -0.45, -0.85))
+        aim(rig, "lowerarm_" + side, (-s_ * 0.3, -0.94, -0.16))
+        aim(rig, "hand_" + side, (-s_ * 0.12, -0.97, -0.2))
+
+
+# tay phải giám đốc: (bắp tay, cẳng tay, bàn tay) theo các pha đưa giấy
+_DG_NGHI = None   # = tay đặt hờ
+_DG_VOI = ((-0.15, -0.72, -0.68), (0.08, -0.98, -0.18), (0.05, -0.95, -0.3))      # với tới tờ giấy trên bàn (như đẩy giấy)
+_DG_NHAC = ((-0.2, -0.78, -0.5), (0.04, -0.88, 0.32), (0.0, -0.96, 0.15))        # nhấc tờ giấy lên
+_DG_DUA = ((-0.14, -0.94, -0.3), (0.02, -0.995, 0.08), (0.0, -0.99, 0.04))       # chìa thẳng tay về phía mình
+
+
+def _anim_dua_giay(rig):
+    """giám đốc cầm tờ giấy trên bàn lên, chìa tay đưa cho mình (dua_giay, 3 giây, một lần),
+    rồi giữ nguyên tay chìa ra chờ mình cầm lấy (giu_giay, lặp)"""
+    g = _g
+    aim = g["aim"]
+
+    def tron(p, q, t):
+        return tuple(g["_lerp3"](p[i], q[i], t) for i in range(3))
+
+    nghi = ((-0.27, -0.45, -0.85), (0.3, -0.94, -0.16), (0.12, -0.97, -0.2))
+    act = g["new_action"](rig, "dua_giay")
+    # khung, tư thế tay phải, đầu, độ ngả người, co ngón, ngón cái
+    seq = [(0, nghi, (0, -0.05, 1), 0.06, 0.3, 0.2),
+           (12, tron(nghi, _DG_VOI, 0.6), (0, -0.3, 0.95), 0.18, 0.15, 0.15),
+           (20, _DG_VOI, (0, -0.38, 0.93), 0.26, 0.12, 0.1),
+           (28, _DG_VOI, (0, -0.36, 0.93), 0.26, 0.42, 0.45),     # kẹp tờ giấy giữa ngón cái và các ngón
+           (40, _DG_NHAC, (0, -0.15, 1), 0.16, 0.42, 0.45),
+           (56, _DG_DUA, (0, 0.0, 1), 0.2, 0.42, 0.45),
+           (72, _DG_DUA, (0, 0.0, 1), 0.2, 0.42, 0.45)]
+    for f, pha, head, lean, curl, cai in seq:
+        def arms(r, pha=pha):
+            _tay_dat_ho(r)
+            for i, bone in enumerate(("upperarm_r", "lowerarm_r", "hand_r")):
+                aim(r, bone, pha[i])
+        g["reset"](rig)
+        g["tu_the_ngoi"](rig, g["SEAT_GD"], arms, head, lean)
+        g["ngon_tay"](rig, curl, cai)
+        g["key_all"](rig, f)
+    g["push_nla"](rig, act, "dua_giay")
+    act = g["new_action"](rig, "giu_giay")
+    for f in (0, 48, 96):
+        th = 0.012 * math.sin(2 * math.pi * f / 96)
+        def arms(r):
+            _tay_dat_ho(r)
+            for i, bone in enumerate(("upperarm_r", "lowerarm_r", "hand_r")):
+                aim(r, bone, _DG_DUA[i])
+        g["reset"](rig)
+        g["tu_the_ngoi"](rig, g["SEAT_GD"], arms, (0.02 * math.sin(f / 15.0), 0.0, 1), 0.2 + th)
+        g["ngon_tay"](rig, 0.42, 0.45)
+        g["key_all"](rig, f)
+    g["push_nla"](rig, act, "giu_giay")
+
+
 def _ngon_tripo(rig):
     """Hàm co ngón tay riêng cho khung Tripo (thay ngon_tay của MPFB, vốn xoay quanh trục X cục bộ — trục X
     của đốt ngón Tripo nằm lệch nên ngón bị bẻ ngang). Trục gập của từng đốt tính từ hình bàn tay lúc nghỉ:
@@ -734,8 +793,16 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
             for k in list(dang):
                 if not k.startswith("upperarm_"):
                     dang.pop(k)
-            g["anim_giam_doc"](rig)
-            g["anim_giam_doc_noi"](rig)
+            # tay đan của MPFB làm hai bàn tay Tripo (dày hơn) lún vào nhau: thay bằng hai tay đặt hờ trên bàn,
+            # gần nhau nhưng tách rời (dùng chung cho cúi / nghe / nói / mời ngồi / đẩy giấy)
+            tay_dan0 = g["tay_dan"]
+            g["tay_dan"] = _tay_dat_ho
+            try:
+                g["anim_giam_doc"](rig)
+                g["anim_giam_doc_noi"](rig)
+                _anim_dua_giay(rig)
+            finally:
+                g["tay_dan"] = tay_dan0
             dang.update(du)
         if kieu == "bao_ve":
             du = dict(dang)

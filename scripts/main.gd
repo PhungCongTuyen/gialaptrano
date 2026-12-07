@@ -4358,7 +4358,10 @@ func _intro_boss_3() -> void:
 
 
 func _intro_boss_4() -> void:
-	# giám đốc với tay đẩy tờ giấy qua bàn về phía mình
+	if _boss_dua_giay():
+		_say("Giám đốc", "Tôi rất tiếc. Hôm nay là ngày làm việc cuối cùng của cậu. Giấy cho nghỉ việc đây, cậu nhận đi.", _intro_paper_task, "intro_11b")
+		return
+	# (model giám đốc cũ không có động tác đưa giấy) với tay đẩy tờ giấy qua bàn về phía mình
 	_boss_lam("day_giay")
 	if boss_paper != null:
 		var tw: Tween = create_tween()
@@ -4372,8 +4375,37 @@ func _intro_paper_task() -> void:
 	if not player.seated and not player.busy:
 		_intro_ngoi_xuong()
 	hud.set_hint("Nhìn: chuột  ·  Nhận giấy: E")
-	hud.set_objective("Nhìn tờ giấy giám đốc vừa đẩy tới và bấm E để nhận")
+	if boss_paper.get_parent() is BoneAttachment3D:
+		hud.set_objective("Nhìn tờ giấy trên tay giám đốc và bấm E để cầm lấy")
+	else:
+		hud.set_objective("Nhìn tờ giấy giám đốc vừa đẩy tới và bấm E để nhận")
 	boss_paper.set_meta("interact", "paper")
+
+
+## Giám đốc cầm tờ giấy trên bàn lên, chìa tay đưa cho mình rồi giữ yên chờ mình cầm lấy. Tờ giấy gắn vào
+## xương bàn tay phải đúng lúc các ngón kẹp lại (khung 28 của dua_giay), nên đi theo tay từ đó.
+## Trả về false nếu model giám đốc không có động tác này (model cũ) để dùng cách đẩy giấy qua bàn.
+func _boss_dua_giay() -> bool:
+	if boss_npc == null or boss_paper == null or not boss_npc.has_meta("anim"):
+		return false
+	var ap: AnimationPlayer = boss_npc.get_meta("anim")
+	var sks: Array = boss_npc.find_children("*", "Skeleton3D", true, false)
+	if not ap.has_animation("dua_giay") or not ap.has_animation("giu_giay") or sks.is_empty():
+		return false
+	var sk: Skeleton3D = sks[0]
+	if sk.find_bone("hand_r") < 0:
+		return false
+	ap.play("dua_giay", 0.45)
+	_boss_mot_lan_until = INF      # giữ tay chìa ra cho tới khi mình cầm giấy (_process không đè động tác khác)
+	get_tree().create_timer(28.0 / 24.0 + 0.45 * 0.5).timeout.connect(func():
+		var ba: BoneAttachment3D = BoneAttachment3D.new()
+		ba.bone_name = "hand_r"
+		sk.add_child(ba)
+		boss_paper.reparent(ba, true))
+	get_tree().create_timer(ap.get_animation("dua_giay").length).timeout.connect(func():
+		if boss_paper.has_meta("interact") or boss_paper.get_parent() is BoneAttachment3D:
+			ap.play("giu_giay", 0.3))
+	return true
 
 
 func _intro_take_paper(t: Node) -> void:
@@ -4382,6 +4414,9 @@ func _intro_take_paper(t: Node) -> void:
 	hud.set_objective("")
 	hud.set_hint("")
 	player.pick_up(t as Node3D, "paper", _intro_doc_giay)
+	# đã cầm giấy khỏi tay giám đốc: ông thu tay về
+	if t.get_parent() is BoneAttachment3D:
+		get_tree().create_timer(0.5).timeout.connect(func(): _boss_mot_lan_until = 0.0)
 
 
 func _intro_doc_giay() -> void:
