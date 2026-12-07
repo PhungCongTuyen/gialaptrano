@@ -555,6 +555,9 @@ def gan_da(ob, rig, ref, sc):
 
 
 
+NHAM_MIN = 0.62   # độ nhám thấp nhất của da / vải nhân vật Tripo (dưới mức này trông như nhựa bóng)
+
+
 def _xuat_game(ten, ob, rig, sc, tex=1024):
     """đổi texture sang PNG 1024 tên gọn rồi xuất GLB vào models/nguoi (chỉ khung xương + mesh con)"""
     # tên ảnh gọn, không đuôi ".jpg.003" (Godot bỏ sót ảnh màu khi tách texture nhúng có tên kiểu đó)
@@ -573,6 +576,20 @@ def _xuat_game(ten, ob, rig, sc, tex=1024):
                 w, h = cu_im.size
                 px = np.empty(w * h * 4, dtype=np.float32)
                 cu_im.pixels.foreach_get(px)
+                # Tripo nướng ảnh nhám / kim loại khá "bóng": da, vải lên game trông như nhựa. Người thật không
+                # có chỗ nào là kim loại -> kim loại = 0; độ nhám nâng sàn lên NHAM_MIN (giữ chênh lệch giữa các vùng)
+                # ảnh nối vào đâu: thẳng ô Roughness / Metallic, hay qua nút tách kênh (ảnh gộp kiểu glTF:
+                # G = độ nhám, B = kim loại — nhập lại từ .glb thì luôn là kiểu gộp này)
+                noi = {l.to_socket.name for l in nd.outputs[0].links}
+                gop = any(l.to_node.type in ('SEPARATE_COLOR', 'SEPRGB', 'SEPARATE_RGB') for l in nd.outputs[0].links)
+                q = px.reshape(-1, 4)
+                if loai == "rm" and gop:
+                    q[:, 1] = NHAM_MIN + (1.0 - NHAM_MIN) * q[:, 1]
+                    q[:, 2] = 0.0
+                elif loai == "rm" and "Metallic" in noi:
+                    q[:, :3] = 0.0
+                elif loai == "rm" and "Roughness" in noi:
+                    q[:, :3] = NHAM_MIN + (1.0 - NHAM_MIN) * q[:, :3]
                 moi = bpy.data.images.new("%s_%s" % (ten, loai), w, h, alpha=False)
                 moi.colorspace_settings.name = cu_im.colorspace_settings.name
                 moi.pixels.foreach_set(px)

@@ -57,12 +57,22 @@ func _ready() -> void:
 	shot("dg2_nhac_giay")
 	await get_tree().create_timer(2.0).timeout
 	shot("dg3_chia_giay")
-	print("giay gan vao: ", m.boss_paper.get_parent().name, " interact=", m.boss_paper.get_meta("interact", ""))
+	var skb: Skeleton3D = m.boss_npc.find_children("*", "Skeleton3D", true, false)[0]
+	var kep: Vector3 = (skb.global_transform * skb.get_bone_global_pose(skb.find_bone("thumb_03_r")).origin + skb.global_transform * skb.get_bone_global_pose(skb.find_bone("index_02_r")).origin) * 0.5
+	print("giay gan vao: ", m.boss_paper.get_parent().name, "  tam giay cach ke ngon: %.3f m" % m.boss_paper.global_position.distance_to(kep))
+	await cam(m, Vector3(0.6, 1.25, -1.0), Vector3(-0.1, 1.0, -1.85), "dg3b_can_tay")
 	await cam(m, Vector3(1.3, 1.2, -0.9), Vector3(0.0, 0.9, -1.7), "dg4_nghieng")
 	await get_tree().create_timer(2.0).timeout
 	shot("dg5_van_giu")
 	m.hud.hide_menu()
 	m._intro_paper_task()
+	print("sau khi noi xong: ngoi=", m.player.seated, " khoa=", m.player.locked, " busy=", m.player.busy)
+	# đứng dậy, bước lại gần bàn (giả lập đi bộ) rồi nhìn tờ giấy
+	m.player.walk_path([m.BOSS_ORIGIN + Vector3(-0.15, 0, -0.75)], func(): pass)
+	await get_tree().create_timer(2.0).timeout
+	m.player._look_at_point(m.boss_paper.global_position, 0.4)
+	await get_tree().create_timer(0.6).timeout
+	shot("dg5b_dung_gan")
 	m._intro_take_paper(m.boss_paper)
 	await get_tree().create_timer(0.5).timeout
 	shot("dg6_dang_cam")

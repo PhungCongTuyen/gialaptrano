@@ -4372,14 +4372,33 @@ func _intro_boss_4() -> void:
 
 
 func _intro_paper_task() -> void:
-	if not player.seated and not player.busy:
+	if not player.seated and not player.busy and not (boss_paper.get_parent() is BoneAttachment3D):
 		_intro_ngoi_xuong()
 	hud.set_hint("Nhìn: chuột  ·  Nhận giấy: E")
 	if boss_paper.get_parent() is BoneAttachment3D:
-		hud.set_objective("Nhìn tờ giấy trên tay giám đốc và bấm E để cầm lấy")
+		# đứng dậy khỏi ghế, đi lại gần bàn mà cầm giấy từ tay giám đốc (ngồi xa thì chỉ thấy mỗi bàn tay với ra)
+		if player.seated:
+			player.stand_up()
+		hud.set_hint("Đi: WASD  ·  Nhìn: chuột  ·  Cầm giấy: E")
+		hud.set_objective("Đứng dậy lại gần, bấm E để cầm tờ giấy trên tay giám đốc")
 	else:
 		hud.set_objective("Nhìn tờ giấy giám đốc vừa đẩy tới và bấm E để nhận")
 	boss_paper.set_meta("interact", "paper")
+
+
+## Vị trí (toàn cục) tờ giấy kẹp trong bàn tay phải giám đốc, tính từ các đốt ngón ở tư thế hiện tại.
+func _giay_trong_tay(sk: Skeleton3D) -> Transform3D:
+	var p = func(b: String) -> Vector3:
+		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin
+	var ngon: Vector3 = (p.call("middle_02_r") - p.call("middle_01_r")).normalized()
+	var ngang: Vector3 = (p.call("pinky_01_r") - p.call("index_01_r")).normalized()
+	var phap: Vector3 = ngang.cross(ngon).normalized()
+	ngang = phap.cross(ngon).normalized()   # X = Y x Z: hệ tay phải (hệ trái không đổi được sang quaternion)
+	var kep: Vector3 = (p.call("thumb_03_r") + p.call("index_02_r")) * 0.5
+	# hộp giấy: rộng 0,21 theo X, dày theo Y, dài 0,297 theo Z -> X = ngang bàn tay, Y = pháp tuyến, Z = hướng ngón
+	var b: Basis = Basis(ngang, phap, ngon)
+	var tam: Vector3 = kep + ngon * 0.1 - ngang * 0.06
+	return Transform3D(b, tam)
 
 
 ## Giám đốc cầm tờ giấy trên bàn lên, chìa tay đưa cho mình rồi giữ yên chờ mình cầm lấy. Tờ giấy gắn vào
@@ -4401,7 +4420,12 @@ func _boss_dua_giay() -> bool:
 		var ba: BoneAttachment3D = BoneAttachment3D.new()
 		ba.bone_name = "hand_r"
 		sk.add_child(ba)
-		boss_paper.reparent(ba, true))
+		boss_paper.reparent(ba, true)
+		# kéo tờ giấy vào đúng giữa ngón cái và ngón trỏ (tay với tới không trúng hẳn chỗ tờ giấy nằm):
+		# mặt giấy nằm trong mặt phẳng lòng bàn tay, cạnh giấy kẹp ở kẽ ngón, thân giấy thò ra theo hướng ngón
+		var dau: Transform3D = boss_paper.global_transform
+		create_tween().tween_method(func(t: float):
+			boss_paper.global_transform = dau.interpolate_with(_giay_trong_tay(sk), t), 0.0, 1.0, 0.22).set_trans(Tween.TRANS_SINE))
 	get_tree().create_timer(ap.get_animation("dua_giay").length).timeout.connect(func():
 		if boss_paper.has_meta("interact") or boss_paper.get_parent() is BoneAttachment3D:
 			ap.play("giu_giay", 0.3))
