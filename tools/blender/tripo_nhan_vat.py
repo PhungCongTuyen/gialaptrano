@@ -659,60 +659,89 @@ def _goc_xoan_tay(rig, ben, d):
 
 
 def _tay_dat_ho(rig):
-    """hai tay đặt hờ trên mép bàn trước bụng, cổ tay gần nhau, ngón không chạm nhau"""
+    """hai tay đặt hờ trên mặt bàn trước người: khuỷu mở ra tự nhiên, cẳng tay duỗi về phía trước (không
+    khép khuỷu vào sườn — trông như co quắp), hai bàn tay cách nhau gần bằng vai"""
     aim = _g["aim"]
     for s_, side in ((1, "l"), (-1, "r")):
-        aim(rig, "upperarm_" + side, (s_ * 0.27, -0.45, -0.85))
-        aim(rig, "lowerarm_" + side, (-s_ * 0.3, -0.94, -0.16))
-        aim(rig, "hand_" + side, (-s_ * 0.12, -0.97, -0.2))
+        aim(rig, "upperarm_" + side, (s_ * 0.36, -0.32, -0.88))
+        aim(rig, "lowerarm_" + side, (-s_ * 0.12, -0.98, -0.1))
+        aim(rig, "hand_" + side, (-s_ * 0.04, -0.97, -0.2))
 
 
-# tay phải giám đốc: (bắp tay, cẳng tay, bàn tay) theo các pha đưa giấy
-_DG_NGHI = None   # = tay đặt hờ
-_DG_VOI = ((-0.15, -0.72, -0.68), (0.08, -0.98, -0.18), (0.05, -0.95, -0.3))      # với tới tờ giấy trên bàn (như đẩy giấy)
-_DG_NHAC = ((-0.2, -0.78, -0.5), (0.04, -0.88, 0.32), (0.0, -0.96, 0.15))        # nhấc tờ giấy lên
-_DG_DUA = ((-0.14, -0.94, -0.3), (0.02, -0.995, 0.08), (0.0, -0.99, 0.04))       # chìa thẳng tay về phía mình
+def _ik_tay(r, ben, T, cuc, ha_tay=0.35):
+    """IK hai đốt cho tay: đặt điểm kẹp (giữa ngón cái và ngón trỏ) vào đúng điểm T (toạ độ khung xương,
+    mét). cuc: hướng khuỷu tay chĩa về (ra ngoài, xuống dưới). Lặp vài lần để bù lệch do bàn tay."""
+    g = _g
+    aim = g["aim"]
+    P = r.pose.bones
+    T = Vector(T)
+    bu = Vector((0, 0, 0))
+    for _ in range(5):
+        g["_upd"]()
+        S = P["upperarm_" + ben].head.copy()
+        L1 = (P["lowerarm_" + ben].head - S).length
+        kep = (P["thumb_03_" + ben].head + P["index_02_" + ben].head) * 0.5
+        L2 = (kep - P["lowerarm_" + ben].head).length
+        Tm = T + bu
+        v = Tm - S
+        d = max(abs(L1 - L2) + 1e-3, min(v.length, (L1 + L2) * 0.995))
+        u = v.normalized()
+        a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+        h = math.sqrt(max(L1 * L1 - a * a, 0.0))
+        n = Vector(cuc) - u * Vector(cuc).dot(u)
+        n = n.normalized() if n.length > 1e-4 else Vector((0, 0, -1))
+        E = S + u * a + n * h
+        G = S + u * d
+        aim(r, "upperarm_" + ben, E - S)
+        aim(r, "lowerarm_" + ben, G - E)
+        aim(r, "hand_" + ben, (G - E).normalized() + Vector((0, 0, -ha_tay)))
+        g["_upd"]()
+        kep = (P["thumb_03_" + ben].head + P["index_02_" + ben].head) * 0.5
+        bu += (T - kep)
+    return (T - kep).length
+
+
+# điểm kẹp tay phải giám đốc theo các pha (toạ độ khung: +x trái giám đốc, -y trước mặt, z cao từ sàn).
+# Tờ giấy nằm trên bàn ở (−0,05; −0,54; 0,774) — xem BOSS_PAPER_START trong main.gd, quy đổi: bx = dx, by = −dz
+DG_GIAY = (-0.05, -0.42, 0.785)        # mép gần của tờ giấy
+DG_TREN = (-0.05, -0.42, 0.87)         # lơ lửng trên tờ giấy trước khi hạ tay
+DG_NHAC = (0.0, -0.40, 0.97)           # nhấc lên
+DG_DUA = (0.12, -0.60, 0.98)           # chìa về phía ghế khách (bên trái giám đốc, nơi mình đứng)
+DG_CUC = (-0.75, 0.15, -0.65)          # khuỷu tay phải chĩa ra ngoài, xuống dưới
+LOG_DG = []
 
 
 def _anim_dua_giay(rig):
-    """giám đốc cầm tờ giấy trên bàn lên, chìa tay đưa cho mình (dua_giay, 3 giây, một lần),
-    rồi giữ nguyên tay chìa ra chờ mình cầm lấy (giu_giay, lặp)"""
+    """giám đốc với tay xuống bàn cầm tờ giấy (IK: điểm kẹp trúng mép giấy), nhấc lên, chìa tay đưa cho mình
+    (dua_giay, 3 giây, một lần); rồi giữ tay chìa ra chờ mình cầm (giu_giay, lặp)"""
     g = _g
-    aim = g["aim"]
-
-    def tron(p, q, t):
-        return tuple(g["_lerp3"](p[i], q[i], t) for i in range(3))
-
-    nghi = ((-0.27, -0.45, -0.85), (0.3, -0.94, -0.16), (0.12, -0.97, -0.2))
     act = g["new_action"](rig, "dua_giay")
-    # khung, tư thế tay phải, đầu, độ ngả người, co ngón, ngón cái
-    seq = [(0, nghi, (0, -0.05, 1), 0.06, 0.3, 0.2),
-           (12, tron(nghi, _DG_VOI, 0.6), (0, -0.3, 0.95), 0.18, 0.15, 0.15),
-           (20, _DG_VOI, (0, -0.38, 0.93), 0.26, 0.12, 0.1),
-           (28, _DG_VOI, (0, -0.36, 0.93), 0.26, 0.42, 0.45),     # kẹp tờ giấy giữa ngón cái và các ngón
-           (40, _DG_NHAC, (0, -0.15, 1), 0.16, 0.42, 0.45),
-           (56, _DG_DUA, (0, 0.0, 1), 0.2, 0.42, 0.45),
-           (72, _DG_DUA, (0, 0.0, 1), 0.2, 0.42, 0.45)]
-    for f, pha, head, lean, curl, cai in seq:
-        def arms(r, pha=pha):
+    # khung, điểm kẹp (None = tay đặt hờ), đầu, độ ngả người, co ngón, ngón cái
+    seq = [(0, None, (0, -0.05, 1), 0.06, 0.3, 0.2),
+           (12, DG_TREN, (0, -0.32, 0.95), 0.2, 0.12, 0.1),
+           (20, DG_GIAY, (0, -0.4, 0.92), 0.24, 0.1, 0.05),
+           (28, DG_GIAY, (0, -0.38, 0.92), 0.24, 0.42, 0.45),     # ngón kẹp lại: main.gd gắn giấy vào tay lúc này
+           (40, DG_NHAC, (0, -0.12, 1), 0.14, 0.42, 0.45),
+           (58, DG_DUA, (0.05, 0.0, 1), 0.18, 0.42, 0.45),
+           (72, DG_DUA, (0.05, 0.0, 1), 0.18, 0.42, 0.45)]
+    del LOG_DG[:]
+    for f, T, head, lean, curl, cai in seq:
+        def arms(r, T=T):
             _tay_dat_ho(r)
-            for i, bone in enumerate(("upperarm_r", "lowerarm_r", "hand_r")):
-                aim(r, bone, pha[i])
         g["reset"](rig)
         g["tu_the_ngoi"](rig, g["SEAT_GD"], arms, head, lean)
         g["ngon_tay"](rig, curl, cai)
+        if T is not None:
+            LOG_DG.append((f, round(_ik_tay(rig, "r", T, DG_CUC), 3)))
         g["key_all"](rig, f)
     g["push_nla"](rig, act, "dua_giay")
     act = g["new_action"](rig, "giu_giay")
     for f in (0, 48, 96):
         th = 0.012 * math.sin(2 * math.pi * f / 96)
-        def arms(r):
-            _tay_dat_ho(r)
-            for i, bone in enumerate(("upperarm_r", "lowerarm_r", "hand_r")):
-                aim(r, bone, _DG_DUA[i])
         g["reset"](rig)
-        g["tu_the_ngoi"](rig, g["SEAT_GD"], arms, (0.02 * math.sin(f / 15.0), 0.0, 1), 0.2 + th)
+        g["tu_the_ngoi"](rig, g["SEAT_GD"], _tay_dat_ho, (0.05 + 0.02 * math.sin(f / 15.0), 0.0, 1), 0.18 + th)
         g["ngon_tay"](rig, 0.42, 0.45)
+        _ik_tay(rig, "r", (DG_DUA[0], DG_DUA[1], DG_DUA[2] + 0.01 * math.sin(2 * math.pi * f / 96)), DG_CUC)
         g["key_all"](rig, f)
     g["push_nla"](rig, act, "giu_giay")
 

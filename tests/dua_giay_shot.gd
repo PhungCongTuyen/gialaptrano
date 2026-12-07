@@ -67,9 +67,16 @@ func _ready() -> void:
 	m.hud.hide_menu()
 	m._intro_paper_task()
 	print("sau khi noi xong: ngoi=", m.player.seated, " khoa=", m.player.locked, " busy=", m.player.busy)
-	# đứng dậy, bước lại gần bàn (giả lập đi bộ) rồi nhìn tờ giấy
-	m.player.walk_path([m.BOSS_ORIGIN + Vector3(-0.15, 0, -0.75)], func(): pass)
-	await get_tree().create_timer(2.0).timeout
+	# _intro_paper_task cho mình đứng dậy bước lên sát mép bàn; chụp giữa lúc đứng dậy để xem có giật không
+	var y0: float = m.player.cam.global_position.y
+	var nhay: float = 0.0
+	var tr: Vector3 = m.player.global_position
+	for i in 60:
+		await get_tree().physics_frame
+		var p2: Vector3 = m.player.global_position
+		nhay = maxf(nhay, p2.distance_to(tr))
+		tr = p2
+	print("dung day: buoc lon nhat moi khung %.3f m, mat tu %.2f len %.2f" % [nhay, y0, m.player.cam.global_position.y])
 	m.player._look_at_point(m.boss_paper.global_position, 0.4)
 	await get_tree().create_timer(0.6).timeout
 	shot("dg5b_dung_gan")

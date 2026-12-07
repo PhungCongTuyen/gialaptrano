@@ -738,6 +738,23 @@ func stand_up() -> void:
 	busy = false
 
 
+## Đứng dậy khỏi ghế và bước ra điểm p (sàn) trong 0,8 s: thân trượt theo tween (không qua vật lý, nên
+## không bị ghế đẩy bật ra), mắt nâng dần lên tầm đứng. Xong thì đi lại tự do.
+func stand_up_to(p: Vector3, cb: Callable = Callable()) -> void:
+	seated = false
+	busy = true
+	if _walk_tw != null:
+		_walk_tw.kill()
+	_walk_tw = create_tween()
+	_walk_tw.tween_property(self, "global_position", Vector3(p.x, p.y + STAND_Y, p.z), 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_walk_tw.tween_callback(func():
+		_walk_tw = null
+		busy = false
+		velocity = Vector3.ZERO
+		if cb.is_valid():
+			cb.call())
+
+
 func _smooth(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
