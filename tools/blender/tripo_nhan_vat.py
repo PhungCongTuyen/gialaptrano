@@ -19,7 +19,7 @@
 #   lam_rig("tripo_nu_1", ".../Nu_1_rig.glb", 0.0, 1.60, "pho", 2048, (1.6, 1.35, 1.15))
 import bpy
 import numpy as np, bmesh, math, os, io, contextlib
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Quaternion
 
 R = "E:/gialaptrano"
 OUT_NV = R + "/models/nguoi"
@@ -641,6 +641,55 @@ def _goc_xoan_tay(rig, ben, d):
     return math.atan2(a.dot(v.cross(t)), v.dot(t))
 
 
+def _ngon_tripo(rig):
+    """Hàm co ngón tay riêng cho khung Tripo (thay ngon_tay của MPFB, vốn xoay quanh trục X cục bộ — trục X
+    của đốt ngón Tripo nằm lệch nên ngón bị bẻ ngang). Trục gập của từng đốt tính từ hình bàn tay lúc nghỉ:
+    pháp tuyến lòng bàn tay = (ngón trỏ -> ngón út) x (hướng ngón giữa), lật dấu cho ngón cái nằm phía lòng tay;
+    đốt ngón gập quanh (hướng đốt x lòng bàn tay) để đầu ngón cuộn vào lòng. Mỗi ngón co một chút khác nhau
+    (út, áp út co hơn trỏ; đốt giữa gập nhiều nhất) như tay người thật. Trả về None nếu khung không có ngón."""
+    B = rig.data.bones
+    truc = {}
+    for s in "lr":
+        ten = ["index_01_", "pinky_01_", "middle_01_", "middle_02_", "thumb_02_", "hand_"]
+        if any(t + s not in B for t in ten):
+            return None
+        fd = (B["middle_02_" + s].head_local - B["middle_01_" + s].head_local).normalized()
+        ac = (B["pinky_01_" + s].head_local - B["index_01_" + s].head_local).normalized()
+        long = ac.cross(fd).normalized()
+        if (B["thumb_02_" + s].head_local - B["hand_" + s].head_local).dot(long) < 0:
+            long = -long
+        for b in B:
+            n = b.name
+            if not n.endswith("_" + s) or not any(n.startswith(f) for f in ("index_", "middle_", "ring_", "pinky_", "thumb_")):
+                continue
+            d = (b.tail_local - b.head_local).normalized()
+            a = d.cross(long)
+            if a.length < 1e-4:
+                continue
+            truc[n] = (b.matrix_local.to_3x3().inverted() @ a.normalized()).normalized()
+    if not truc:
+        return None
+    # hệ số co theo ngón (trỏ ít, út nhiều) và theo đốt (đốt 2 gập nhiều nhất)
+    K_NGON = {"index": 0.85, "middle": 1.0, "ring": 1.1, "pinky": 1.25}
+    K_DOT = {"01": 0.75, "02": 1.15, "03": 0.8}
+
+    def ngon(r, curl=0.35, cai=0.2):
+        for n, a in truc.items():
+            pb = r.pose.bones.get(n)
+            if pb is None:
+                continue
+            loai, dot = n.split("_")[0], n.split("_")[1]
+            if loai == "thumb":
+                goc = cai * (0.6 if dot == "01" else 1.0)
+            else:
+                goc = curl * K_NGON.get(loai, 1.0) * K_DOT.get(dot, 1.0)
+            pb.rotation_mode = 'QUATERNION'
+            pb.rotation_quaternion = Quaternion(a, goc)
+        if "_upd" in _g:
+            _g["_upd"]()
+    return ngon
+
+
 def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=False):
     """dựng các động tác game bằng hàm của nguoi_mpfb.py; lech: bù tư thế nghỉ thân/cổ/đầu, dang: góc dạng tay tối thiểu"""
     g = _g
@@ -673,8 +722,10 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
     ngon0 = g["ngon_tay"]
     if giu_ngon:
         # khung Tripo: trục xoay riêng của xương ngón khác MPFB, co ngón theo trục X làm ngón xoè ngang;
-        # ngón Tripo vốn nặn thả lỏng nên giữ nguyên
-        g["ngon_tay"] = lambda r, curl=0.35, cai=0.2: None
+        # ngón Tripo vốn nặn thả lỏng nên giữ nguyên. Riêng giám đốc (ngồi bàn, tay đan / ra hiệu / cầm giấy,
+        # ngón ở ngay tầm mắt): co ngón bằng trục tính từ hình bàn tay (_ngon_tripo)
+        ngon_t = _ngon_tripo(rig) if kieu == "giam_doc" else None
+        g["ngon_tay"] = ngon_t or (lambda r, curl=0.35, cai=0.2: None)
     try:
         # chu_tu / gia: người già, lưng hơi còng khi đứng; bao_ve: đứng gác chắp tay sau lưng
         if kieu == "giam_doc":

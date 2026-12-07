@@ -47,6 +47,13 @@ func _ready() -> void:
 	await get_tree().create_timer(0.9).timeout
 	await cam(m, Vector3(0.0, 1.25, -0.2), Vector3(0.0, 1.0, -2.2), "bgd7_noi")
 	await cam(m, Vector3(1.4, 1.2, -1.3), Vector3(0.0, 0.8, -2.2), "bgd8_nghieng")
+	await cam(m, Vector3(0.0, 1.05, -1.25), Vector3(0.0, 0.8, -2.0), "bgd7b_tay_noi")
+	m._npc_play(m.boss_npc, "ngoi_cui", 0.0)
+	await get_tree().create_timer(5.0).timeout
+	await cam(m, Vector3(0.0, 1.05, -1.25), Vector3(0.0, 0.8, -2.0), "bgd7c_tay_cui")
+	m._npc_play(m.boss_npc, "ngoi_ngang", 0.0)
+	await get_tree().create_timer(0.8).timeout
+	await cam(m, Vector3(0.0, 1.05, -1.25), Vector3(0.0, 0.8, -2.0), "bgd7d_tay_dan")
 	m._boss_lam("day_giay")
 	await get_tree().create_timer(1.2).timeout
 	await cam(m, Vector3(0.0, 1.25, -0.2), Vector3(0.0, 1.0, -2.2), "bgd9_day_giay")
