@@ -101,6 +101,7 @@ func _ready() -> void:
 	print("giay gan vao: ", m.boss_paper.get_parent().name, "  tam giay cach ke ngon: %.3f m" % m.boss_paper.global_position.distance_to(kep))
 	await cam(m, Vector3(0.6, 1.25, -1.0), Vector3(-0.1, 1.0, -1.85), "dg3b_can_tay")
 	await cam(m, Vector3(1.3, 1.2, -0.9), Vector3(0.0, 0.9, -1.7), "dg4_nghieng")
+	await cam(m, Vector3(0.12, 1.3, -1.95), Vector3(-0.06, 0.95, -1.55), "dg4b_mat_giam_doc")   # nhìn từ mắt giám đốc
 	await get_tree().create_timer(2.0).timeout
 	shot("dg5_van_giu")
 	m.hud.hide_menu()

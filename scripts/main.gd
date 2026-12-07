@@ -2012,11 +2012,12 @@ var boss_head: Node3D
 var boss_npc: Node3D
 var boss_ghe: StaticBody3D      # khối va chạm ghế khách: bấm E để ngồi
 var boss_looked_up: bool = false
-# Tờ quyết định nằm trên tấm da lót bàn (mặt da cao 0,763 m), chữ quay về phía khách (đầu trang về phía
-# giám đốc). Giám đốc nhón góc dưới-trái của tờ giấy (góc gần tay phải ông) — điểm này khớp DG_GIAY trong
-# tools/blender/tripo_nhan_vat.py (quy đổi: bx = dx, by = -dz so với chỗ ông ngồi (0, 0, -2,2)).
-const BOSS_PAPER_START: Vector3 = Vector3(0.02, 0.767, -1.78)
-const GIAY_GOC_CAM: Vector3 = Vector3(-0.088, 0.0, 0.128)   # chỗ nhón trong toạ độ tờ giấy (góc dưới-trái, lẹm vào 1,7 cm)
+# Tờ quyết định nằm trên bàn theo chiều giám đốc đang đọc (đầu trang về phía khách, mép dưới về phía ông).
+# Ông nhón góc dưới-phải (góc gần tay phải ông): ngón cái đè mặt trên, ngón trỏ - ngón giữa đỡ dưới, rồi nhấc
+# lên chìa tờ giấy ra theo hướng cánh tay về phía khách, hơi chếch lên — như người thật đưa giấy.
+# Góc nhón khớp DG_GIAY trong tools/blender/tripo_nhan_vat.py (quy đổi bx = dx, by = -dz so với ghế ông (0, 0, -2,2)).
+const BOSS_PAPER_START: Vector3 = Vector3(0.018, 0.767, -1.672)
+const GIAY_GOC_CAM: Vector3 = Vector3(0.088, 0.0, 0.128)   # chỗ nhón trong toạ độ tờ giấy (góc dưới-phải, lẹm vào 1,7 cm)
 const BOSS_PAPER_END: Vector3 = Vector3(0.38, 0.768, -1.05)       # đã đẩy về phía ghế khách bên phải
 
 
@@ -2198,7 +2199,7 @@ func _build_boss_room() -> void:
 	_vp(root, "dieu_hoa", Vector3(-hw + 0.115, 2.5, -1.3), PI / 2.0)
 	# giấy cho nghỉ việc trên bàn, phía khách
 	boss_paper = _box(root, Vector3(0.21, 0.006, 0.297), BOSS_PAPER_START, Color(0.97, 0.97, 0.94))
-	boss_paper.rotation.y = 0.0
+	boss_paper.rotation.y = PI
 	_glow(boss_paper, Color(1.0, 0.96, 0.8))
 	(boss_paper.get_child(0).material_override as StandardMaterial3D).emission_energy_multiplier = 0.3
 	_mark(boss_paper, "paper", "Nhận giấy cho nghỉ việc")
@@ -4303,7 +4304,7 @@ func _intro_boss_enter() -> void:
 	boss_looked_up = false
 	if boss_paper != null:
 		boss_paper.position = BOSS_PAPER_START
-		boss_paper.rotation.y = 0.0
+		boss_paper.rotation.y = PI
 	_say("Tôi (nghĩ thầm)", "Sao trông sếp nghiêm trọng vậy nhỉ, có gì không ổn rồi.", _intro_boss_1, "intro_07")
 
 
@@ -4448,8 +4449,9 @@ var _giay_ap: AnimationPlayer = null
 var _giay_lech: Vector3 = Vector3.ZERO        # lệch nhỏ lúc mới nhón (tay IK lệch ~1 cm), tan dần trong 0,2 s
 var _giay_lech_t: float = 0.0
 const GIAY_NHON_LUC: float = 25.0 / 24.0     # ngón đã khép vào góc giấy (khung 25 của dua_giay)
-const GIAY_LAT_TU: float = 30.0 / 24.0       # bắt đầu lật dựng (đang nhấc lên)
-const GIAY_LAT_DEN: float = 54.0 / 24.0      # đã dựng xong, chìa ra
+const GIAY_CHECH: float = 0.95   # độ chếch lên của tờ giấy khi chìa ra (rad): thấp quá thì người nhận chỉ thấy cạnh giấy
+const GIAY_LAT_TU: float = 30.0 / 24.0       # bắt đầu nhấc lên
+const GIAY_LAT_DEN: float = 54.0 / 24.0      # đã chìa ra hết tầm tay
 
 
 func _boss_dua_giay() -> bool:
@@ -4479,18 +4481,16 @@ func _boss_dua_giay() -> bool:
 	return true
 
 
-## Chỗ đặt tờ giấy theo tay giám đốc; lat: 0 = còn nằm phẳng như trên bàn, 1 = đã dựng đứng quay về phía khách.
+## Chỗ đặt tờ giấy theo tay giám đốc; lat: 0 = còn nằm trên bàn, 1 = đã chìa ra (chếch lên ~55 độ, đầu trang
+## hướng về chỗ mình đứng). Góc nhón luôn nằm giữa ngón cái và ngón trỏ ông.
 func _giay_vi_tri(lat: float) -> Transform3D:
 	var p = func(b: String) -> Vector3:
 		return _giay_sk.global_transform * _giay_sk.get_bone_global_pose(_giay_sk.find_bone(b)).origin
 	var kep: Vector3 = (p.call("thumb_03_r") + p.call("index_03_r")) * 0.5
-	var nam: Basis = Basis()       # nằm phẳng: chữ ngửa lên, đầu trang về phía giám đốc
-	# dựng đứng: mặt chữ hướng về phía khách (+Z phòng, xoay 0,2 rad về chỗ mình đứng), ngả ra sau ~15 độ
-	var s: float = 0.26
-	var c: float = sqrt(1.0 - s * s)
-	var dung: Basis = Basis(Vector3.UP, 0.2) * Basis(Vector3(1, 0, 0), Vector3(0, s, c), Vector3(0, -c, s))
+	var nam: Basis = Basis(Vector3.UP, PI)
+	var chia: Basis = Basis(Vector3.UP, PI + 0.21) * Basis(Vector3.RIGHT, GIAY_CHECH)
 	var t: float = lat * lat * (3.0 - 2.0 * lat)
-	var b: Basis = nam.slerp(dung, t)
+	var b: Basis = nam.slerp(chia, t)
 	return Transform3D(b, kep - b * GIAY_GOC_CAM)
 
 

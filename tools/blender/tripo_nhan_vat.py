@@ -701,16 +701,38 @@ def _ik_tay(r, ben, T, cuc, ha_tay=0.35):
     return (T - kep).length
 
 
-# điểm nhón của tay phải giám đốc (giữa đầu ngón cái và đầu ngón trỏ) theo các pha, toạ độ khung xương:
-# +x bên trái giám đốc, -y trước mặt ông, z cao từ sàn. Tờ quyết định nằm trên tấm da lót bàn, chữ quay về
-# phía khách; ông nhón GÓC DƯỚI-TRÁI tờ giấy (góc xa ông, gần tay phải) — khớp BOSS_PAPER_START +
-# GIAY_GOC_CAM trong main.gd (quy đổi bx = dx, by = -dz so với chỗ ông ngồi)
-DG_GIAY = (-0.068, -0.548, 0.776)      # đầu ngón chạm góc giấy trên mặt bàn
-DG_TREN = (-0.068, -0.54, 0.85)        # tay lơ lửng trên góc giấy trước khi hạ xuống
-DG_NHAC = (-0.07, -0.53, 0.84)         # nhấc góc giấy lên, tờ giấy lật dựng quanh mép dưới (main.gd xoay giấy)
-DG_DUA = (-0.06, -0.57, 0.88)          # chìa tờ giấy đã dựng đứng, mặt chữ về phía khách
+# điểm nhón của tay phải giám đốc (giữa ngón cái và ngón trỏ) theo các pha, toạ độ khung xương: +x bên trái
+# ông, -y trước mặt ông, z cao từ sàn. Tờ quyết định nằm trên bàn theo chiều ông đọc; ông nhón góc dưới-phải
+# (gần tay phải) — khớp BOSS_PAPER_START + GIAY_GOC_CAM trong main.gd (bx = dx, by = -dz so với ghế ông).
+# Kèm pháp tuyến mặt giấy ở mỗi pha: bàn tay xoắn cho ngón cái nằm trên mặt giấy, ngón trỏ đỡ dưới.
+DG_GIAY = (-0.07, -0.40, 0.776)        # ngón chạm góc giấy trên mặt bàn
+DG_TREN = (-0.07, -0.40, 0.85)         # tay lơ lửng trên góc giấy trước khi hạ xuống
+DG_NHAC = (-0.07, -0.46, 0.86)         # nhấc góc giấy lên
+DG_DUA = (-0.06, -0.58, 0.92)          # chìa tờ giấy về phía khách theo hướng cánh tay
+PT_BAN = (0.0, 0.0, 1.0)               # giấy nằm phẳng
+PT_CHIA = (-0.170, 0.796, 0.582)       # giấy chếch lên ~55 độ (GIAY_CHECH main.gd), đầu trang về phía khách, xoay 0,21 rad về chỗ mình
 DG_CUC = (-0.75, 0.15, -0.65)          # khuỷu tay phải chĩa ra ngoài, xuống dưới
 LOG_DG = []
+
+
+def _kep_giay(r, ben, phap):
+    """xoắn cẳng tay + bàn tay quanh trục của chúng để trục ngón cái -> ngón trỏ trùng chiều -pháp tuyến mặt giấy:
+    ngón cái đè lên mặt trên tờ giấy, ngón trỏ đỡ bên dưới (như cầm giấy đưa người khác)"""
+    g = _g
+    P = r.pose.bones
+    muon = -Vector(phap).normalized()
+
+    def goc():
+        g["_upd"]()
+        a = (P["hand_" + ben].tail - P["hand_" + ben].head).normalized()
+        v = P["index_03_" + ben].head - P["thumb_03_" + ben].head
+        v = v - a * v.dot(a)
+        t = muon - a * muon.dot(a)
+        if v.length < 1e-5 or t.length < 1e-4:
+            return 0.0
+        return math.atan2(a.dot(v.cross(t)), v.dot(t))
+    _xoan(r, "lowerarm_" + ben, goc() * 0.6)
+    _xoan(r, "hand_" + ben, goc())
 
 
 def _anim_dua_giay(rig):
@@ -719,23 +741,26 @@ def _anim_dua_giay(rig):
     g = _g
     act = g["new_action"](rig, "dua_giay")
     # khung, điểm kẹp (None = tay đặt hờ), đầu, độ ngả người, co ngón, ngón cái
-    seq = [(0, None, (0, -0.05, 1), 0.06, 0.3, 0.2),
-           (12, DG_TREN, (0, -0.32, 0.95), 0.2, 0.12, 0.1),
-           (20, DG_GIAY, (0, -0.4, 0.92), 0.26, 0.1, 0.05),
-           (25, DG_GIAY, (0, -0.38, 0.92), 0.26, 0.3, 0.5),       # ngón cái và ngón trỏ khép vào góc giấy
-           (30, DG_GIAY, (0, -0.36, 0.92), 0.26, 0.3, 0.5),
-           (42, DG_NHAC, (0, -0.2, 0.98), 0.22, 0.3, 0.5),        # main.gd lật dựng tờ giấy khung 30 -> 54
-           (54, DG_DUA, (0.05, -0.02, 1), 0.2, 0.3, 0.5),
-           (72, DG_DUA, (0.05, 0.0, 1), 0.2, 0.3, 0.5)]
+    seq = [(0, None, None, (0, -0.05, 1), 0.06, 0.3, 0.2),
+           (12, DG_TREN, PT_BAN, (0, -0.32, 0.95), 0.16, 0.12, 0.1),
+           (20, DG_GIAY, PT_BAN, (0, -0.4, 0.92), 0.2, 0.1, 0.05),
+           (25, DG_GIAY, PT_BAN, (0, -0.38, 0.92), 0.2, 0.3, 0.5),       # ngón cái - ngón trỏ khép vào góc giấy
+           (30, DG_GIAY, PT_BAN, (0, -0.36, 0.92), 0.2, 0.3, 0.5),
+           (42, DG_NHAC, ((PT_BAN[0] + PT_CHIA[0]) / 2, (PT_BAN[1] + PT_CHIA[1]) / 2, (PT_BAN[2] + PT_CHIA[2]) / 2), (0, -0.2, 0.98), 0.2, 0.3, 0.5),
+           (54, DG_DUA, PT_CHIA, (0.05, -0.02, 1), 0.22, 0.3, 0.5),        # main.gd nghiêng giấy khung 30 -> 54
+           (72, DG_DUA, PT_CHIA, (0.05, 0.0, 1), 0.22, 0.3, 0.5)]
     del LOG_DG[:]
-    for f, T, head, lean, curl, cai in seq:
+    for f, T, phap, head, lean, curl, cai in seq:
         def arms(r, T=T):
             _tay_dat_ho(r)
         g["reset"](rig)
         g["tu_the_ngoi"](rig, g["SEAT_GD"], arms, head, lean)
         g["ngon_tay"](rig, curl, cai)
         if T is not None:
-            LOG_DG.append((f, round(_ik_tay(rig, "r", T, DG_CUC), 3)))
+            _ik_tay(rig, "r", T, DG_CUC)
+            _kep_giay(rig, "r", phap)
+            LOG_DG.append((f, round(_ik_tay(rig, "r", T, DG_CUC), 3)))   # chỉnh lại vị trí sau khi xoắn
+            _kep_giay(rig, "r", phap)
         g["key_all"](rig, f)
     g["push_nla"](rig, act, "dua_giay")
     act = g["new_action"](rig, "giu_giay")
@@ -745,6 +770,9 @@ def _anim_dua_giay(rig):
         g["tu_the_ngoi"](rig, g["SEAT_GD"], _tay_dat_ho, (0.05 + 0.02 * math.sin(f / 15.0), 0.0, 1), 0.2 + th)
         g["ngon_tay"](rig, 0.3, 0.5)
         _ik_tay(rig, "r", (DG_DUA[0], DG_DUA[1], DG_DUA[2] + 0.01 * math.sin(2 * math.pi * f / 96)), DG_CUC)
+        _kep_giay(rig, "r", PT_CHIA)
+        _ik_tay(rig, "r", (DG_DUA[0], DG_DUA[1], DG_DUA[2] + 0.01 * math.sin(2 * math.pi * f / 96)), DG_CUC)
+        _kep_giay(rig, "r", PT_CHIA)
         g["key_all"](rig, f)
     g["push_nla"](rig, act, "giu_giay")
 
