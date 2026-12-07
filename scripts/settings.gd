@@ -330,6 +330,7 @@ const TEXT: Dictionary = {
 	"save": ["Lưu game", "Save game"],
 	"load": ["Tải game", "Load game"],
 	"to_title": ["Về màn hình chính", "Main menu"],
+	"loading": ["Đang tải...", "Loading..."],
 	"quit_game": ["Thoát game", "Quit game"],
 	"save_title": ["LƯU GAME", "SAVE GAME"],
 	"save_body": ["Chọn ô để lưu (ô đã có sẽ bị ghi đè):", "Pick a slot (existing saves are overwritten):"],

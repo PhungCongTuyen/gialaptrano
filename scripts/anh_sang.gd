@@ -74,7 +74,16 @@ static func nuong_gi(gi: VoxelGI) -> void:
 	if gi == null:
 		return
 	var t0: int = Time.get_ticks_msec()
+	# phòng không đổi giữa các lần tải lại cảnh: dùng lại dữ liệu đã nướng (khoá theo vị trí + cỡ hộp)
+	var khoa: String = "%s|%s" % [str(gi.global_position.snapped(Vector3.ONE * 0.01)), str(gi.size.snapped(Vector3.ONE * 0.01))]
+	var gs: Node = gi.get_node_or_null("/root/GameState")
+	if gs != null and (gs.gi_luu as Dictionary).has(khoa):
+		gi.data = gs.gi_luu[khoa]
+		print("VoxelGI dùng lại bản đã nướng")
+		return
 	gi.bake(null, false)
+	if gs != null and gi.data != null:
+		gs.gi_luu[khoa] = gi.data
 	if gi.data != null:
 		gi.data.energy = float(gi.get_meta("energy", 1.2))
 		gi.data.propagation = 0.75

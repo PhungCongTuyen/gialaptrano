@@ -48,6 +48,7 @@ var options_box: HBoxContainer
 var bottom_box: VBoxContainer
 var skip_label: Label
 var fade_rect: ColorRect
+var loading_lbl: Label
 var day_card: Label
 var day_box: VBoxContainer
 var day_sub: Label
@@ -286,6 +287,17 @@ func _build() -> void:
 	fade_rect.color = Color(0, 0, 0, 1)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade_rect)
+	# chữ "Đang tải..." trên màn đen khi dựng lại thế giới (cảnh đứng hình vài giây, phải cho người chơi biết)
+	loading_lbl = Label.new()
+	loading_lbl.text = Settings.t("loading")
+	loading_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	loading_lbl.add_theme_font_size_override("font_size", 28)
+	loading_lbl.modulate = Color(1, 1, 1, 0.85)
+	loading_lbl.visible = false
+	loading_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(loading_lbl)
 
 	voice_player = AudioStreamPlayer.new()
 	voice_player.bus = "Voice"

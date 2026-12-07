@@ -1414,7 +1414,7 @@ func _xe_vat_lieu(ten: String, son: int, bien: int, goc: Material) -> Material:
 
 const STOOL_MODELS: Array = ["res://models/ban_ghe/ghe_nhua_xanh_reu.glb", "res://models/ban_ghe/ghe_nhua_vang.glb", "res://models/ban_ghe/ghe_nhua_do.glb", "res://models/ban_ghe/ghe_nhua_xanh.glb"]
 const TABLE_MODELS: Array = ["res://models/ban_ghe/ban_nhua_xanh_reu.glb", "res://models/ban_ghe/ban_nhua_do.glb"]
-var _shape_cache: Dictionary = {}
+var _shape_cache: Dictionary = GameState.hinh_va_cham   # bao lồi tính một lần, giữ qua các lần tải lại cảnh
 
 
 ## Đặt model .glb; collide = true thì thêm khối va chạm bao lồi (convex) đúng theo hình model.
@@ -1424,6 +1424,7 @@ func _place_model(parent: Node3D, path: String, pos: Vector3, yaw: float, collid
 	var ps: PackedScene = load(path)
 	if ps == null:
 		return false
+	GameState.tai_nguyen_giu[path] = ps
 	var n: Node3D = ps.instantiate()
 	n.position = pos
 	n.rotation = Vector3(0, yaw, 0)

@@ -77,6 +77,11 @@ const CONTENT: Dictionary = {
 	"shock": {"name": "Thử thách gây sốc", "mult": 1.35, "grow": 1.3, "hp": -8, "mood": -6, "wife": -3},
 }
 
+## Giữ qua các lần tải lại cảnh (về màn hình chính / chơi lại / tải save), không bị reset():
+var gi_luu: Dictionary = {}        # dữ liệu VoxelGI đã nướng của từng phòng (phòng không đổi -> khỏi nướng lại ~11 s)
+var tai_nguyen_giu: Dictionary = {}  # model .glb đã nạp, giữ tham chiếu để lần dựng sau lấy từ bộ nhớ
+var hinh_va_cham: Dictionary = {}    # khối va chạm bao lồi theo model (town._shape_cache)
+
 var day: int = 1
 var slot: int = 0  # buổi trong ngày (0 sáng, 1 trưa, 2 chiều, 3 tối), suy ra từ đồng hồ
 var minutes: float = 420.0  # phút trong ngày, có thể quá 1440 nếu thức qua nửa đêm

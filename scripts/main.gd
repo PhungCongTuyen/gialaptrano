@@ -82,17 +82,22 @@ var time_sets: Array = [
 
 
 func _ready() -> void:
+	var t0: int = Time.get_ticks_msec()
+	var moc: Array = []
 	GameState.reset()
 	_build_environment()
 	town = preload("res://scripts/town.gd").new()
 	add_child(town)
 	street_items = Node3D.new()
 	add_child(street_items)
+	moc.append(["moi_truong", Time.get_ticks_msec()])
 	_build_street()
+	moc.append(["pho", Time.get_ticks_msec()])
 	_build_room(OLD_ORIGIN, OLD_SIZE, false)
 	_build_room(NEW_ORIGIN, NEW_SIZE, true)
 	_build_office()
 	_build_boss_room()
+	moc.append(["phong", Time.get_ticks_msec()])
 
 	var ps: GDScript = preload("res://scripts/player.gd")
 	player = ps.new()
@@ -107,13 +112,22 @@ func _ready() -> void:
 	hud.pause_requested.connect(_menu_pause)
 	_tao_pause_menu()
 	_build_npcs()
+	moc.append(["nguoi_hud", Time.get_ticks_msec()])
 	GameState.changed.connect(_apply_time)
 	# ánh sáng gián tiếp các phòng intro: nướng một lần (người chơi, nhân vật không tham gia)
 	AnhSang.loai_khoi_gi(player)
 	for gi in gi_rooms:
 		AnhSang.nuong_gi(gi)
+	moc.append(["gi", Time.get_ticks_msec()])
 
 	_apply_time()
+	moc.append(["gio", Time.get_ticks_msec()])
+	var dong: String = "Dựng cảnh %d ms:" % (Time.get_ticks_msec() - t0)
+	var truoc: int = t0
+	for mc in moc:
+		dong += " %s %d" % [mc[0], int(mc[1]) - truoc]
+		truoc = int(mc[1])
+	print(dong)
 	if GameState.pending_load > 0:
 		var slot: int = GameState.pending_load
 		GameState.pending_load = 0
@@ -4063,6 +4077,20 @@ func _to_title() -> void:
 
 
 func _reload_scene() -> void:
+	_tai_lai_canh()
+
+
+## Dựng lại cả thế giới (về màn hình chính / chơi lại / tải save). Mất vài giây và màn hình đứng hình,
+## nên: giữ tham chiếu mọi model đang dùng để lần dựng sau lấy từ bộ nhớ (không đọc lại đĩa), ánh sáng
+## gián tiếp các phòng dùng lại bản đã nướng (AnhSang.nuong_gi), và hiện chữ "Đang tải..." trên màn đen.
+func _tai_lai_canh() -> void:
+	for n in find_children("*", "", true, false):
+		var f: String = n.scene_file_path
+		if f != "" and not GameState.tai_nguyen_giu.has(f) and ResourceLoader.exists(f):
+			GameState.tai_nguyen_giu[f] = load(f)
+	hud.loading_lbl.visible = true
+	await get_tree().process_frame
+	await get_tree().process_frame   # cho khung hình có chữ kịp hiện trước khi đứng hình
 	get_tree().reload_current_scene()
 
 
@@ -4607,7 +4635,7 @@ func _restart() -> void:
 
 func _reload() -> void:
 	GameState.reset()
-	get_tree().reload_current_scene()
+	_tai_lai_canh()
 
 
 func _quit() -> void:
