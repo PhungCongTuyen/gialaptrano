@@ -37,8 +37,24 @@ func _ready() -> void:
 	m._intro_boss_1()
 	await get_tree().create_timer(2.0).timeout
 	m.hud.hide_menu()
-	m._intro_ngoi_xuong()
-	await get_tree().create_timer(1.5).timeout
+	m._intro_cho_ngoi()
+	print("ghe co the bam: ", m.boss_ghe.get_meta("interact", ""))
+	# đứng sau lưng ghế rồi bấm E: phải đi vòng qua hông ghế tới trước mặt ghế, không xuyên ghế
+	m.player.teleport(m.BOSS_ORIGIN + m.GHE_KHACH + Vector3(0.1, 1.0, 1.0), 0.0)
+	await get_tree().create_timer(0.3).timeout
+	m._on_interact(m.boss_ghe)
+	var xa_ghe: float = 99.0
+	var ghe_p: Vector3 = m.BOSS_ORIGIN + m.GHE_KHACH
+	for i in 40:
+		await get_tree().create_timer(0.1).timeout
+		if not m.player.seated:
+			xa_ghe = minf(xa_ghe, Vector2(m.player.global_position.x - ghe_p.x, m.player.global_position.z - ghe_p.z).length())
+		if i == 12:
+			await cam(m, Vector3(1.8, 1.6, 1.4), Vector3(0.5, 0.6, 0.1), "dg_ngoi_dang_di")
+	print("di toi ghe: gan tam ghe nhat (luc chua ngoi) %.2f m, da ngoi=%s" % [xa_ghe, m.player.seated])
+	await cam(m, Vector3(1.8, 1.6, 1.4), Vector3(0.5, 0.6, 0.1), "dg_ngoi_xong")
+	m.hud.hide_menu()
+	await get_tree().create_timer(0.5).timeout
 	# khe hở hai bàn tay (đặt hờ trên bàn) đo bằng xương
 	var sk: Skeleton3D = m.boss_npc.find_children("*", "Skeleton3D", true, false)[0]
 	var gan: float = 99.0
@@ -50,12 +66,25 @@ func _ready() -> void:
 	print("KHE HO hai ban tay (xuong gan nhat): %.3f m" % gan)
 	await cam(m, Vector3(0.0, 1.05, -1.25), Vector3(0.0, 0.8, -2.0), "dg0_tay_dat_ho")
 	m.hud.hide_menu()
+	var t_f: int = Time.get_ticks_msec()
 	m._intro_boss_4()
-	await get_tree().create_timer(0.9).timeout
-	shot("dg1_voi_giay")
-	await get_tree().create_timer(1.0).timeout
-	shot("dg2_nhac_giay")
-	await get_tree().create_timer(2.0).timeout
+	print("  goi _intro_boss_4 mat %d ms" % (Time.get_ticks_msec() - t_f))
+	var khung_max: float = 0.0
+	var tk: int = Time.get_ticks_msec()
+	var da: Array = [false, false]
+	while Time.get_ticks_msec() - t_f < 4200:
+		await get_tree().process_frame
+		khung_max = maxf(khung_max, Time.get_ticks_msec() - tk)
+		if Time.get_ticks_msec() - tk > 40:
+			print("  khung cham: luc %d ms, mat %d ms" % [tk - t_f, Time.get_ticks_msec() - tk])
+		tk = Time.get_ticks_msec()
+		if not da[0] and Time.get_ticks_msec() - t_f > 1000:
+			da[0] = true
+			shot("dg1_voi_giay")
+		if not da[1] and Time.get_ticks_msec() - t_f > 1900:
+			da[1] = true
+			shot("dg2_nhac_giay")
+	print("dua giay: khung hinh lau nhat %d ms trong 4 s dau; ngoi=%s" % [khung_max, m.player.seated])
 	shot("dg3_chia_giay")
 	var skb: Skeleton3D = m.boss_npc.find_children("*", "Skeleton3D", true, false)[0]
 	var kep: Vector3 = (skb.global_transform * skb.get_bone_global_pose(skb.find_bone("thumb_03_r")).origin + skb.global_transform * skb.get_bone_global_pose(skb.find_bone("index_02_r")).origin) * 0.5

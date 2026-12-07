@@ -2002,6 +2002,7 @@ const BGD: String = "res://models/phong_giam_doc/"
 const BGD_TEX: String = "res://textures/phong_giam_doc/"
 var boss_head: Node3D
 var boss_npc: Node3D
+var boss_ghe: StaticBody3D      # khối va chạm ghế khách: bấm E để ngồi
 var boss_looked_up: bool = false
 const BOSS_PAPER_START: Vector3 = Vector3(-0.05, 0.771, -1.66)   # trước mặt giám đốc
 const BOSS_PAPER_END: Vector3 = Vector3(0.38, 0.768, -1.05)       # đã đẩy về phía ghế khách bên phải
@@ -2160,7 +2161,11 @@ func _build_boss_room() -> void:
 	# bàn, ghế giám đốc, 1 ghế khách (lùi xa bàn ~0,85 m: đứng dậy còn chỗ bước lên cầm giấy từ tay giám đốc)
 	_bgd(root, "bgd_ban", Vector3(0, 0, -1.35), 0.0, true)
 	_bgd(root, "bgd_ghe_gd", Vector3(0, 0, -2.2), PI, true)
-	_bgd(root, "bgd_ghe_khach", GHE_KHACH, GHE_KHACH_YAW, true)
+	var ghe: Node3D = _bgd(root, "bgd_ghe_khach", GHE_KHACH, GHE_KHACH_YAW, true)
+	if ghe != null:
+		for c in ghe.get_children():
+			if c is StaticBody3D:
+				boss_ghe = c
 	# tủ sách hai bên mảng ốp gỗ
 	_bgd(root, "bgd_tu_sach_b", Vector3(-3.27, 0, -hd + 0.22), 0.0, true)
 	_bgd(root, "bgd_tu_sach_a", Vector3(-1.95, 0, -hd + 0.22), 0.0, true)
@@ -4293,12 +4298,24 @@ func _intro_boss_enter() -> void:
 func _intro_boss_1() -> void:
 	_boss_look_up()
 	get_tree().create_timer(1.0).timeout.connect(func(): _boss_lam("moi_ngoi"))
-	# nghe "Ngồi đi": đi tới ghế khách bên trái, ngồi xuống; có báo cáo thì đặt lên bàn
-	get_tree().create_timer(1.8).timeout.connect(_intro_ngoi_xuong)
+	# nghe "Ngồi đi" xong thì mình tự đi lại ghế khách, bấm E vào ghế để ngồi (_intro_cho_ngoi)
 	if intro_took_report:
-		_say("Giám đốc", "Ngồi đi. Tôi sẽ nói thẳng, vì tôi biết cậu không thích vòng vo. Báo cáo cậu cứ để đó, có lẽ cũng không cần đọc nữa.", _intro_boss_2, "intro_08b")
+		_say("Giám đốc", "Ngồi đi. Tôi sẽ nói thẳng, vì tôi biết cậu không thích vòng vo. Báo cáo cậu cứ để đó, có lẽ cũng không cần đọc nữa.", _intro_cho_ngoi, "intro_08b")
 	else:
-		_say("Giám đốc", "Ngồi đi. Tôi sẽ nói thẳng, vì tôi biết cậu không thích vòng vo.", _intro_boss_2, "intro_08")
+		_say("Giám đốc", "Ngồi đi. Tôi sẽ nói thẳng, vì tôi biết cậu không thích vòng vo.", _intro_cho_ngoi, "intro_08")
+
+
+## Chờ mình ngồi xuống ghế khách: đi lại tự do, nhìn vào ghế bấm E. Ngồi xong giám đốc mới nói tiếp.
+func _intro_cho_ngoi() -> void:
+	if player.seated or boss_ghe == null:
+		if not player.seated:
+			_intro_ngoi_xuong(_intro_boss_2)
+		else:
+			_intro_boss_2()
+		return
+	_mark(boss_ghe, "ghe_khach", "Ngồi xuống")
+	hud.set_hint("Đi: WASD  ·  Nhìn: chuột  ·  Ngồi: E")
+	hud.set_objective("Ngồi xuống ghế trước bàn giám đốc (nhìn vào ghế, bấm E)")
 
 
 const GHE_KHACH: Vector3 = Vector3(0.55, 0, 0.25)       # ghế khách (bên trái giám đốc): nhìn thẳng ông, màn hình không che
@@ -4311,17 +4328,38 @@ var boss_report: StaticBody3D
 var _dang_ngoi: bool = false
 
 
-func _intro_ngoi_xuong() -> void:
+## Đi tới TRƯỚC mặt ghế khách (đứng phía sau / bên cạnh thì vòng qua hông ghế, không xuyên ghế),
+## quay lưng vào ghế rồi ngồi xuống (lùi vào chỗ ngồi). Có báo cáo thì đặt lên bàn. Xong gọi cb.
+func _intro_ngoi_xuong(cb: Callable = Callable()) -> void:
 	if _dang_ngoi or player.seated:
 		return
 	_dang_ngoi = true
 	var seat: Vector3 = BOSS_ORIGIN + GHE_KHACH
-	player.walk_path([BOSS_ORIGIN + GHE_KHACH + Vector3(-0.15, 0, 0.8)], func():
+	var mat_ghe: Vector3 = Basis(Vector3.UP, GHE_KHACH_YAW) * Vector3(0, 0, -1)    # ghế quay mặt về bàn
+	var hong: Vector3 = Basis(Vector3.UP, GHE_KHACH_YAW) * Vector3(1, 0, 0)
+	var truoc: Vector3 = seat + mat_ghe * 0.62
+	var dd: Array = []
+	var tu: Vector3 = player.global_position - seat
+	tu.y = 0.0
+	if tu.dot(mat_ghe) < 0.35:
+		# đang ở sau / ngang ghế: đi vòng qua hông ghế phía gần mình
+		var ben: float = 1.0 if tu.dot(hong) >= 0.0 else -1.0
+		dd.append(seat + hong * ben * 0.72 - mat_ghe * 0.1)
+		dd.append(seat + hong * ben * 0.72 + mat_ghe * 0.62)
+	dd.append(truoc)
+	for i in dd.size():
+		dd[i] = Vector3((dd[i] as Vector3).x, seat.y, (dd[i] as Vector3).z)
+	player.walk_path(dd, func():
 		var to: Vector3 = BOSS_ORIGIN + Vector3(0, 0, -2.2) - seat
 		player.sit_at(seat, atan2(-to.x, -to.z), -0.16, func():
 			if intro_took_report and player.doc_kind == "report":
 				var xf: Transform3D = Transform3D(Basis(Vector3.UP, -0.25), BOSS_ORIGIN + BAO_CAO_TREN_BAN)
-				get_tree().create_timer(0.4).timeout.connect(func(): player.place_doc(xf, _intro_bao_cao_tren_ban))))
+				get_tree().create_timer(0.4).timeout.connect(func(): player.place_doc(xf, func():
+					_intro_bao_cao_tren_ban()
+					if cb.is_valid():
+						cb.call()))
+			elif cb.is_valid():
+				cb.call()))
 
 
 ## Thay khối hộp trắng bằng model giấy/bìa nằm phẳng trên bàn (chữ quay về phía người đọc).
@@ -4387,6 +4425,22 @@ func _intro_paper_task() -> void:
 	boss_paper.set_meta("interact", "paper")
 
 
+## Tờ giấy kẹp giữa ngón cái và ngón trỏ tay phải giám đốc (toàn cục), giữ hướng thân giấy gần với hiện tại.
+func _giay_kep(sk: Skeleton3D, hien: Transform3D) -> Transform3D:
+	var p = func(b: String) -> Vector3:
+		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin
+	var cai: Vector3 = p.call("thumb_03_r")
+	var tro: Vector3 = p.call("index_03_r")
+	var k: Vector3 = (cai + tro) * 0.5
+	var y: Vector3 = (tro - cai).normalized()                    # trục kẹp = pháp tuyến mặt giấy
+	if y.dot(hien.basis.y) < 0.0:
+		y = -y
+	var di: Vector3 = (p.call("middle_02_r") - p.call("hand_r"))    # hướng ngón: thân giấy thò ra phía này
+	var z: Vector3 = (di - y * di.dot(y)).normalized()
+	var x: Vector3 = y.cross(z).normalized()
+	return Transform3D(Basis(x, y, z), k + z * 0.125)
+
+
 ## Giám đốc cầm tờ giấy trên bàn lên, chìa tay đưa cho mình rồi giữ yên chờ mình cầm lấy. Tờ giấy gắn vào
 ## xương bàn tay phải đúng lúc các ngón kẹp lại (khung 28 của dua_giay), nên đi theo tay từ đó.
 ## Trả về false nếu model giám đốc không có động tác này (model cũ) để dùng cách đẩy giấy qua bàn.
@@ -4407,8 +4461,18 @@ func _boss_dua_giay() -> bool:
 		var ba: BoneAttachment3D = BoneAttachment3D.new()
 		ba.bone_name = "hand_r"
 		sk.add_child(ba)
-		# tay đã với trúng mép tờ giấy (IK lúc dựng động tác): gắn nguyên chỗ, từ đây giấy đi theo tay
-		boss_paper.reparent(ba, true))
+		# tay đã với trúng mép tờ giấy (IK lúc dựng động tác) và ngón đã kẹp lại: đặt mép giấy vào giữa
+		# ngón cái và ngón trỏ (mặt giấy vuông góc trục kẹp, thân giấy thò ra phía đầu ngón) — chỉ dịch 1-3 cm,
+		# để ngón không lún vào giấy khi nhấc lên
+		boss_paper.reparent(ba, true)
+		var dau: Transform3D = boss_paper.global_transform
+		var cuoi: Transform3D = _giay_kep(sk, dau)
+		create_tween().tween_method(func(t: float):
+			boss_paper.global_transform = dau.interpolate_with(cuoi, t), 0.0, 1.0, 0.15)
+		# chìa giấy xong thì mình đứng dậy luôn (không chờ hết câu thoại)
+		get_tree().create_timer(1.5).timeout.connect(func():
+			if player.seated:
+				player.stand_up_to(BOSS_ORIGIN + CHO_DUNG_CAM_GIAY)))
 	get_tree().create_timer(ap.get_animation("dua_giay").length).timeout.connect(func():
 		if boss_paper.has_meta("interact") or boss_paper.get_parent() is BoneAttachment3D:
 			ap.play("giu_giay", 0.3))
@@ -4762,6 +4826,11 @@ func _on_interact(t: Node) -> void:
 			_intro_take_report(t)
 		"paper":
 			_intro_take_paper(t)
+		"ghe_khach":
+			t.remove_meta("interact")
+			hud.set_hint("")
+			hud.set_objective("")
+			_intro_ngoi_xuong(func(): get_tree().create_timer(0.5).timeout.connect(_intro_boss_2))
 
 
 func _menu_rent() -> void:
