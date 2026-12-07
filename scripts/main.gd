@@ -3581,16 +3581,29 @@ func _move_walkers(delta: float) -> void:
 		if dir.length() < 0.3:
 			path.pop_front()
 			continue
-		n.position += dir.normalized() * float(wk["speed"]) * delta
-		var truoc_xe: Vector3 = n.position
-		n.position = _tranh_xe(n.position)            # đi vòng quanh xe máy dựng trên vỉa hè, không xuyên qua
-		if n.position.distance_to(truoc_xe) > 0.001:
+		var buoc: Vector3 = _buoc_ne(n, wk, dir, float(wk["speed"]) * delta)
+		if buoc == Vector3.ZERO:
+			# phía trước kín (người chắn ngang, góc hẹp): đứng chờ, không chen lấn; chờ lâu thì đổi đường
 			wk["vuong_xe"] = float(wk.get("vuong_xe", 0.0)) + delta
-			if float(wk["vuong_xe"]) > 2.5:           # kẹt sau xe: chọn đường khác
+			_walk_anim(n, false)
+			if float(wk["vuong_xe"]) > 2.5:
+				wk["vuong_xe"] = 0.0
+				wk["wait"] = GameState.rng.randf_range(0.3, 1.0)
+				_walker_new_goal(wk)
+			continue
+		n.position += buoc
+		n.position.y = move_toward(n.position.y, _cao_dat(n.position), delta * 1.4)   # bước lên / xuống dốc vỉa hè
+		# đang lách quanh vật cản mà điểm đến lại nằm sát / sau vật đó: bỏ qua điểm ấy đi tiếp
+		if buoc.normalized().dot(dir.normalized()) < 0.7:
+			wk["vuong_xe"] = float(wk.get("vuong_xe", 0.0)) + delta
+			if dir.length() < 1.2:
+				path.pop_front()
+			if float(wk["vuong_xe"]) > 4.0:
 				wk["vuong_xe"] = 0.0
 				_walker_new_goal(wk)
-		n.position.y = move_toward(n.position.y, _cao_dat(n.position), delta * 1.4)   # bước lên / xuống dốc vỉa hè
-		n.rotation.y = atan2(-dir.x, -dir.z)
+		else:
+			wk["vuong_xe"] = 0.0
+		n.rotation.y = lerp_angle(n.rotation.y, atan2(-buoc.x, -buoc.z), minf(1.0, delta * 8.0))
 		wk["phase"] = float(wk.get("phase", 0.0)) + delta * float(wk["speed"]) * 5.0
 		_walk_anim(n, true, float(wk["speed"]), float(wk["phase"]))
 	for rb in robbers:
@@ -3600,12 +3613,63 @@ func _move_walkers(delta: float) -> void:
 			rb["target"] = _rand_in_rect(rb["rect"], 10.0)
 			continue
 		d2.y = 0.0
-		rn.position += d2.normalized() * float(rb["speed"]) * delta
-		rn.position = _tranh_xe(rn.position)
+		var bb: Vector3 = _buoc_ne(rn, rb, d2, float(rb["speed"]) * delta)
+		if bb == Vector3.ZERO:
+			rb["target"] = _rand_in_rect(rb["rect"], 10.0)
+			continue
+		rn.position += bb
 		rn.position.y = move_toward(rn.position.y, _cao_dat(rn.position), delta * 1.4)
 		rn.rotation.y = atan2(-d2.x, -d2.z)
 		rb["phase"] = float(rb.get("phase", 0.0)) + delta * 9.0
 		_walk_anim(rn, true, float(rb["speed"]), float(rb["phase"]))
+
+
+## Né vật cản cho người đi bộ (NPC là StaticBody3D, dời vị trí trực tiếp — nếu lấn vào nhân vật chính thì
+## CharacterBody bị vật lý đẩy bật ra). Dò bằng chính khối va chạm của người (con nhộng 0,26 m) nhấc khỏi mặt
+## đất 0,35 m để không vướng bó vỉa: thử thẳng hướng đi rồi lệch dần ±25°.. ±110°, ưu tiên phía đã chọn lần
+## trước để khỏi lắc qua lắc lại. Né được mọi thứ có va chạm: nhân vật chính, người khác, xe máy, cây, cột
+## điện, biển quảng cáo, bàn ghế quán. Trả về bước di chuyển, hoặc ZERO nếu phía trước kín hết.
+var _q_ne: PhysicsShapeQueryParameters3D = null
+const NE_GOC: Array = [0.0, 0.44, 0.87, 1.31, 1.92]
+func _buoc_ne(n: Node3D, wk: Dictionary, dir: Vector3, buoc: float) -> Vector3:
+	var d: Vector3 = Vector3(dir.x, 0, dir.z).normalized()
+	if _q_ne == null:
+		_q_ne = PhysicsShapeQueryParameters3D.new()
+		var cap: CapsuleShape3D = CapsuleShape3D.new()
+		cap.radius = 0.27
+		cap.height = 1.25
+		_q_ne.shape = cap
+		_q_ne.collide_with_areas = false
+	_q_ne.exclude = [(n as CollisionObject3D).get_rid()] if n is CollisionObject3D else []
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var ben: float = float(wk.get("ben_ne", 1.0 if GameState.rng.randf() < 0.5 else -1.0))
+	var tam: float = 0.35 + 0.625   # tâm con nhộng: đáy cách chân 0,35 m
+	# đang đứng lọt sẵn trong vật tĩnh (xuất hiện đè lên cột, xe vừa dựng...): cứ đi thẳng ra, không thì kẹt mãi.
+	# Riêng khi chạm nhân vật chính thì không: người chơi tự bước vào mình, mình đứng yên chờ
+	_q_ne.transform = Transform3D(Basis(), n.global_position + Vector3(0, tam, 0))
+	var dang_cham: Array = space.intersect_shape(_q_ne, 4)
+	for hit in dang_cham:
+		if hit["collider"] == player:
+			dang_cham = []
+			break
+	if not dang_cham.is_empty():
+		return d * buoc
+	for i in NE_GOC.size():
+		for s in ([1.0] if i == 0 else [ben, -ben]):
+			var h: Vector3 = d.rotated(Vector3.UP, float(NE_GOC[i]) * s)
+			# nhìn trước 0,55 m: thấy vật cản từ xa để lượn mềm, rồi kiểm tra cả chỗ đặt chân thật
+			_q_ne.transform = Transform3D(Basis(), n.global_position + h * 0.55 + Vector3(0, tam, 0))
+			if not space.intersect_shape(_q_ne, 1).is_empty():
+				continue
+			_q_ne.transform = Transform3D(Basis(), n.global_position + h * buoc + Vector3(0, tam, 0))
+			if not space.intersect_shape(_q_ne, 1).is_empty():
+				continue
+			if i > 0:
+				wk["ben_ne"] = s
+			elif float(wk.get("vuong_xe", 0.0)) <= 0.0:
+				wk.erase("ben_ne")
+			return h * buoc * (1.0 if i < 3 else 0.6)   # lách gắt thì bước chậm lại
+	return Vector3.ZERO
 
 
 ## Trong tầm 3 m của trấn lột thì bị trấn 5% tiền mặt (mỗi tên một lần mỗi đêm)
