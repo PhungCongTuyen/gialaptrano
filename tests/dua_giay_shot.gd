@@ -42,6 +42,10 @@ func _ready() -> void:
 	# đứng sau lưng ghế rồi bấm E: phải đi vòng qua hông ghế tới trước mặt ghế, không xuyên ghế
 	m.player.teleport(m.BOSS_ORIGIN + m.GHE_KHACH + Vector3(0.1, 1.0, 1.0), 0.0)
 	await get_tree().create_timer(0.3).timeout
+	m.player._look_at_point(m.BOSS_ORIGIN + m.GHE_KHACH + Vector3(0, 0.45, 0), 0.2)
+	await get_tree().create_timer(0.5).timeout
+	print("tro vao ghe: target=", m.player.target, " vien=", m._vien_t)
+	shot("vien_ghe")
 	m._on_interact(m.boss_ghe)
 	var xa_ghe: float = 99.0
 	var ghe_p: Vector3 = m.BOSS_ORIGIN + m.GHE_KHACH
@@ -117,9 +121,15 @@ func _ready() -> void:
 		nhay = maxf(nhay, p2.distance_to(tr))
 		tr = p2
 	print("dung day: buoc lon nhat moi khung %.3f m, mat tu %.2f len %.2f" % [nhay, y0, m.player.cam.global_position.y])
-	m.player._look_at_point(m.boss_paper.global_position, 0.4)
-	await get_tree().create_timer(0.6).timeout
+	for k in 3:
+		m.player._look_at_point(m.boss_paper.global_position, 0.25)
+		await get_tree().create_timer(0.4).timeout
 	shot("dg5b_dung_gan")
+	m._dat_vien(m.boss_paper, true)
+	await get_tree().create_timer(0.1).timeout
+	shot("vien_giay")
+	m._dat_vien(m.boss_paper, false)
+	print("tro vao giay: target=", m.player.target, " vien=", m._vien_t, " khoa=", m.player.locked, " menu=", m.hud.menu_open, " fading=", m.hud.fading, " ray=", m.player.ray.get_collider(), " cha=", (m.player.ray.get_collider() as Node).get_parent().name if m.player.ray.get_collider() else "", " meta=", (m.player.ray.get_collider() as Node).get_meta_list() if m.player.ray.get_collider() else [], " diem=", m.player.ray.get_collision_point(), " giay_o=", m.boss_paper.global_position, " cam=", m.player.cam.global_position, " giay=", m.boss_paper, " layer=", m.boss_paper.collision_layer)
 	m._intro_take_paper(m.boss_paper)
 	await get_tree().create_timer(0.5).timeout
 	shot("dg6_dang_cam")

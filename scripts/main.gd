@@ -196,7 +196,8 @@ var _vien_mat: StandardMaterial3D = null
 ## Viền trắng quanh vật / người đang được trỏ vào (dùng stencil: chỉ vẽ đường bao ngoài, không vẽ cạnh bên trong).
 func _cap_nhat_vien() -> void:
 	var tg: Node = null
-	if is_instance_valid(player.target) and not hud.menu_open and not hud.inv_open and not hud.fading and game_live:
+	# cả lúc đang chơi lẫn trong cảnh intro (văn phòng, phòng giám đốc): chỉ tắt ở màn hình chính / khi mở menu
+	if is_instance_valid(player.target) and not hud.menu_open and not hud.inv_open and not hud.fading and title_menu == null:
 		tg = player.target
 	if tg == _vien_t:
 		return
@@ -224,6 +225,13 @@ func _dat_vien(t: Node, bat: bool) -> void:
 		ds.append(goc)
 	for n in ds:
 		var mi: MeshInstance3D = n
+		if mi.name == "_vien_phang":
+			continue
+		if mi.mesh is QuadMesh:
+			# vật phẳng (tờ giấy): viền stencil nở theo pháp tuyến nên không loe ra mép được -> khung trắng
+			# lớn hơn 1 cm mỗi bên nằm ngay sau mặt giấy
+			_vien_phang(mi, bat)
+			continue
 		if bat:
 			# bỏ qua lưới ẩn và lưới quá lớn (cả căn nhà): chỉ viền đồ vật / người
 			if not mi.is_visible_in_tree() or mi.mesh == null or mi.mesh.get_aabb().size.length() > 7.0:
@@ -232,6 +240,35 @@ func _dat_vien(t: Node, bat: bool) -> void:
 				mi.material_overlay = _vien_mat
 		elif mi.material_overlay == _vien_mat:
 			mi.material_overlay = null
+
+
+var _vien_phang_mat: StandardMaterial3D = null
+
+
+func _vien_phang(mi: MeshInstance3D, bat: bool) -> void:
+	var k: MeshInstance3D = mi.get_node_or_null("_vien_phang")
+	if not bat:
+		if k != null:
+			k.visible = false
+		return
+	if not mi.is_visible_in_tree() or mi.rotation.y != 0.0:
+		return      # chỉ gắn khung vào mặt trước (mặt sau quay ngược)
+	if k == null:
+		if _vien_phang_mat == null:
+			_vien_phang_mat = StandardMaterial3D.new()
+			_vien_phang_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_vien_phang_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_vien_phang_mat.albedo_color = Color(1, 1, 1)
+		k = MeshInstance3D.new()
+		k.name = "_vien_phang"
+		var q: QuadMesh = QuadMesh.new()
+		q.size = (mi.mesh as QuadMesh).size + Vector2(0.02, 0.02)
+		k.mesh = q
+		k.material_override = _vien_phang_mat
+		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		k.position = Vector3(0, 0, -0.0006)     # giữa mặt trước và mặt sau tờ giấy
+		mi.add_child(k)
+	k.visible = true
 
 
 func _update_watch() -> void:
@@ -2179,6 +2216,7 @@ func _build_boss_room() -> void:
 		for c in ghe.get_children():
 			if c is StaticBody3D:
 				boss_ghe = c
+				c.set_meta("vien", ghe)     # khối va chạm không chứa lưới ghế: viền cả cái ghế khi trỏ vào
 	# tủ sách hai bên mảng ốp gỗ
 	_bgd(root, "bgd_tu_sach_b", Vector3(-3.27, 0, -hd + 0.22), 0.0, true)
 	_bgd(root, "bgd_tu_sach_a", Vector3(-1.95, 0, -hd + 0.22), 0.0, true)
