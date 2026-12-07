@@ -4401,9 +4401,11 @@ func _intro_ngoi_xuong(cb: Callable = Callable()) -> void:
 	dd.append(truoc)
 	for i in dd.size():
 		dd[i] = Vector3((dd[i] as Vector3).x, seat.y, (dd[i] as Vector3).z)
+	# camera xoay một mạch về phía giám đốc trong lúc đi (không quay theo từng khúc đường rồi quay lại)
+	var to: Vector3 = BOSS_ORIGIN + Vector3(0, 0, -2.2) - seat
+	var yaw_ngoi: float = atan2(-to.x, -to.z)
 	player.walk_path(dd, func():
-		var to: Vector3 = BOSS_ORIGIN + Vector3(0, 0, -2.2) - seat
-		player.sit_at(seat, atan2(-to.x, -to.z), -0.16, func():
+		player.sit_at(seat, yaw_ngoi, -0.16, func():
 			if intro_took_report and player.doc_kind == "report":
 				var xf: Transform3D = Transform3D(Basis(Vector3.UP, -0.25), BOSS_ORIGIN + BAO_CAO_TREN_BAN)
 				get_tree().create_timer(0.4).timeout.connect(func(): player.place_doc(xf, func():
@@ -4411,7 +4413,7 @@ func _intro_ngoi_xuong(cb: Callable = Callable()) -> void:
 					if cb.is_valid():
 						cb.call()))
 			elif cb.is_valid():
-				cb.call()))
+				cb.call()), yaw_ngoi, -0.16)
 
 
 ## Thay khối hộp trắng bằng model giấy/bìa nằm phẳng trên bàn (chữ quay về phía người đọc).
@@ -4487,7 +4489,7 @@ var _giay_ap: AnimationPlayer = null
 var _giay_lech: Vector3 = Vector3.ZERO        # lệch nhỏ lúc mới nhón (tay IK lệch ~1 cm), tan dần trong 0,2 s
 var _giay_lech_t: float = 0.0
 const GIAY_NHON_LUC: float = 25.0 / 24.0     # ngón đã khép vào góc giấy (khung 25 của dua_giay)
-const GIAY_CHECH: float = 0.95   # độ chếch lên của tờ giấy khi chìa ra (rad): thấp quá thì người nhận chỉ thấy cạnh giấy
+const GIAY_CHECH: float = 0.2    # độ chếch lên của tờ giấy khi chìa ra (rad): gần song song mặt bàn
 const GIAY_LAT_TU: float = 30.0 / 24.0       # bắt đầu nhấc lên
 const GIAY_LAT_DEN: float = 54.0 / 24.0      # đã chìa ra hết tầm tay
 
@@ -4500,7 +4502,7 @@ func _boss_dua_giay() -> bool:
 	if not ap.has_animation("dua_giay") or not ap.has_animation("giu_giay") or sks.is_empty():
 		return false
 	var sk: Skeleton3D = sks[0]
-	for b in ["thumb_03_r", "index_03_r"]:
+	for b in ["thumb_02_r", "thumb_03_r", "index_03_r"]:
 		if sk.find_bone(b) < 0:
 			return false
 	ap.play("dua_giay", 0.3)
@@ -4519,12 +4521,14 @@ func _boss_dua_giay() -> bool:
 	return true
 
 
-## Chỗ đặt tờ giấy theo tay giám đốc; lat: 0 = còn nằm trên bàn, 1 = đã chìa ra (chếch lên ~55 độ, đầu trang
+## Chỗ đặt tờ giấy theo tay giám đốc; lat: 0 = còn nằm trên bàn, 1 = đã chìa ra (gần nằm ngang, chếch ~11 độ, đầu trang
 ## hướng về chỗ mình đứng). Góc nhón luôn nằm giữa ngón cái và ngón trỏ ông.
 func _giay_vi_tri(lat: float) -> Transform3D:
 	var p = func(b: String) -> Vector3:
 		return _giay_sk.global_transform * _giay_sk.get_bone_global_pose(_giay_sk.find_bone(b)).origin
-	var kep: Vector3 = (p.call("thumb_03_r") + p.call("index_03_r")) * 0.5
+	# chỗ kẹp: giữa đầu ngón cái và đốt cuối ngón trỏ (khớp _diem_kep trong tripo_nhan_vat.py)
+	var c3: Vector3 = p.call("thumb_03_r")
+	var kep: Vector3 = (c3 + (c3 - p.call("thumb_02_r")) * 0.9 + p.call("index_03_r")) * 0.5
 	var nam: Basis = Basis(Vector3.UP, PI)
 	var chia: Basis = Basis(Vector3.UP, PI + 0.21) * Basis(Vector3.RIGHT, GIAY_CHECH)
 	var t: float = lat * lat * (3.0 - 2.0 * lat)

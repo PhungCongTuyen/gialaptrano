@@ -723,7 +723,12 @@ func _look_at_point(p: Vector3, dur: float) -> void:
 
 
 ## Tự đi theo các điểm (toạ độ thế giới, y = mặt sàn) với tốc độ đi bộ, nhìn theo hướng đi.
-func walk_path(pts: Array, cb: Callable = Callable()) -> void:
+## nhin_yaw / nhin_pitch (khác NAN): không quay đầu theo từng đoạn mà xoay một mạch mượt từ hướng đang nhìn
+## sang hướng này trong suốt quãng đi (đi vòng nhiều điểm mà camera không bị giật qua lại).
+func walk_path(pts: Array, cb: Callable = Callable(), nhin_yaw: float = NAN, nhin_pitch: float = NAN) -> void:
+	if not is_nan(nhin_yaw):
+		_walk_mot_huong(pts, cb, nhin_yaw, nhin_pitch)
+		return
 	busy = true
 	if _walk_tw != null:
 		_walk_tw.kill()
@@ -749,6 +754,32 @@ func walk_path(pts: Array, cb: Callable = Callable()) -> void:
 
 ## Ngồi xuống ghế tại `pos` (sàn), quay mặt theo yaw: hạ camera, khóa di chuyển (vẫn nhìn, tương tác được).
 var cho_dung_day: Vector3 = Vector3.ZERO   # chỗ đứng trước ghế lúc bắt đầu ngồi: đứng dậy thì bước ra đây
+
+
+func _walk_mot_huong(pts: Array, cb: Callable, to_yaw: float, to_pitch: float) -> void:
+	busy = true
+	if _walk_tw != null:
+		_walk_tw.kill()
+	_walk_tw = create_tween()
+	var cur: Vector3 = global_position
+	var tong: float = 0.0
+	for p in pts:
+		var q: Vector3 = Vector3((p as Vector3).x, (p as Vector3).y + STAND_Y, (p as Vector3).z)
+		var d: float = cur.distance_to(q)
+		_walk_tw.tween_property(self, "global_position", q, maxf(0.05, d / (SPEED * 0.85)))
+		tong += maxf(0.05, d / (SPEED * 0.85))
+		cur = q
+	var y0: float = rotation.y
+	var y1: float = y0 + wrapf(to_yaw - y0, -PI, PI)
+	var tw2: Tween = create_tween().set_parallel(true)
+	tw2.tween_method(func(v: float): rotation.y = v, y0, y1, maxf(0.4, tong)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not is_nan(to_pitch):
+		tw2.tween_method(set_pitch, pitch, to_pitch, maxf(0.4, tong)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_walk_tw.tween_callback(func():
+		_walk_tw = null
+		busy = false
+		if cb.is_valid():
+			cb.call())
 
 
 func sit_at(pos: Vector3, yaw: float, look_pitch: float = -0.12, cb: Callable = Callable()) -> void:

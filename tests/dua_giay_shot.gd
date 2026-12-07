@@ -49,13 +49,22 @@ func _ready() -> void:
 	m._on_interact(m.boss_ghe)
 	var xa_ghe: float = 99.0
 	var ghe_p: Vector3 = m.BOSS_ORIGIN + m.GHE_KHACH
+	var yaw_truoc: float = m.player.rotation.y
+	var dao_chieu: int = 0
+	var chieu: float = 0.0
 	for i in 40:
 		await get_tree().create_timer(0.1).timeout
+		var dy: float = wrapf(m.player.rotation.y - yaw_truoc, -PI, PI)
+		yaw_truoc = m.player.rotation.y
+		if absf(dy) > 0.002:
+			if chieu != 0.0 and signf(dy) != chieu:
+				dao_chieu += 1
+			chieu = signf(dy)
 		if not m.player.seated:
 			xa_ghe = minf(xa_ghe, Vector2(m.player.global_position.x - ghe_p.x, m.player.global_position.z - ghe_p.z).length())
 		if i == 12:
 			await cam(m, Vector3(1.8, 1.6, 1.4), Vector3(0.5, 0.6, 0.1), "dg_ngoi_dang_di")
-	print("di toi ghe: gan tam ghe nhat (luc chua ngoi) %.2f m, da ngoi=%s" % [xa_ghe, m.player.seated])
+	print("di toi ghe: gan tam ghe nhat (luc chua ngoi) %.2f m, da ngoi=%s, camera doi chieu xoay %d lan" % [xa_ghe, m.player.seated, dao_chieu])
 	await cam(m, Vector3(1.8, 1.6, 1.4), Vector3(0.5, 0.6, 0.1), "dg_ngoi_xong")
 	m.hud.hide_menu()
 	# đang ngồi bấm E (không nhắm vào gì) -> đứng dậy; bấm E vào ghế -> ngồi lại (giám đốc không nói lại từ đầu)
@@ -125,6 +134,13 @@ func _ready() -> void:
 		m.player._look_at_point(m.boss_paper.global_position, 0.25)
 		await get_tree().create_timer(0.4).timeout
 	shot("dg5b_dung_gan")
+	var skc: Skeleton3D = m.boss_npc.find_children("*", "Skeleton3D", true, false)[0]
+	var P = func(b: String) -> Vector3:
+		return skc.global_transform * skc.get_bone_global_pose(skc.find_bone(b)).origin
+	var cai_dau: Vector3 = P.call("thumb_03_r") + (P.call("thumb_03_r") - P.call("thumb_02_r")) * 0.9
+	var tro_dau: Vector3 = P.call("index_03_r") + (P.call("index_03_r") - P.call("index_02_r")) * 0.9
+	print("kep: dau ngon cai - dot giua ngon tro %.3f m, dau cai - dau tro %.3f m, dau cai - mat giay %.3f m, ngon tro - mat giay %.3f m" % [cai_dau.distance_to(P.call("index_03_r")), cai_dau.distance_to(tro_dau),
+		absf((cai_dau - m.boss_paper.global_position).dot(m.boss_paper.global_transform.basis.y.normalized())), absf((P.call("index_03_r") - m.boss_paper.global_position).dot(m.boss_paper.global_transform.basis.y.normalized()))])
 	m._dat_vien(m.boss_paper, true)
 	await get_tree().create_timer(0.1).timeout
 	shot("vien_giay")

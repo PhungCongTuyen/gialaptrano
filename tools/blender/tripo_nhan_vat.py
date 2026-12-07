@@ -680,7 +680,7 @@ def _ik_tay(r, ben, T, cuc, ha_tay=0.35):
         g["_upd"]()
         S = P["upperarm_" + ben].head.copy()
         L1 = (P["lowerarm_" + ben].head - S).length
-        kep = (P["thumb_03_" + ben].head + P["index_03_" + ben].head) * 0.5
+        kep = sum(_diem_kep(P, ben), Vector()) * 0.5
         L2 = (kep - P["lowerarm_" + ben].head).length
         Tm = T + bu
         v = Tm - S
@@ -696,7 +696,7 @@ def _ik_tay(r, ben, T, cuc, ha_tay=0.35):
         aim(r, "lowerarm_" + ben, G - E)
         aim(r, "hand_" + ben, (G - E).normalized() + Vector((0, 0, -ha_tay)))
         g["_upd"]()
-        kep = (P["thumb_03_" + ben].head + P["index_03_" + ben].head) * 0.5
+        kep = sum(_diem_kep(P, ben), Vector()) * 0.5
         bu += (T - kep)
     return (T - kep).length
 
@@ -710,9 +710,33 @@ DG_TREN = (-0.07, -0.40, 0.85)         # tay lơ lửng trên góc giấy trư�
 DG_NHAC = (-0.07, -0.46, 0.86)         # nhấc góc giấy lên
 DG_DUA = (-0.06, -0.58, 0.92)          # chìa tờ giấy về phía khách theo hướng cánh tay
 PT_BAN = (0.0, 0.0, 1.0)               # giấy nằm phẳng
-PT_CHIA = (-0.170, 0.796, 0.582)       # giấy chếch lên ~55 độ (GIAY_CHECH main.gd), đầu trang về phía khách, xoay 0,21 rad về chỗ mình
+PT_CHIA = (-0.041, 0.194, 0.980)       # giấy gần như nằm ngang (chếch lên ~11 độ, GIAY_CHECH main.gd), đầu trang về phía khách
 DG_CUC = (-0.75, 0.15, -0.65)          # khuỷu tay phải chĩa ra ngoài, xuống dưới
 LOG_DG = []
+
+
+def _diem_kep(P, ben):
+    """chỗ kẹp giấy: giữa đầu ngón cái và đốt cuối ngón trỏ (đầu ngón ước bằng đốt cuối kéo dài 0,9 lần —
+    main.gd tính y hệt). Trả về (đầu ngón cái, đốt cuối ngón trỏ)."""
+    c3, c2 = P["thumb_03_" + ben].head, P["thumb_02_" + ben].head
+    return c3 + (c3 - c2) * 0.9, P["index_03_" + ben].head.copy()
+
+
+def _chon_kep(r, ben):
+    """dò độ co ngón (curl) và ngón cái (cai) để đầu ngón cái chạm đốt cuối ngón trỏ (khép kẹp tờ giấy)"""
+    g = _g
+    P = r.pose.bones
+    tot = (1e9, 0.3, 0.5)
+    for curl in (0.15, 0.25, 0.35, 0.45, 0.55, 0.7):
+        for cai in (0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5):
+            g["ngon_tay"](r, curl, cai)
+            g["_upd"]()
+            a, b = _diem_kep(P, ben)
+            d = (a - b).length
+            if d < tot[0]:
+                tot = (d, curl, cai)
+    LOG_DG.append(("kep", round(tot[0], 3), tot[1], tot[2]))
+    return tot[1], tot[2]
 
 
 def _kep_giay(r, ben, phap):
@@ -725,7 +749,8 @@ def _kep_giay(r, ben, phap):
     def goc():
         g["_upd"]()
         a = (P["hand_" + ben].tail - P["hand_" + ben].head).normalized()
-        v = P["index_03_" + ben].head - P["thumb_03_" + ben].head
+        dc, dt = _diem_kep(P, ben)
+        v = dt - dc
         v = v - a * v.dot(a)
         t = muon - a * muon.dot(a)
         if v.length < 1e-5 or t.length < 1e-4:
@@ -733,6 +758,21 @@ def _kep_giay(r, ben, phap):
         return math.atan2(a.dot(v.cross(t)), v.dot(t))
     _xoan(r, "lowerarm_" + ben, goc() * 0.6)
     _xoan(r, "hand_" + ben, goc())
+    # ngón cái đối diện ngón trỏ: co ngón chỉ gập ngón cái vào lòng bàn tay, không đưa ngang tới ngón trỏ ->
+    # hướng hai đốt ngón cái vào đốt cuối ngón trỏ (lùi lại bằng bề dày ngón + tờ giấy) cho đầu ngón chạm
+    for _ in range(3):
+        g["_upd"]()
+        dt = P["index_03_" + ben].head
+        c2, c3 = P["thumb_02_" + ben].head, P["thumb_03_" + ben].head
+        dau = c3 + (c3 - c2) * 0.9
+        L = (dau - c2).length
+        huong = (dt - c2)
+        if huong.length < 1e-4:
+            break
+        dich = c2 + huong.normalized() * min(L, max(0.0, huong.length - 0.012))
+        g["aim"](r, "thumb_02_" + ben, dich - c2)
+        g["_upd"]()
+        g["aim"](r, "thumb_03_" + ben, dich - P["thumb_03_" + ben].head)
 
 
 def _anim_dua_giay(rig):
@@ -750,7 +790,12 @@ def _anim_dua_giay(rig):
            (54, DG_DUA, PT_CHIA, (0.05, -0.02, 1), 0.22, 0.3, 0.5),        # main.gd nghiêng giấy khung 30 -> 54
            (72, DG_DUA, PT_CHIA, (0.05, 0.0, 1), 0.22, 0.3, 0.5)]
     del LOG_DG[:]
+    g["reset"](rig)
+    g["tu_the_ngoi"](rig, g["SEAT_GD"], _tay_dat_ho, (0, -0.05, 1), 0.2)
+    K_CURL, K_CAI = _chon_kep(rig, "r")       # ngón khép kẹp giấy (khung 25 trở đi)
     for f, T, phap, head, lean, curl, cai in seq:
+        if f >= 25:
+            curl, cai = K_CURL, K_CAI
         def arms(r, T=T):
             _tay_dat_ho(r)
         g["reset"](rig)
@@ -768,7 +813,7 @@ def _anim_dua_giay(rig):
         th = 0.012 * math.sin(2 * math.pi * f / 96)
         g["reset"](rig)
         g["tu_the_ngoi"](rig, g["SEAT_GD"], _tay_dat_ho, (0.05 + 0.02 * math.sin(f / 15.0), 0.0, 1), 0.2 + th)
-        g["ngon_tay"](rig, 0.3, 0.5)
+        g["ngon_tay"](rig, K_CURL, K_CAI)
         _ik_tay(rig, "r", (DG_DUA[0], DG_DUA[1], DG_DUA[2] + 0.01 * math.sin(2 * math.pi * f / 96)), DG_CUC)
         _kep_giay(rig, "r", PT_CHIA)
         _ik_tay(rig, "r", (DG_DUA[0], DG_DUA[1], DG_DUA[2] + 0.01 * math.sin(2 * math.pi * f / 96)), DG_CUC)
