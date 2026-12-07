@@ -2189,7 +2189,9 @@ func _build_boss_room() -> void:
 	boss_paper.remove_meta("interact")
 	_giay_model(boss_paper, "to_giay")
 	# giám đốc: thân + đầu (gật/ngẩng)
-	boss_npc = _npc(root, "giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
+	boss_npc = _npc(root, "tripo_giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
+	if boss_npc == null:
+		boss_npc = _npc(root, "giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
 	_npc_face(boss_npc, "Giám đốc", {"browDownLeft": 0.35, "browDownRight": 0.35, "mouthFrownLeft": 0.15, "mouthFrownRight": 0.15, "mouthPressLeft": 0.2, "mouthPressRight": 0.2})
 	var boss: Node3D = null if boss_npc != null else _bgd(root, "giam_doc_than", Vector3(0, 0, -2.2), PI)
 	if boss != null:
@@ -4405,7 +4407,7 @@ func _intro_end_mid() -> void:
 
 # ---------------------------------------------------------------------- NGÀY 1
 # Độc thoại về khoản nợ -> chuyển cảnh đến máy tính ở góc phòng -> quyết định
-# thử livestream -> hiện giao diện chơi, thẻ "NGÀY 1", bắt đầu chơi bình thường.
+# ở nhà lướt web tìm việc vặt -> hiện giao diện chơi, thẻ "NGÀY 1", bắt đầu chơi bình thường.
 
 func _day1_opening() -> void:
 	hud.show_panels(false)
@@ -4423,7 +4425,7 @@ func _day1_at_pc() -> void:
 	var sz: Vector3 = NEW_SIZE if GameState.new_house else OLD_SIZE
 	player.teleport(origin + Vector3(sz.x / 2.0 - 1.2, 1.0, -sz.z / 2.0 + 2.0), 0.0)
 	player.set_pitch(-0.3)
-	_say("Tôi (độc thoại)", "Mình thử làm livestream vậy. Dù gì thì mình cũng chỉ biết chơi game, trong lúc tìm việc mới.", _day1_begin, "day1_02")
+	_say("Tôi (độc thoại)", "Chắc mình ở nhà lướt web để tìm việc vặt trong lúc tìm công việc mới vậy.", _day1_begin, "day1_02b")
 
 
 func _day1_begin() -> void:

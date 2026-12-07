@@ -677,6 +677,15 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
         g["ngon_tay"] = lambda r, curl=0.35, cai=0.2: None
     try:
         # chu_tu / gia: người già, lưng hơi còng khi đứng; bao_ve: đứng gác chắp tay sau lưng
+        if kieu == "giam_doc":
+            # ngồi bàn: cúi xem giấy / ngẩng nghe / nói / mời ngồi / đẩy giấy (tay đan, vươn qua bàn: chỉ chặn góc khép bắp tay)
+            du = dict(dang)
+            for k in list(dang):
+                if not k.startswith("upperarm_"):
+                    dang.pop(k)
+            g["anim_giam_doc"](rig)
+            g["anim_giam_doc_noi"](rig)
+            dang.update(du)
         if kieu == "bao_ve":
             du = dict(dang)
             for k in list(dang):

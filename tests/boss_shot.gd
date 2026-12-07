@@ -26,6 +26,8 @@ func _ready() -> void:
 	var m = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(m)
 	await get_tree().create_timer(2.0).timeout
+	while m.title_menu == null:
+		await get_tree().process_frame
 	m.title_menu.start_game.emit()
 	await get_tree().create_timer(1.0).timeout
 	m.hud.hide_menu()
@@ -41,4 +43,11 @@ func _ready() -> void:
 	await cam(m, Vector3(1.6, 1.4, 1.8), Vector3(-2.8, 0.7, 0.4), "bgd4_sofa")
 	await cam(m, Vector3(0.35, 1.25, -0.6), Vector3(0.0, 1.2, -2.2), "bgd5_giam_doc")
 	await cam(m, Vector3(-0.5, 1.5, 0.5), Vector3(-2.6, 1.3, -2.8), "bgd6_tu_sach")
+	m._npc_play(m.boss_npc, "noi", 0.0)
+	await get_tree().create_timer(0.9).timeout
+	await cam(m, Vector3(0.0, 1.25, -0.2), Vector3(0.0, 1.0, -2.2), "bgd7_noi")
+	await cam(m, Vector3(1.4, 1.2, -1.3), Vector3(0.0, 0.8, -2.2), "bgd8_nghieng")
+	m._boss_lam("day_giay")
+	await get_tree().create_timer(1.2).timeout
+	await cam(m, Vector3(0.0, 1.25, -0.2), Vector3(0.0, 1.0, -2.2), "bgd9_day_giay")
 	get_tree().quit()
