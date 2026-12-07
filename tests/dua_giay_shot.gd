@@ -54,6 +54,15 @@ func _ready() -> void:
 	print("di toi ghe: gan tam ghe nhat (luc chua ngoi) %.2f m, da ngoi=%s" % [xa_ghe, m.player.seated])
 	await cam(m, Vector3(1.8, 1.6, 1.4), Vector3(0.5, 0.6, 0.1), "dg_ngoi_xong")
 	m.hud.hide_menu()
+	# đang ngồi bấm E (không nhắm vào gì) -> đứng dậy; bấm E vào ghế -> ngồi lại (giám đốc không nói lại từ đầu)
+	m.player.target = null
+	m.player.stand_requested.emit()
+	await get_tree().create_timer(1.2).timeout
+	print("bam E de dung: ngoi=%s, ghe bam lai duoc=%s" % [m.player.seated, m.boss_ghe.get_meta("interact", "")])
+	m._on_interact(m.boss_ghe)
+	await get_tree().create_timer(3.0).timeout
+	print("ngoi lai: ngoi=%s" % m.player.seated)
+	m.hud.hide_menu()
 	await get_tree().create_timer(0.5).timeout
 	# khe hở hai bàn tay (đặt hờ trên bàn) đo bằng xương
 	var sk: Skeleton3D = m.boss_npc.find_children("*", "Skeleton3D", true, false)[0]
@@ -78,9 +87,10 @@ func _ready() -> void:
 		if Time.get_ticks_msec() - tk > 40:
 			print("  khung cham: luc %d ms, mat %d ms" % [tk - t_f, Time.get_ticks_msec() - tk])
 		tk = Time.get_ticks_msec()
-		if not da[0] and Time.get_ticks_msec() - t_f > 1000:
+		if not da[0] and Time.get_ticks_msec() - t_f > 1150:
 			da[0] = true
 			shot("dg1_voi_giay")
+			print("giay luc nhon: tam giay y=%.3f (mat da 0.763)" % m.boss_paper.global_position.y)
 		if not da[1] and Time.get_ticks_msec() - t_f > 1900:
 			da[1] = true
 			shot("dg2_nhac_giay")

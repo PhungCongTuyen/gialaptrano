@@ -651,7 +651,7 @@ func _live_process(delta: float) -> void:
 		if not p.get("shown", false) and live_t >= float(p["t"]):
 			p["shown"] = true
 			live_popup.text = str(p["text"])
-	live_hint.text = "Space / click: bỏ qua" if live_t > 2.0 else ""
+	live_hint.text = "Click chuột: bỏ qua" if live_t > 2.0 else ""
 	if live_t >= LIVE_SECONDS:
 		_end_live()
 
@@ -799,7 +799,7 @@ func show_menu(title: String, body: String, options: Array, voice_text: String =
 	for c in options_box.get_children():
 		options_box.remove_child(c)
 		c.queue_free()
-	# Câu thoại một mạch (chỉ có nút "Tiếp tục"): hiện như phụ đề, đọc xong tự chuyển, Space để bỏ qua.
+	# Câu thoại một mạch (chỉ có nút "Tiếp tục"): hiện như phụ đề, đọc xong tự chuyển, click chuột để bỏ qua.
 	sub_mode = options.size() == 1 and str(options[0].get("label", "")) in ["Tiếp tục", "Continue", "OK"]
 	sub_next = options[0].get("cb", Callable()) if sub_mode else Callable()
 	sub_hold = -1.0
@@ -882,12 +882,10 @@ func _on_typed() -> void:
 		skip_label.text = Settings.t("next_hint")
 
 
-## Chuột trái, Space hoặc Enter: hiện hết câu / sang câu kế (không làm nhân vật nhảy).
+## Chỉ chuột trái: hiện hết câu / sang câu kế. Space chỉ dùng để nhảy.
 func _la_bam_tiep(event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
 		return event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if event is InputEventKey:
-		return event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KP_ENTER_KEY]
 	return false
 
 
@@ -1078,7 +1076,7 @@ func _fade_done() -> void:
 
 func _input(event: InputEvent) -> void:
 	if live_open:
-		if live_t > 2.0 and ((event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_E]) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
+		if live_t > 2.0 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_end_live()
 		get_viewport().set_input_as_handled()
 		return

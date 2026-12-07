@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Q giơ tay xem đồng hồ. (Esc mở menu tạm dừng: xử lý trong hud.gd)
 
 signal interact(target: Node)
+signal stand_requested     # đang ngồi bấm E (không nhắm vào vật gì): xin đứng dậy
 
 const SPEED: float = 1.45       # đi bộ ~5 km/h
 const SPRINT: float = 3.2       # chạy bộ
@@ -387,6 +388,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			raise_watch(not watch_raised)
 		elif event.physical_keycode == KEY_E and target != null:
 			interact.emit(target)
+		elif event.physical_keycode == KEY_E and seated and not busy:
+			stand_requested.emit()     # đang ngồi, không nhìn vào gì để tương tác: E = đứng dậy
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -581,8 +584,33 @@ func hold_document(kind: String) -> void:
 
 
 ## Hình tờ giấy / bìa báo cáo (đứng, mặt chữ quay +Z) — dùng cho cả giấy cầm tay lẫn giấy nằm trên bàn.
+const GIAY_THOI_VIEC: String = "res://textures/giay/giay_thoi_viec.png"
+
+
 static func build_doc_visual(kind: String) -> Node3D:
 	var doc_node: Node3D = Node3D.new()
+	if kind == "paper" and ResourceLoader.exists(GIAY_THOI_VIEC):
+		# tờ quyết định thôi việc in sẵn (tools/tao_giay_thoi_viec.py): mặt trước có chữ, mặt sau giấy trắng.
+		# Mặt phẳng XY, chữ nhìn từ +Z, đầu trang ở +Y
+		for mat_truoc in [true, false]:
+			var q: MeshInstance3D = MeshInstance3D.new()
+			var qm: QuadMesh = QuadMesh.new()
+			qm.size = Vector2(0.21, 0.297)
+			q.mesh = qm
+			var m: StandardMaterial3D = StandardMaterial3D.new()
+			m.roughness = 0.92
+			if mat_truoc:
+				m.albedo_texture = load(GIAY_THOI_VIEC)
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				q.position.z = 0.0006
+			else:
+				m.albedo_color = Color(0.95, 0.94, 0.9)
+				q.rotation.y = PI
+				q.position.z = -0.0006
+			q.material_override = m
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			doc_node.add_child(q)
+		return doc_node
 	var model: String = "bia_bao_cao" if kind == "report" else "to_giay"
 	var path: String = "res://models/do_cam/%s.glb" % model
 	if ResourceLoader.exists(path):
@@ -642,7 +670,7 @@ const SEAT_CAM_Y: float = 0.4         # mắt khi ngồi ghế ~1,27 m (khớp t
 const REACH_ROT: Vector3 = Vector3(-0.62, 0.18, -0.12)   # tay phải úp xuống, ngón chúc về trước để nhón giấy
 var busy: bool = false
 var seated: bool = false
-var can_jump: bool = true             # tắt trong intro: Space dùng để bỏ qua thoại
+var can_jump: bool = true             # tắt trong intro (đang trong phòng, cảnh dựng sẵn)
 const STAND_Y: float = 0.875          # tâm capsule khi đứng trên sàn (cao 1,75 m)
 var pick_time: float = -1.0
 var pick_dir: int = 1                 # 1 = nhặt lên, -1 = đặt xuống
@@ -720,7 +748,11 @@ func walk_path(pts: Array, cb: Callable = Callable()) -> void:
 
 
 ## Ngồi xuống ghế tại `pos` (sàn), quay mặt theo yaw: hạ camera, khóa di chuyển (vẫn nhìn, tương tác được).
+var cho_dung_day: Vector3 = Vector3.ZERO   # chỗ đứng trước ghế lúc bắt đầu ngồi: đứng dậy thì bước ra đây
+
+
 func sit_at(pos: Vector3, yaw: float, look_pitch: float = -0.12, cb: Callable = Callable()) -> void:
+	cho_dung_day = Vector3(global_position.x, global_position.y - STAND_Y, global_position.z)
 	seated = true
 	busy = true
 	var tw: Tween = create_tween().set_parallel(true)

@@ -107,6 +107,13 @@ func _ready() -> void:
 	hud = hs.new()
 	add_child(hud)
 	player.interact.connect(_on_interact)
+	player.stand_requested.connect(func():
+		if player.seated and not player.busy:
+			player.stand_up_to(player.cho_dung_day)
+			_dang_ngoi = false
+			# đứng dậy giữa chừng trong phòng giám đốc: ghế khách bấm E ngồi lại được
+			if boss_ghe != null and intro_trong_nha and boss_paper != null and boss_paper.is_inside_tree():
+				_mark(boss_ghe, "ghe_khach", "Ngồi xuống"))
 	hud.use_requested.connect(_use_item)
 	GameState.item_first.connect(_on_item_first)
 	hud.pause_requested.connect(_menu_pause)
@@ -146,6 +153,7 @@ func _process(delta: float) -> void:
 	# đứng lại); dừng khi tạm dừng game (ESC), đang chuyển cảnh, ở màn hình chính
 	if game_live and not hud.fading and not GameState.finished and title_menu == null:
 		_move_walkers(delta)
+	_cap_nhat_giay_tay(delta)
 	if free:
 		GameState.tick(delta)
 		_check_needs()
@@ -2004,7 +2012,11 @@ var boss_head: Node3D
 var boss_npc: Node3D
 var boss_ghe: StaticBody3D      # khối va chạm ghế khách: bấm E để ngồi
 var boss_looked_up: bool = false
-const BOSS_PAPER_START: Vector3 = Vector3(-0.05, 0.771, -1.66)   # trước mặt giám đốc
+# Tờ quyết định nằm trên tấm da lót bàn (mặt da cao 0,763 m), chữ quay về phía khách (đầu trang về phía
+# giám đốc). Giám đốc nhón góc dưới-trái của tờ giấy (góc gần tay phải ông) — điểm này khớp DG_GIAY trong
+# tools/blender/tripo_nhan_vat.py (quy đổi: bx = dx, by = -dz so với chỗ ông ngồi (0, 0, -2,2)).
+const BOSS_PAPER_START: Vector3 = Vector3(0.02, 0.767, -1.78)
+const GIAY_GOC_CAM: Vector3 = Vector3(-0.088, 0.0, 0.128)   # chỗ nhón trong toạ độ tờ giấy (góc dưới-trái, lẹm vào 1,7 cm)
 const BOSS_PAPER_END: Vector3 = Vector3(0.38, 0.768, -1.05)       # đã đẩy về phía ghế khách bên phải
 
 
@@ -2186,7 +2198,7 @@ func _build_boss_room() -> void:
 	_vp(root, "dieu_hoa", Vector3(-hw + 0.115, 2.5, -1.3), PI / 2.0)
 	# giấy cho nghỉ việc trên bàn, phía khách
 	boss_paper = _box(root, Vector3(0.21, 0.006, 0.297), BOSS_PAPER_START, Color(0.97, 0.97, 0.94))
-	boss_paper.rotation.y = 0.15
+	boss_paper.rotation.y = 0.0
 	_glow(boss_paper, Color(1.0, 0.96, 0.8))
 	(boss_paper.get_child(0).material_override as StandardMaterial3D).emission_energy_multiplier = 0.3
 	_mark(boss_paper, "paper", "Nhận giấy cho nghỉ việc")
@@ -4291,7 +4303,7 @@ func _intro_boss_enter() -> void:
 	boss_looked_up = false
 	if boss_paper != null:
 		boss_paper.position = BOSS_PAPER_START
-		boss_paper.rotation.y = 0.15
+		boss_paper.rotation.y = 0.0
 	_say("Tôi (nghĩ thầm)", "Sao trông sếp nghiêm trọng vậy nhỉ, có gì không ổn rồi.", _intro_boss_1, "intro_07")
 
 
@@ -4326,6 +4338,7 @@ var boss_report: StaticBody3D
 
 
 var _dang_ngoi: bool = false
+var _boss_bat_dau_noi: bool = false   # ngồi lần đầu thì giám đốc mới nói tiếp; đứng lên ngồi lại thì thôi
 
 
 ## Đi tới TRƯỚC mặt ghế khách (đứng phía sau / bên cạnh thì vòng qua hông ghế, không xuyên ghế),
@@ -4411,10 +4424,10 @@ func _intro_boss_4() -> void:
 
 
 func _intro_paper_task() -> void:
-	if not player.seated and not player.busy and not (boss_paper.get_parent() is BoneAttachment3D):
+	if not player.seated and not player.busy and _giay_sk == null:
 		_intro_ngoi_xuong()
 	hud.set_hint("Nhìn: chuột  ·  Nhận giấy: E")
-	if boss_paper.get_parent() is BoneAttachment3D:
+	if _giay_sk != null:
 		# đứng dậy khỏi ghế, đi lại gần bàn mà cầm giấy từ tay giám đốc (ngồi xa thì chỉ thấy mỗi bàn tay với ra)
 		if player.seated:
 			player.stand_up_to(BOSS_ORIGIN + CHO_DUNG_CAM_GIAY)
@@ -4425,25 +4438,20 @@ func _intro_paper_task() -> void:
 	boss_paper.set_meta("interact", "paper")
 
 
-## Tờ giấy kẹp giữa ngón cái và ngón trỏ tay phải giám đốc (toàn cục), giữ hướng thân giấy gần với hiện tại.
-func _giay_kep(sk: Skeleton3D, hien: Transform3D) -> Transform3D:
-	var p = func(b: String) -> Vector3:
-		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b)).origin
-	var cai: Vector3 = p.call("thumb_03_r")
-	var tro: Vector3 = p.call("index_03_r")
-	var k: Vector3 = (cai + tro) * 0.5
-	var y: Vector3 = (tro - cai).normalized()                    # trục kẹp = pháp tuyến mặt giấy
-	if y.dot(hien.basis.y) < 0.0:
-		y = -y
-	var di: Vector3 = (p.call("middle_02_r") - p.call("hand_r"))    # hướng ngón: thân giấy thò ra phía này
-	var z: Vector3 = (di - y * di.dot(y)).normalized()
-	var x: Vector3 = y.cross(z).normalized()
-	return Transform3D(Basis(x, y, z), k + z * 0.125)
-
-
-## Giám đốc cầm tờ giấy trên bàn lên, chìa tay đưa cho mình rồi giữ yên chờ mình cầm lấy. Tờ giấy gắn vào
-## xương bàn tay phải đúng lúc các ngón kẹp lại (khung 28 của dua_giay), nên đi theo tay từ đó.
+## Giám đốc nhón góc dưới tờ quyết định trên bàn, nhấc lên và lật dựng tờ giấy (xoay quanh mép dưới)
+## cho mặt chữ quay về phía mình, rồi chìa ra giữ yên chờ mình cầm. Mỗi khung hình đặt đúng góc giấy vào
+## giữa ngón cái và ngón trỏ (không gắn cứng vào xương), hướng tờ giấy đi dần từ nằm phẳng sang dựng đứng
+## theo nhịp động tác dua_giay — nên tay không bao giờ xuyên qua tờ giấy, giấy không lún xuống bàn.
 ## Trả về false nếu model giám đốc không có động tác này (model cũ) để dùng cách đẩy giấy qua bàn.
+var _giay_sk: Skeleton3D = null
+var _giay_ap: AnimationPlayer = null
+var _giay_lech: Vector3 = Vector3.ZERO        # lệch nhỏ lúc mới nhón (tay IK lệch ~1 cm), tan dần trong 0,2 s
+var _giay_lech_t: float = 0.0
+const GIAY_NHON_LUC: float = 25.0 / 24.0     # ngón đã khép vào góc giấy (khung 25 của dua_giay)
+const GIAY_LAT_TU: float = 30.0 / 24.0       # bắt đầu lật dựng (đang nhấc lên)
+const GIAY_LAT_DEN: float = 54.0 / 24.0      # đã dựng xong, chìa ra
+
+
 func _boss_dua_giay() -> bool:
 	if boss_npc == null or boss_paper == null or not boss_npc.has_meta("anim"):
 		return false
@@ -4452,31 +4460,50 @@ func _boss_dua_giay() -> bool:
 	if not ap.has_animation("dua_giay") or not ap.has_animation("giu_giay") or sks.is_empty():
 		return false
 	var sk: Skeleton3D = sks[0]
-	if sk.find_bone("hand_r") < 0:
-		return false
-	ap.play("dua_giay", 0.45)
+	for b in ["thumb_03_r", "index_03_r"]:
+		if sk.find_bone(b) < 0:
+			return false
+	ap.play("dua_giay", 0.3)
 	_boss_mot_lan_until = INF      # giữ tay chìa ra cho tới khi mình cầm giấy (_process không đè động tác khác)
-	# khung 20-28: tay ở yên trên mép giấy, ngón kẹp dần lại -> gắn ở khung 27 (trước khi nhấc lên ở khung 28-40)
-	get_tree().create_timer(27.0 / 24.0).timeout.connect(func():
-		var ba: BoneAttachment3D = BoneAttachment3D.new()
-		ba.bone_name = "hand_r"
-		sk.add_child(ba)
-		# tay đã với trúng mép tờ giấy (IK lúc dựng động tác) và ngón đã kẹp lại: đặt mép giấy vào giữa
-		# ngón cái và ngón trỏ (mặt giấy vuông góc trục kẹp, thân giấy thò ra phía đầu ngón) — chỉ dịch 1-3 cm,
-		# để ngón không lún vào giấy khi nhấc lên
-		boss_paper.reparent(ba, true)
-		var dau: Transform3D = boss_paper.global_transform
-		var cuoi: Transform3D = _giay_kep(sk, dau)
-		create_tween().tween_method(func(t: float):
-			boss_paper.global_transform = dau.interpolate_with(cuoi, t), 0.0, 1.0, 0.15)
-		# chìa giấy xong thì mình đứng dậy luôn (không chờ hết câu thoại)
-		get_tree().create_timer(1.5).timeout.connect(func():
-			if player.seated:
-				player.stand_up_to(BOSS_ORIGIN + CHO_DUNG_CAM_GIAY)))
+	get_tree().create_timer(GIAY_NHON_LUC + 0.05).timeout.connect(func():
+		_giay_sk = sk
+		_giay_ap = ap
+		_giay_lech = boss_paper.global_position - _giay_vi_tri(0.0).origin
+		_giay_lech_t = 0.2)
 	get_tree().create_timer(ap.get_animation("dua_giay").length).timeout.connect(func():
-		if boss_paper.has_meta("interact") or boss_paper.get_parent() is BoneAttachment3D:
-			ap.play("giu_giay", 0.3))
+		if _giay_sk != null:
+			ap.play("giu_giay", 0.3)
+		# chìa giấy xong thì mình đứng dậy bước lên sát bàn luôn (không chờ hết câu thoại)
+		if player.seated:
+			player.stand_up_to(BOSS_ORIGIN + CHO_DUNG_CAM_GIAY))
 	return true
+
+
+## Chỗ đặt tờ giấy theo tay giám đốc; lat: 0 = còn nằm phẳng như trên bàn, 1 = đã dựng đứng quay về phía khách.
+func _giay_vi_tri(lat: float) -> Transform3D:
+	var p = func(b: String) -> Vector3:
+		return _giay_sk.global_transform * _giay_sk.get_bone_global_pose(_giay_sk.find_bone(b)).origin
+	var kep: Vector3 = (p.call("thumb_03_r") + p.call("index_03_r")) * 0.5
+	var nam: Basis = Basis()       # nằm phẳng: chữ ngửa lên, đầu trang về phía giám đốc
+	# dựng đứng: mặt chữ hướng về phía khách (+Z phòng, xoay 0,2 rad về chỗ mình đứng), ngả ra sau ~15 độ
+	var s: float = 0.26
+	var c: float = sqrt(1.0 - s * s)
+	var dung: Basis = Basis(Vector3.UP, 0.2) * Basis(Vector3(1, 0, 0), Vector3(0, s, c), Vector3(0, -c, s))
+	var t: float = lat * lat * (3.0 - 2.0 * lat)
+	var b: Basis = nam.slerp(dung, t)
+	return Transform3D(b, kep - b * GIAY_GOC_CAM)
+
+
+func _cap_nhat_giay_tay(delta: float) -> void:
+	if _giay_sk == null or not is_instance_valid(boss_paper):
+		return
+	var lat: float = 1.0
+	if _giay_ap.current_animation == "dua_giay":
+		lat = clampf((_giay_ap.current_animation_position - GIAY_LAT_TU) / (GIAY_LAT_DEN - GIAY_LAT_TU), 0.0, 1.0)
+	var xf: Transform3D = _giay_vi_tri(lat)
+	_giay_lech_t = maxf(0.0, _giay_lech_t - delta)
+	xf.origin += _giay_lech * (_giay_lech_t / 0.2)
+	boss_paper.global_transform = xf
 
 
 func _intro_take_paper(t: Node) -> void:
@@ -4484,9 +4511,11 @@ func _intro_take_paper(t: Node) -> void:
 	(t as CollisionObject3D).collision_layer = 0
 	hud.set_objective("")
 	hud.set_hint("")
+	# đã cầm giấy khỏi tay giám đốc: tờ giấy thôi đi theo tay ông, ông thu tay về
+	var tu_tay: bool = _giay_sk != null
+	_giay_sk = null
 	player.pick_up(t as Node3D, "paper", _intro_doc_giay)
-	# đã cầm giấy khỏi tay giám đốc: ông thu tay về
-	if t.get_parent() is BoneAttachment3D:
+	if tu_tay:
 		get_tree().create_timer(0.5).timeout.connect(func(): _boss_mot_lan_until = 0.0)
 
 
@@ -4830,7 +4859,10 @@ func _on_interact(t: Node) -> void:
 			t.remove_meta("interact")
 			hud.set_hint("")
 			hud.set_objective("")
-			_intro_ngoi_xuong(func(): get_tree().create_timer(0.5).timeout.connect(_intro_boss_2))
+			_intro_ngoi_xuong(func():
+				if not _boss_bat_dau_noi:
+					_boss_bat_dau_noi = true
+					get_tree().create_timer(0.5).timeout.connect(_intro_boss_2))
 
 
 func _menu_rent() -> void:
