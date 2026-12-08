@@ -868,6 +868,7 @@ def _ngon_tripo(rig):
             pb.rotation_quaternion = Quaternion(a, goc)
         if "_upd" in _g:
             _g["_upd"]()
+    ngon.truc = truc
     return ngon
 
 
@@ -913,6 +914,80 @@ def _song(r, f, ten):
     _xoay_tg(r, "head", (0, 1, 0), b * 0.03 * math.sin(w + 4.0))
 
 
+# ngón tay cử động riêng từng ngón, chồng lên độ co của động tác: gõ phím -> các ngón nhấp lệch nhịp nhau như
+# đang gõ; đứng / ngồi nghỉ -> chỉ khẽ co duỗi. Bội số nguyên của vòng động tác nên lặp liền.
+NGON_SONG = {"ngoi_go_phim": (0.1, 9), "ngoi_chuot": (0.07, 6), "ngoi_doc": (0.05, 2), "ngoi_nghi": (0.05, 2),
+             "dung": (0.06, 2), "dung_noi": (0.08, 3)}
+_PHA_NGON = {"index": 0.0, "middle": 2.1, "ring": 4.0, "pinky": 5.3, "thumb": 1.2}
+
+
+def _ngon_song(r, f, ten, truc):
+    if not truc:
+        return
+    ten = ten.split(".")[0]
+    L = SONG_L.get(ten)
+    if not L or ten not in NGON_SONG:
+        return
+    bien, k = NGON_SONG[ten]
+    w = 2 * math.pi * f / L
+    P = r.pose.bones
+    for n, a in truc.items():
+        pb = P.get(n)
+        if pb is None:
+            continue
+        loai, dot, ben = n.split("_")
+        pha = _PHA_NGON.get(loai, 0.0) + (0.0 if ben == "l" else 2.7)
+        # đốt 2, 3 gập theo đốt 1 (ngón cong tự nhiên chứ không bẻ một khớp); ngón cái cử động ít hơn
+        he = {"01": 0.6, "02": 1.0, "03": 0.7}.get(dot, 0.8) * (0.5 if loai == "thumb" else 1.0)
+        goc = bien * he * (0.5 + 0.5 * math.sin(k * w + pha))
+        pb.rotation_mode = 'QUATERNION'
+        pb.rotation_quaternion = pb.rotation_quaternion @ Quaternion(a, goc)
+    _g["_upd"]()
+
+
+# bàn phím trước người ngồi (toạ độ khung: hông ở gốc, -y trước mặt). Nhân viên Tripo ngồi cách tâm bàn 0,60 m
+# (main.gd _vp_desk: ghế kéo sát bàn hơn 12 cm, chứ ngồi xa thì phải duỗi thẳng tay mới với tới phím), hàng phím
+# giữa (van_phong.py: y -0,138 so với tâm bàn) cách hông ~0,46 m, mặt phím cao ~0,77 m. Điểm kẹp (giữa đầu ngón cái
+# và đốt cuối ngón trỏ) nằm sau và cao hơn đầu ngón chạm phím một chút
+KB_Y = -0.45
+KB_Z = 0.80
+
+
+def _dau_long(rig, ben):
+    """dấu của pháp tuyến lòng bàn tay so với (ngón trỏ -> út) x (hướng ngón giữa), quyết định MỘT LẦN ở tư thế
+    nghỉ (đúng như _ngon_tripo, để chiều co ngón và chiều 'lòng bàn tay' trùng nhau). Đừng thử lại bằng vị trí
+    ngón cái ở tư thế đang dựng: ngón cái nằm gần như trên mặt phẳng bàn tay nên dấu đo được nhảy lung tung,
+    lần trước làm bàn tay gõ phím bị lật ngửa 180 độ và cẳng tay xoắn như vắt khăn."""
+    B = rig.data.bones
+    fd = (B["middle_02_" + ben].head_local - B["middle_01_" + ben].head_local).normalized()
+    ac = (B["pinky_01_" + ben].head_local - B["index_01_" + ben].head_local).normalized()
+    return 1.0 if (B["thumb_02_" + ben].head_local - B["hand_" + ben].head_local).dot(ac.cross(fd)) >= 0 else -1.0
+
+
+def _up_long(r, ben, huong):
+    """xoắn cẳng tay + bàn tay để lòng bàn tay quay về hướng 'huong' (vd. úp xuống bàn phím)"""
+    P = r.pose.bones
+    if any(t + ben not in P for t in ("index_01_", "pinky_01_", "middle_01_", "middle_02_", "thumb_02_")):
+        return
+    muon = Vector(huong).normalized()
+    dau = _dau_long(r, ben)
+
+    def goc():
+        _g["_upd"]()
+        a = (P["hand_" + ben].tail - P["hand_" + ben].head).normalized()
+        fd = (P["middle_02_" + ben].head - P["middle_01_" + ben].head).normalized()
+        ac = (P["pinky_01_" + ben].head - P["index_01_" + ben].head).normalized()
+        long = ac.cross(fd).normalized() * dau
+        v = long - a * long.dot(a)
+        t = muon - a * muon.dot(a)
+        if v.length < 1e-4 or t.length < 1e-4:
+            return 0.0
+        return math.atan2(a.dot(v.cross(t)), v.dot(t))
+    # chia độ xoắn: cẳng tay gánh phần lớn (sấp ngửa là việc của cẳng tay), cổ tay chỉ phần còn lại
+    _xoan(r, "lowerarm_" + ben, goc() * 0.7)
+    _xoan(r, "hand_" + ben, goc())
+
+
 def _anim_go_phim_mem(rig):
     """gõ phím 6 giây, mềm hơn bản MPFB (bản đó khoá mỗi 6 khung, tay giật đều như máy): khoá mỗi 12 khung,
     tay nhấp nhẹ lệch nhịp, có quãng dừng tay đọc lại, liếc bàn phím, quay sang nhìn bên cạnh"""
@@ -926,9 +1001,23 @@ def _anim_go_phim_mem(rig):
         cui = 1.0 if 84 <= f <= 96 else 0.0          # liếc xuống bàn phím
         ngoanh = 0.22 if 108 <= f <= 120 else 0.0    # quay sang nhìn bên cạnh
         head = (ngoanh + 0.03 * math.sin(f / 23.0), -0.33 - 0.25 * cui, 0.94 - 0.12 * cui)
-        g["_ngoi"](rig, g["tay_go_phim"](a, b), head, 0.13 - (0.04 if dung_tay else 0.0), f, 0.3)
+        g["_ngoi"](rig, g["tay_go_phim"](a, b), head, 0.13 - (0.04 if dung_tay else 0.0), f, 0.2)
+        # đặt đầu ngón lên phím (IK) rồi úp lòng bàn tay xuống: tay MPFB đặt theo hướng nên với khung Tripo
+        # bàn tay lơ lửng trên bàn phím, tay trái còn bị nghiêng dựng như chặt
+        for side, x in (("l", 0.12), ("r", -0.12)):
+            nhac = 0.0 if dung_tay else (a if side == "l" else b) * 0.5
+            _ik_tay(rig, side, (x, KB_Y, KB_Z + nhac), (1.0 if side == "l" else -1.0, 0.3, -0.7), ha_tay=0.1)
+            _up_long(rig, side, (0, 0, -1))
         g["key_all"](rig, f)
     g["push_nla"](rig, act, "ngoi_go_phim")
+
+
+COT_SONG = ("spine_01", "spine_02", "spine_03", "spine_04", "spine_05")
+CO_DAU = ("neck_01", "neck_02", "head")
+SP0 = Vector((0.0, 0.0, 1.0))                     # thân thẳng đứng trong các hàm động tác MPFB
+HEAD0 = Vector((0.0, 0.3, 1.0)).normalized()      # đầu MPFB nhìn thẳng (anim_dung: head = (0, 0.3, 1))
+HONG_NGA = 0.18                                   # xương chậu ngả ra sau khi ngồi (rad)
+DAU_K = 0.65                                      # cúi / ngẩng đầu MPFB khá mạnh (gõ phím cúi ~36 độ): giảm bớt
 
 
 def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=False):
@@ -938,8 +1027,43 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
     dang = dang or {}
     aim0 = g["aim"]
 
+    # khung Tripo UE5 có 5 đốt sống + 2 đốt cổ (MPFB chỉ 3 + 1): aim từng đốt theo hướng tuyệt đối / bù lệch
+    # của MPFB làm cột sống gãy khúc (lưng dưới ngả ra sau, ngực đổ tới -> ngồi như gập bụng; cổ ngửa ra sau
+    # trong khi đầu cúi -> cổ méo). Với khung này lấy Ý ĐỊNH của động tác (thân nghiêng bao nhiêu, đầu nhìn đâu)
+    # rồi chia đều cho cả chuỗi đốt, cột sống cong một đường liền
+    bx = rig.data.bones
+    chuoi5 = all(n in bx for n in ("spine_04", "spine_05", "neck_02"))
+    huong_nghi = {n: (bx[n].tail_local - bx[n].head_local).normalized() for n in COT_SONG + CO_DAU if n in bx}
+    y_dinh = {}
+
+    def _chia_cot_song(r):
+        q1 = SP0.rotation_difference(Vector(y_dinh.get("spine_01", SP0)).normalized())
+        q3 = SP0.rotation_difference(Vector(y_dinh.get("spine_03", y_dinh.get("spine_02", SP0))).normalized())
+        for n, t in zip(COT_SONG, (0.0, 0.35, 0.7, 1.0, 1.0)):
+            aim0(r, n, q1.slerp(q3, t) @ huong_nghi[n])
+        y_dinh["_q3"] = q3
+
+    def _chia_co_dau(r):
+        q3 = y_dinh.get("_q3", Quaternion())
+        dh = Vector(y_dinh["head"]).normalized()
+        qh = Quaternion().slerp(HEAD0.rotation_difference(dh), DAU_K)
+        for n, t in zip(CO_DAU, (0.35, 0.7, 1.0)):
+            aim0(r, n, q3.slerp(qh, t) @ huong_nghi[n])
+
     def aim_lech(r, bone, d):
         d = Vector(d)
+        if chuoi5 and bone.startswith("thigh_") and d.y < -0.8 * d.length and "_hong" not in y_dinh:
+            # ngồi: người thật ngả xương chậu ra sau ~10 độ chứ không dựng đứng, đùi - thân mở hơn 90 độ. Dựng
+            # đứng thì lưới bụng / thắt lưng Tripo (gán một phần trọng số cho xương đùi) bị gập nếp nhăn nhúm
+            y_dinh["_hong"] = True
+            _xoay_tg(r, "pelvis", (1, 0, 0), -HONG_NGA)
+        if chuoi5 and bone in ("spine_01", "spine_02", "spine_03", "neck_01", "head"):
+            y_dinh[bone] = d
+            if bone in ("spine_01", "spine_03"):
+                _chia_cot_song(r)
+            elif bone == "head":
+                _chia_co_dau(r)
+            return
         if bone in lech:
             d = lech[bone] @ d
         if bone in dang:
@@ -966,7 +1090,9 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
         act = g["_ACT"].get(r.name)
         if act is not None and kieu != "giam_doc":
             _song(r, f, act.name)
+            _ngon_song(r, f, act.name, getattr(g["ngon_tay"], "truc", None))
         key0(r, f)
+        y_dinh.clear()
     g["key_all"] = key_song
     go0 = g["anim_ngoi_go_phim"]
     g["anim_ngoi_go_phim"] = _anim_go_phim_mem
@@ -975,7 +1101,9 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
         # khung Tripo: trục xoay riêng của xương ngón khác MPFB, co ngón theo trục X làm ngón xoè ngang;
         # ngón Tripo vốn nặn thả lỏng nên giữ nguyên. Riêng giám đốc (ngồi bàn, tay đan / ra hiệu / cầm giấy,
         # ngón ở ngay tầm mắt): co ngón bằng trục tính từ hình bàn tay (_ngon_tripo)
-        ngon_t = _ngon_tripo(rig) if kieu == "giam_doc" else None
+        # mọi khung Tripo có đủ đốt ngón: co ngón bằng trục tính từ hình bàn tay (_ngon_tripo); khung không có
+        # ngón thì giữ nguyên ngón nặn sẵn
+        ngon_t = _ngon_tripo(rig)
         g["ngon_tay"] = ngon_t or (lambda r, curl=0.35, cai=0.2: None)
     try:
         # chu_tu / gia: người già, lưng hơi còng khi đứng; bao_ve: đứng gác chắp tay sau lưng

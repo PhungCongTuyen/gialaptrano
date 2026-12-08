@@ -12,6 +12,7 @@ var _w: float = 0.0
 var _head: int = -1
 var _neck: int = -1
 var _chest: int = -1
+var _chuoi: Array = []            # [xương, phần của góc còn lại] từ ngực lên đầu
 var _fwd_head: Vector3 = Vector3.BACK
 var _fwd_chest: Vector3 = Vector3.BACK
 var _jit: Vector3 = Vector3.ZERO
@@ -26,6 +27,16 @@ func _ready() -> void:
 	_head = sk.find_bone("head")
 	_neck = sk.find_bone("neck_01")
 	_chest = sk.find_bone("spine_03")
+	var co2: int = sk.find_bone("neck_02")
+	var nguc: int = sk.find_bone("spine_05")
+	if co2 >= 0 and nguc >= 0:
+		# khung Tripo (UE5: 5 đốt sống, 2 đốt cổ): chia góc quay cho ngực + hai đốt cổ + đầu. Dồn hết vào cổ 1 và
+		# đầu thì đốt cổ 2 (ôm gần hết lưới cổ) đứng yên -> ngẩng / ngoảnh là cổ gãy, đầu méo
+		_chuoi = [[nguc, 0.15], [_neck, 0.3], [co2, 0.4], [_head, 1.0]]
+		gioi_han_doc = deg_to_rad(18.0)
+		gioi_han_ngang = deg_to_rad(55.0)
+	else:
+		_chuoi = [[_neck, 0.35], [_head, 1.0]]
 	# nhân vật nhìn về +Z trong không gian khung xương (glTF): đổi sang trục cục bộ của xương
 	if _head >= 0:
 		_fwd_head = (sk.get_bone_global_rest(_head).basis.inverse() * Vector3.BACK).normalized()
@@ -66,8 +77,8 @@ func _process_modification() -> void:
 	var yaw: float = yaw_c + dy
 	want = Vector3(sin(yaw) * cos(pitch_w), sin(pitch_w), cos(yaw) * cos(pitch_w))
 	var ww: float = _w * _w * (3.0 - 2.0 * _w)
-	# cổ chịu 35%, đầu phần còn lại
-	for e in [[_neck, 0.35], [_head, 1.0]]:
+	# mỗi đốt nhận một phần góc còn lại (khung MPFB: cổ 35%, đầu phần còn lại)
+	for e in _chuoi:
 		var b: int = e[0]
 		var g: Transform3D = sk.get_bone_global_pose(b)
 		var cur: Vector3 = (sk.get_bone_global_pose(_head).basis * _fwd_head).normalized()

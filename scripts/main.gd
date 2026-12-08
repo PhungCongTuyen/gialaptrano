@@ -1843,6 +1843,10 @@ func _vp_desk(parent: Node3D, pos: Vector3, yaw: float, screen: String, who: Str
 	elif who == "":
 		_vp(parent, "ghe_xoay", seat + basis * Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(0.0, 0.25)), yaw + rng.randf_range(-0.5, 0.5), true)
 	else:
+		if who == "nam" and ResourceLoader.exists(NGUOI + "tripo_nv_nam.glb"):
+			# nhân viên nam Tripo gõ phím bằng IK (tools/blender/tripo_nhan_vat.py KB_Y): ghế kéo sát bàn 12 cm như
+			# người ngồi làm việc thật, chứ ngồi xa phải duỗi thẳng tay mới chạm phím
+			seat -= basis * Vector3(0, 0, 0.12)
 		_vp(parent, "ghe_xoay", seat, yaw, true)
 		_vp_worker(parent, seat, yaw, who == "nu", rng)
 	var c: int = rng.randi_range(0, 2)
