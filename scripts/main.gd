@@ -1444,6 +1444,47 @@ const NPC_O = preload("res://scripts/npc_o.gd")
 const AO_SHADER = preload("res://shaders/quan_ao.gdshader")
 const ANIM_MOT_LAN: Array = ["ngoi_vuon_vai", "moi_ngoi", "day_giay"]
 const NV_NAM: Array = ["nv_nam_1", "nv_nam_2", "nv_nam_3", "nv_nam_4", "nv_nam_5", "nv_nam_6"]
+## Bộ màu áo / quần cho nhân viên nam dùng chung model tripo_nv_nam (gốc: sơ mi xanh nhạt, quần xanh than).
+## Mỗi vùng: Vector4(sắc mới 0..1, nhân độ đậm, nhân độ sáng, bật) — shaders/tripo_doi_mau.gdshader
+const MAU_NV_NAM: Array = [
+	{},                                                                                   # giữ nguyên
+	{"ao": Vector4(0.0, 0.08, 1.15, 1), "quan": Vector4(0.0, 0.0, 0.85, 1)},              # sơ mi trắng, quần đen
+	{"ao": Vector4(0.96, 1.0, 1.0, 1), "quan": Vector4(0.0, 0.0, 1.8, 1)},                # sơ mi hồng nhạt, quần xám
+	{"ao": Vector4(0.3, 0.9, 0.95, 1), "quan": Vector4(0.09, 1.5, 2.6, 1)},               # sơ mi xanh bạc hà, quần kaki
+	{"ao": Vector4(0.13, 1.1, 1.02, 1), "quan": Vector4(0.07, 1.3, 1.15, 1)},             # sơ mi vàng kem, quần nâu
+	{"ao": Vector4(0.62, 2.2, 0.55, 1), "quan": Vector4(0.0, 0.0, 0.55, 1)},              # sơ mi xanh đậm, quần đen
+]
+const TRIPO_DOI_MAU = preload("res://shaders/tripo_doi_mau.gdshader")
+var _doi_mau_cache: Dictionary = {}
+
+
+## Đổi màu áo / quần một nhân vật Tripo: thay vật liệu bằng shader đổi sắc vùng quần áo (dùng lại ảnh gốc).
+func _doi_mau_tripo(w: Node3D, mau: Dictionary) -> void:
+	if w == null or mau.is_empty():
+		return
+	for n in w.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src: BaseMaterial3D = mi.get_active_material(i) as BaseMaterial3D
+			if src == null:
+				continue
+			var khoa: String = "%d|%s" % [src.get_instance_id(), str(mau)]
+			if not _doi_mau_cache.has(khoa):
+				var sm: ShaderMaterial = ShaderMaterial.new()
+				sm.shader = TRIPO_DOI_MAU
+				sm.set_shader_parameter("tex_albedo", src.albedo_texture)
+				if src.normal_enabled and src.normal_texture != null:
+					sm.set_shader_parameter("tex_normal", src.normal_texture)
+					sm.set_shader_parameter("co_normal", true)
+				if src.roughness_texture != null:
+					sm.set_shader_parameter("tex_orm", src.roughness_texture)
+					sm.set_shader_parameter("co_orm", true)
+				sm.set_shader_parameter("ao", mau.get("ao", Vector4(0, 1, 1, 0)))
+				sm.set_shader_parameter("quan", mau.get("quan", Vector4(0, 1, 1, 0)))
+				_doi_mau_cache[khoa] = sm
+			mi.set_surface_override_material(i, _doi_mau_cache[khoa])
 const NV_NU: Array = ["nv_nu_1", "nv_nu_2", "nv_nu_3", "nv_nu_4", "nv_nu_5"]
 ## Trang phục từng người (tô lại quần áo MPFB): "ao"/"quan" = [Color màu trơn, mức giữ hoa văn]
 ## hoặc Vector3(lệch hue, x bão hòa, x sáng) để giữ nguyên hoa văn mà đổi màu.
@@ -1478,7 +1519,7 @@ const PHO_NU: Array = ["pho_nu_1", "pho_nu_2", "pho_nu_3", "pho_nu_4", "pho_nu_5
 ## tên trên đầu -> người MPFB
 ## Người vợ: bản MPFB "vo" (đổi thành tên glb khác trong models/nguoi để thay model, thiếu file thì quay về "vo")
 const MODEL_VO: String = "vo"
-const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "tripo_chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "tripo_bao_ve", "Linh": "linh", "Trấn lột": "tran_lot", "Vợ": MODEL_VO}
+const NGUOI_THEO_TEN: Dictionary = {"Chú Tư ve chai": "tripo_chu_tu", "Chủ nợ": "chu_no", "Bảo vệ": "tripo_bao_ve", "Linh": "tripo_linh", "Trấn lột": "tran_lot", "Vợ": MODEL_VO}
 # mức bạc tóc của người già (0..1)
 const TOC_BAC: Dictionary = {"chu_tro": 0.9, "pho_nu_4": 0.75, "pho_nu_7": 0.85, "pho_nam_4": 0.6, "pho_nam_7": 0.85, "chu_tu": 0.7}
 const TOC_MAU: Dictionary = {"nv_nu_3": Color(0.42, 0.3, 0.22), "nv_nam_4": Color(0.3, 0.29, 0.28), "nv_nu_4": Color(0.36, 0.28, 0.22)}
@@ -1756,14 +1797,20 @@ func _ao_mat(src: BaseMaterial3D, tp: Dictionary, who: String) -> ShaderMaterial
 ## Một người ngồi gõ phím. pos = tâm ghế trên sàn, quay mặt theo yaw (mặt về -Z khi yaw = 0).
 func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: RandomNumberGenerator) -> void:
 	var ten: String = ""
+	var mau: Dictionary = {}
 	if female:
 		ten = NV_NU[_nv_nu_i % NV_NU.size()]
 		_nv_nu_i += 1
 	else:
 		ten = NV_NAM[_nv_nam_i % NV_NAM.size()]
+		if ResourceLoader.exists(NGUOI + "tripo_nv_nam.glb"):
+			# cùng một model Tripo cho mọi nhân viên nam, mỗi người một bộ màu áo / quần
+			ten = "tripo_nv_nam"
+			mau = MAU_NV_NAM[_nv_nam_i % MAU_NV_NAM.size()]
 		_nv_nam_i += 1
 	if ResourceLoader.exists(NGUOI + ten + ".glb"):
 		var w: Node3D = _npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 5.0)
+		_doi_mau_tripo(w, mau)
 		_npc_face(w, "~", {"eyeSquintLeft": 0.12, "eyeSquintRight": 0.12})
 		if w != null:
 			office_workers.append({"n": w, "next": rng.randf_range(3.0, 12.0), "anim": "ngoi_go_phim", "nhin_t": 0.0})
@@ -1901,9 +1948,10 @@ func _build_office() -> void:
 
 ## Linh (dựng trong Blender): thân + 2 chân xoay ở hông + 2 tay xoay ở vai, đi được bằng town.animate_walk.
 func _vp_linh(parent: Node3D) -> Node3D:
-	if ResourceLoader.exists(NGUOI + "linh.glb"):
+	var ten_linh: String = "tripo_linh" if ResourceLoader.exists(NGUOI + "tripo_linh.glb") else "linh"
+	if ResourceLoader.exists(NGUOI + ten_linh + ".glb"):
 		linh_parts = {}
-		var l: Node3D = _npc(parent, "linh", Vector3.ZERO, 0.0, "dung")
+		var l: Node3D = _npc(parent, ten_linh, Vector3.ZERO, 0.0, "dung")
 		_npc_face(l, "Linh", {"browInnerUp": 0.25, "mouthSmileLeft": 0.12, "mouthSmileRight": 0.12})
 		return l
 	if not ResourceLoader.exists(VP + "linh_than.glb"):

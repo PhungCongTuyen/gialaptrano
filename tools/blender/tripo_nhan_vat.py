@@ -926,6 +926,16 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
             finally:
                 g["tay_dan"] = tay_dan0
             dang.update(du)
+        if kieu == "ngoi":
+            # nhân viên văn phòng ngồi bàn: gõ phím / cầm chuột / đọc / ngả lưng nghỉ / vươn vai. Tay đặt trên
+            # bàn phím khép vào giữa: chỉ chặn góc khép bắp tay (như giám đốc)
+            du = dict(dang)
+            for k in list(dang):
+                if not k.startswith("upperarm_"):
+                    dang.pop(k)
+            for f in ("anim_ngoi_go_phim", "anim_ngoi_chuot", "anim_ngoi_doc", "anim_ngoi_nghi", "anim_ngoi_vuon_vai"):
+                g[f](rig)
+            dang.update(du)
         if kieu == "bao_ve":
             du = dict(dang)
             for k in list(dang):
