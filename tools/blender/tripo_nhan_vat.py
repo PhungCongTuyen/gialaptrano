@@ -53,14 +53,16 @@ def nhap_tripo(path, cao, sc, toi_da=0):
     ob.select_set(True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     tam_giac = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    # hàn các đỉnh trùng (glTF tách đỉnh theo đường may UV): lưới liền thì gán da / giảm lưới không nứt khe giữa
+    # các mảnh UV (UV giữ theo từng góc mặt nên không mất)
+    bm_ = bmesh.new()
+    bm_.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm_, verts=bm_.verts, dist=1e-5)
+    bm_.to_mesh(ob.data)
+    bm_.free()
     if toi_da and tam_giac > toi_da:
-        # Tripo xuất tới 150k tam giác: gộp cạnh xuống mức game (giữ UV, đường may texture)
-        # hàn các đỉnh trùng (glTF tách đỉnh theo đường may UV): giảm lưới trên bề mặt liền, không nứt khe giữa các mảnh UV
-        bm_ = bmesh.new()
-        bm_.from_mesh(ob.data)
-        bmesh.ops.remove_doubles(bm_, verts=bm_.verts, dist=1e-5)
-        bm_.to_mesh(ob.data)
-        bm_.free()
+        # Tripo xuất tới 150k tam giác: gộp cạnh xuống mức game (giữ UV, đường may texture). Giảm mạnh quá
+        # (150k -> 60k) là texture mặt bị rách ở khoé miệng, quai hàm: nhân vật cận cảnh nên để ~150k
         dm = ob.modifiers.new("giam", 'DECIMATE')
         dm.decimate_type = 'COLLAPSE'
         dm.ratio = toi_da / tam_giac
@@ -489,6 +491,9 @@ def gan_da(ob, rig, ref, sc):
     # màu da theo texture: dưới cổ, da chỉ có ở tay -> đỉnh màu da chắc chắn thuộc tay
     da = set() if t_pose(ob) else _dinh_mau_da(ob)
     z_co = _p("neck_01").z
+    # model đứng tay buông sát sườn (tư thế chữ I): mặt trong ống tay áo dính liền sườn áo tới tận nách -> dưới
+    # ngang nách (khớp vai - 8 cm) cắt hẳn tay khỏi thân, không thì đưa tay ra là sườn áo bị kéo thành tấm
+    z_nach = (min(_p("upperarm_l").z, _p("upperarm_r").z) - 0.08) if not t_pose(ob) else z_co - 0.35
     sua = 0
     vung_dinh = {}
     for v in ob.data.vertices:
@@ -502,7 +507,7 @@ def gan_da(ob, rig, ref, sc):
             # đỉnh chân/thân: bỏ trọng số tay (nắm tay không được kéo vải quần)
             for g in v.groups:
                 if loai_g.get(g.group, "").startswith("tay") and g.weight > 0.0 and not (
-                        tot == "than" and vg[g.group].name.startswith("upperarm_")):
+                        tot == "than" and vg[g.group].name.startswith("upperarm_") and p.z > z_nach):
                     g.weight = 0.0
                     sua += 1
             if not any(g.weight > 0.0 for g in v.groups):
@@ -521,11 +526,13 @@ def gan_da(ob, rig, ref, sc):
     LOG_T.append("phan vung tay/chan: %d dinh mau da, bo %d trong so lan" % (len(da), sua))
     # Tripo nặn tay dính liền đùi / vạt áo: tam giác nối tay với chân (hoặc thân dưới ngực) sẽ bị kéo
     # thành tấm khi vung tay -> xoá; lúc đứng yên chỗ đó bị nắm tay che nên không lộ lỗ
+    # model đứng tay buông sát sườn (tư thế chữ I): mặt trong ống tay áo dính liền sườn áo tới tận nách -> cắt
+    # tới ngang nách (dưới khớp vai 8 cm), không thì giơ / đưa tay ra trước là kéo thành tấm vải như cánh dơi
     xoa = []
     for f in ob.data.polygons:
         ls = [vung_dinh[i] for i in f.vertices]
         co_tay = {t for t, z in ls if t.startswith("tay")}
-        khac = {t for t, z in ls if t.startswith("chan") or (t == "than" and z < z_co - 0.35)}
+        khac = {t for t, z in ls if t.startswith("chan") or (t == "than" and z < z_nach)}
         if co_tay and khac:
             xoa.append(f.index)
     if xoa:
@@ -536,6 +543,38 @@ def gan_da(ob, rig, ref, sc):
         bm.to_mesh(ob.data)
         bm.free()
     LOG_T.append("xoa %d mat noi tay voi than/dui" % len(xoa))
+    # đầu / cổ: trọng số nhiệt chia theo độ cao nên cằm, môi dưới (thấp hơn khớp đầu) bị gán cho cổ -> ngẩng
+    # hay cúi đầu là hàm dưới bị kéo dài như thè lưỡi. Mặt (phía trước cột cổ, từ cằm trở lên) theo hẳn đầu;
+    # cột cổ chuyển dần từ neck_01 sang head theo độ cao
+    zn, zh = _p("neck_01").z, _p("head").z
+    yc = (_p("neck_01").y + _p("head").y) * 0.5
+    i_dau, i_co = vg["head"].index, vg["neck_01"].index
+    so_mat = 0
+    for v in ob.data.vertices:
+        p = mw @ v.co
+        if p.z < zn - 0.07 or abs(p.x) > 0.11 or vung_dinh[v.index][0] != "than":
+            continue
+        t = max(0.0, min(1.0, (p.z - zn + 0.02) / max(zh + 0.05 - zn, 0.02)))
+        # mặt: trên đường quai hàm (từ cằm phía trước, thấp hơn khớp đầu ~10 cm, chếch lên tới góc hàm dưới tai)
+        # theo hẳn đầu; da cổ dưới hàm chuyển dần. Mọi ranh giới đều mềm cả theo chiều cao lẫn trước / sau —
+        # cắt cứng ở đâu thì cúi / ngoảnh đầu là rách ở đó
+        # (mặt dưới cằm cũng theo đầu: ngẩng lên mà mặt dưới cằm nửa theo cổ là bị kéo lòi ra như thè lưỡi)
+        z_ham = zh - 0.13 + max(0.0, p.y - (yc - 0.10)) * 0.6
+        t_mat = max(0.0, min(1.0, (p.z - z_ham) / 0.06 + 0.5))
+        f_y = max(0.0, min(1.0, (yc + 0.02 - p.y) / 0.05))
+        t = max(t, t_mat * f_y)
+        so_mat += t > 0.99
+        t = t * t * (3 - 2 * t)
+        # chân cổ: hoà dần từ trọng số nhiệt (ngực, xương đòn) sang trọng số cổ - đầu trong 8 cm, không cắt ngang
+        k = max(0.0, min(1.0, (p.z - (zn - 0.07)) / 0.08))
+        k = k * k * (3 - 2 * k)
+        cu = {g.group: g.weight for g in v.groups if g.weight > 0.0}
+        tong = sum(cu.values()) or 1.0
+        moi = {i_dau: t, i_co: 1.0 - t}
+        for gi in set(cu) | set(moi):
+            w = (1.0 - k) * cu.get(gi, 0.0) / tong + k * moi.get(gi, 0.0)
+            vg[gi].add([v.index], w, 'REPLACE')
+    LOG_T.append("mat / cam theo dau: %d dinh" % so_mat)
     # chuẩn hoá, tối đa 4 xương / đỉnh (glTF)
     for v in ob.data.vertices:
         gs = sorted([g for g in v.groups if g.weight > 0.0], key=lambda g: -g.weight)
@@ -1020,7 +1059,7 @@ HONG_NGA = 0.18                                   # xương chậu ngả ra sau 
 DAU_K = 0.65                                      # cúi / ngẩng đầu MPFB khá mạnh (gõ phím cúi ~36 độ): giảm bớt
 
 
-def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=False):
+def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=False, bo=()):
     """dựng các động tác game bằng hàm của nguoi_mpfb.py; lech: bù tư thế nghỉ thân/cổ/đầu, dang: góc dạng tay tối thiểu"""
     g = _g
     lech = lech or {}
@@ -1132,7 +1171,8 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
                 if not k.startswith("upperarm_"):
                     dang.pop(k)
             for f in ("anim_ngoi_go_phim", "anim_ngoi_chuot", "anim_ngoi_doc", "anim_ngoi_nghi", "anim_ngoi_vuon_vai"):
-                g[f](rig)
+                if f[5:] not in bo:
+                    g[f](rig)
             dang.update(du)
         if kieu == "bao_ve":
             du = dict(dang)
@@ -1154,7 +1194,7 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
         g["anim_ngoi_go_phim"] = go0
 
 
-def lam(ten, path, gioi, cao, kieu="pho", toi_da=24000, tex=1024):
+def lam(ten, path, gioi, cao, kieu="pho", toi_da=24000, tex=1024, bo=()):
     g = _g
     sc = bpy.data.scenes.get("TripoNV") or bpy.data.scenes.new("TripoNV")
     for o in list(sc.objects):
@@ -1173,10 +1213,16 @@ def lam(ten, path, gioi, cao, kieu="pho", toi_da=24000, tex=1024):
         pos = do_khop(ob, ref, bm)
         rig = dung_khung(ref, pos, ten, sc)
         gan_da(ob, rig, ref, sc)
+        # khung MPFB dời khớp theo thân Tripo: hướng nghỉ của thân / cổ / đầu khác MPFB (đầu nhất là: đứng nhìn
+        # thẳng mà thành ngửa mặt) -> bù lệch như lam_rig
+        lech = {n: (ref.data.bones[n].tail_local - ref.data.bones[n].head_local).normalized().rotation_difference(
+                    (rig.data.bones[n].tail_local - rig.data.bones[n].head_local).normalized())
+                for n in ("spine_01", "spine_02", "spine_03", "neck_01", "head")}
+        LOG_T.append("lech nghi (do): " + ", ".join("%s %.0f" % (n, math.degrees(q.angle)) for n, q in lech.items()))
         for o in list(sc.objects):
             if o == ref or o.parent == ref:
                 bpy.data.objects.remove(o, do_unlink=True)
-        _dong_tac(rig, kieu, gioi, dang=_tay_ngoai_than(rig, ob))
+        _dong_tac(rig, kieu, gioi, lech, dang=_tay_ngoai_than(rig, ob), bo=bo)
         _xuat_game(ten, ob, rig, sc, tex)
         LOG_T.extend(g["LOG"][-1:])
     finally:

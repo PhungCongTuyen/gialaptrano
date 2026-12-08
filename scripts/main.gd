@@ -1455,6 +1455,17 @@ const MAU_NV_NAM: Array = [
 	{"ao": Vector4(0.62, 2.2, 0.55, 1), "quan": Vector4(0.0, 0.0, 0.55, 1)},              # sơ mi xanh đậm, quần đen
 ]
 const TRIPO_DOI_MAU = preload("res://shaders/tripo_doi_mau.gdshader")
+## Model Tripo cho nhân viên nam văn phòng, ưu tiên theo thứ tự (tripo_nv_nam2: model tĩnh tự gắn xương,
+## tools/blender/tripo_nhan_vat.lam; tripo_nv_nam: model đã rig trên Tripo)
+const NV_NAM_TRIPO: Array = ["tripo_nv_nam2", "tripo_nv_nam"]
+
+
+func _nv_nam_tripo() -> String:
+	for t in NV_NAM_TRIPO:
+		if ResourceLoader.exists(NGUOI + t + ".glb"):
+			return t
+	return ""
+
 var _doi_mau_cache: Dictionary = {}
 
 
@@ -1803,9 +1814,10 @@ func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: Ran
 		_nv_nu_i += 1
 	else:
 		ten = NV_NAM[_nv_nam_i % NV_NAM.size()]
-		if ResourceLoader.exists(NGUOI + "tripo_nv_nam.glb"):
+		var tp: String = _nv_nam_tripo()
+		if tp != "":
 			# cùng một model Tripo cho mọi nhân viên nam, mỗi người một bộ màu áo / quần
-			ten = "tripo_nv_nam"
+			ten = tp
 			mau = MAU_NV_NAM[_nv_nam_i % MAU_NV_NAM.size()]
 		_nv_nam_i += 1
 	if ResourceLoader.exists(NGUOI + ten + ".glb"):
@@ -1815,6 +1827,11 @@ func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: Ran
 			# mỗi người một nhịp riêng: cùng model, cùng động tác mà chạy y hệt nhau trông như dây chuyền
 			(w.get_meta("anim") as AnimationPlayer).speed_scale = rng.randf_range(0.85, 1.1)
 		_npc_face(w, "~", {"eyeSquintLeft": 0.12, "eyeSquintRight": 0.12})
+		if w != null and ten == "tripo_nv_nam2" and w.has_meta("nhin"):
+			# model tự gắn xương (khung MPFB 1 đốt cổ): ngẩng / ngoảnh nhiều thì quai hàm gập vào cổ
+			var nh = w.get_meta("nhin")
+			nh.gioi_han_doc = deg_to_rad(14.0)
+			nh.gioi_han_ngang = deg_to_rad(45.0)
 		if w != null:
 			office_workers.append({"n": w, "next": rng.randf_range(3.0, 12.0), "anim": "ngoi_go_phim", "nhin_t": 0.0})
 		return
@@ -1843,7 +1860,7 @@ func _vp_desk(parent: Node3D, pos: Vector3, yaw: float, screen: String, who: Str
 	elif who == "":
 		_vp(parent, "ghe_xoay", seat + basis * Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(0.0, 0.25)), yaw + rng.randf_range(-0.5, 0.5), true)
 	else:
-		if who == "nam" and ResourceLoader.exists(NGUOI + "tripo_nv_nam.glb"):
+		if who == "nam" and _nv_nam_tripo() != "":
 			# nhân viên nam Tripo gõ phím bằng IK (tools/blender/tripo_nhan_vat.py KB_Y): ghế kéo sát bàn 12 cm như
 			# người ngồi làm việc thật, chứ ngồi xa phải duỗi thẳng tay mới chạm phím
 			seat -= basis * Vector3(0, 0, 0.12)
@@ -2055,6 +2072,8 @@ func _worker_brain(d: Dictionary, delta: float) -> void:
 			if r < 0:
 				pick = v[0]
 				break
+		if not ap.has_animation(pick):
+			pick = "ngoi_go_phim"   # model không có động tác này (vd. nhân viên tự gắn xương: bỏ vươn vai)
 		if pick == cur:
 			pick = "ngoi_go_phim" if cur != "ngoi_go_phim" else "ngoi_chuot"
 		d["anim"] = pick
