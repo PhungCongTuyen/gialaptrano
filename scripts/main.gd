@@ -1811,6 +1811,9 @@ func _vp_worker(parent: Node3D, pos: Vector3, yaw: float, female: bool, rng: Ran
 	if ResourceLoader.exists(NGUOI + ten + ".glb"):
 		var w: Node3D = _npc(parent, ten, pos, yaw, "ngoi_go_phim", rng.randf() * 5.0)
 		_doi_mau_tripo(w, mau)
+		if w != null and w.has_meta("anim"):
+			# mỗi người một nhịp riêng: cùng model, cùng động tác mà chạy y hệt nhau trông như dây chuyền
+			(w.get_meta("anim") as AnimationPlayer).speed_scale = rng.randf_range(0.85, 1.1)
 		_npc_face(w, "~", {"eyeSquintLeft": 0.12, "eyeSquintRight": 0.12})
 		if w != null:
 			office_workers.append({"n": w, "next": rng.randf_range(3.0, 12.0), "anim": "ngoi_go_phim", "nhin_t": 0.0})

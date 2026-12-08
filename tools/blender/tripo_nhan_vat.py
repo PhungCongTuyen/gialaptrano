@@ -871,6 +871,66 @@ def _ngon_tripo(rig):
     return ngon
 
 
+# ------------------------------------------------------------------ chuyển động phụ cho đỡ "rô bốt"
+# Động tác của nguoi_mpfb chỉ dựng tay / đầu / độ ngả lưng; thân, vai, đầu gần như đứng yên nên trông cứng.
+# Lớp này chồng thêm lên mỗi khung khoá: thân xoay & nghiêng nhẹ, vai nhô theo nhịp thở, đầu ngoảnh / gật.
+# Mọi dao động là sin của bội số nguyên 2*pi*f/L (L = độ dài vòng động tác) nên vòng lặp nối liền không giật.
+SONG_L = {"ngoi_go_phim": 144, "ngoi_chuot": 144, "ngoi_doc": 192, "ngoi_nghi": 144, "dung": 192, "dung_noi": 96}
+SONG_BIEN = {"ngoi_go_phim": 0.8, "ngoi_chuot": 0.8, "ngoi_doc": 1.0, "ngoi_nghi": 0.9, "dung": 1.0, "dung_noi": 1.1}
+
+
+def _xoay_tg(r, bone, truc, goc):
+    """xoay xương quanh một trục cố định của khung xương (đi qua đầu xương)"""
+    pb = r.pose.bones.get(bone)
+    if pb is None or abs(goc) < 1e-6:
+        return
+    _g["_upd"]()
+    M = pb.matrix.copy()
+    R = (Matrix.Rotation(goc, 3, Vector(truc).normalized()) @ M.to_3x3()).to_4x4()
+    R.translation = M.translation
+    pb.matrix = R
+
+
+def _song(r, f, ten):
+    ten = ten.split(".")[0]
+    L = SONG_L.get(ten)
+    if not L:
+        return
+    b = SONG_BIEN.get(ten, 1.0)
+    w = 2 * math.pi * f / L
+    tho = max(1, round(L / 84))          # nhịp thở ~3,5 giây
+    # thân: xoay quanh trục đứng + nghiêng sang bên, hai nhịp lệch pha
+    _xoay_tg(r, "spine_02", (0, 0, 1), b * 0.035 * math.sin(w + 0.3))
+    _xoay_tg(r, "spine_03", (0, 1, 0), b * 0.022 * math.sin(2 * w + 1.1))
+    _xoay_tg(r, "spine_03", (1, 0, 0), 0.012 * math.sin(tho * w))       # ngực phồng xẹp
+    # vai nhô lên khi hít vào, hai bên lệch nhau một chút (trái nhô = xoay âm quanh trục trước-sau)
+    _xoay_tg(r, "clavicle_l", (0, 1, 0), -(0.025 * math.sin(tho * w) + b * 0.015 * math.sin(w + 2.0)))
+    _xoay_tg(r, "clavicle_r", (0, 1, 0), 0.025 * math.sin(tho * w + 0.4) + b * 0.015 * math.sin(w + 0.5))
+    # đầu: ngoảnh trái phải chậm, gật / nghiêng nhẹ
+    _xoay_tg(r, "neck_01", (0, 0, 1), b * 0.04 * math.sin(w + 2.2))
+    _xoay_tg(r, "head", (0, 0, 1), b * 0.05 * math.sin(2 * w + 0.7))
+    _xoay_tg(r, "head", (1, 0, 0), b * 0.03 * math.sin(3 * w + 1.9))
+    _xoay_tg(r, "head", (0, 1, 0), b * 0.03 * math.sin(w + 4.0))
+
+
+def _anim_go_phim_mem(rig):
+    """gõ phím 6 giây, mềm hơn bản MPFB (bản đó khoá mỗi 6 khung, tay giật đều như máy): khoá mỗi 12 khung,
+    tay nhấp nhẹ lệch nhịp, có quãng dừng tay đọc lại, liếc bàn phím, quay sang nhìn bên cạnh"""
+    g = _g
+    act = g["new_action"](rig, "ngoi_go_phim")
+    import random as _r
+    rr = _r.Random(sum(ord(c) for c in rig.name))
+    for f in range(0, 145, 12):
+        dung_tay = 48 <= f <= 72                     # dừng tay đọc lại
+        a, b = (0.0, 0.0) if (f in (0, 144) or dung_tay) else (rr.uniform(-0.015, 0.035), rr.uniform(-0.015, 0.035))
+        cui = 1.0 if 84 <= f <= 96 else 0.0          # liếc xuống bàn phím
+        ngoanh = 0.22 if 108 <= f <= 120 else 0.0    # quay sang nhìn bên cạnh
+        head = (ngoanh + 0.03 * math.sin(f / 23.0), -0.33 - 0.25 * cui, 0.94 - 0.12 * cui)
+        g["_ngoi"](rig, g["tay_go_phim"](a, b), head, 0.13 - (0.04 if dung_tay else 0.0), f, 0.3)
+        g["key_all"](rig, f)
+    g["push_nla"](rig, act, "ngoi_go_phim")
+
+
 def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=False):
     """dựng các động tác game bằng hàm của nguoi_mpfb.py; lech: bù tư thế nghỉ thân/cổ/đầu, dang: góc dạng tay tối thiểu"""
     g = _g
@@ -900,6 +960,16 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
             aim0(r, bone, d)
             _xoan(r, bone, _goc_xoan_tay(r, ben, d))
     g["aim"] = aim_lech
+    key0 = g["key_all"]
+
+    def key_song(r, f):
+        act = g["_ACT"].get(r.name)
+        if act is not None and kieu != "giam_doc":
+            _song(r, f, act.name)
+        key0(r, f)
+    g["key_all"] = key_song
+    go0 = g["anim_ngoi_go_phim"]
+    g["anim_ngoi_go_phim"] = _anim_go_phim_mem
     ngon0 = g["ngon_tay"]
     if giu_ngon:
         # khung Tripo: trục xoay riêng của xương ngón khác MPFB, co ngón theo trục X làm ngón xoè ngang;
@@ -952,6 +1022,8 @@ def _dong_tac(rig, kieu, gioi, lech=None, dang=None, giu_ngon=False, up_tay=Fals
     finally:
         g["aim"] = aim0
         g["ngon_tay"] = ngon0
+        g["key_all"] = key0
+        g["anim_ngoi_go_phim"] = go0
 
 
 def lam(ten, path, gioi, cao, kieu="pho", toi_da=24000, tex=1024):
