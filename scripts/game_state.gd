@@ -125,6 +125,8 @@ var today: Dictionary = {}
 var pending_load: int = 0
 var loaded_extra: Dictionary = {}
 var items_db: Dictionary = {}
+var viec_db: Dictionary = {}
+var toc_do_gio: float = 1.0       # nhân tốc độ đồng hồ khi đang chơi (việc bưng bê chậm lại cho kịp làm)       # data/viec_lam.json: các quán, việc làm, người chỉ đường
 var pc_dur: float = 70.0
 var new_house: bool = false
 var flags: Dictionary = {}
@@ -174,6 +176,11 @@ func _load_items() -> void:
 
 func _load_data() -> void:
 	_load_items()
+	var fv: FileAccess = FileAccess.open("res://data/viec_lam.json", FileAccess.READ)
+	if fv != null:
+		var pv: Variant = JSON.parse_string(fv.get_as_text())
+		if pv is Dictionary:
+			viec_db = pv
 	var f: FileAccess = FileAccess.open("res://data/events.json", FileAccess.READ)
 	if f == null:
 		push_error("Không đọc được data/events.json")
@@ -186,6 +193,7 @@ func _load_data() -> void:
 
 
 func reset() -> void:
+	toc_do_gio = 1.0
 	day = 1
 	slot = 0
 	minutes = float(WAKE_MIN)
@@ -407,7 +415,7 @@ func tick(delta: float) -> void:
 	if finished:
 		return
 	var before: int = int(minutes)
-	_advance_core(delta * GAME_MIN_PER_SEC, false)
+	_advance_core(delta * GAME_MIN_PER_SEC * toc_do_gio, false)
 	if int(minutes) != before:
 		_update_slot()
 		changed.emit()
@@ -731,6 +739,174 @@ func roll_list(key: String) -> Dictionary:
 	return {"text": str(r.get("text", "")), "lines": lines}
 
 
+
+# ---------------------------------------------------------------- việc làm (app Việc Quanh Đây, data/viec_lam.json)
+# Trạng thái lưu trong flags["viec"] (đi theo file save):
+#   hang: id các việc theo thứ tự xáo riêng lượt chơi này (quán theo thứ tự, việc trong quán xáo ngẫu nhiên)
+#   mo_ngay: từ ngày này app mới có việc mới (ngày 3, rồi cách 1-2 ngày sau mỗi việc làm xong)
+#   dang: id việc đã nhận, chưa làm xong; bat_dau_ngay: ngày phải đến làm; doi_lich: đã bị dời vì đến muộn
+#   dang_lam: đang làm dở trong quán; xong: {id: {ngay, tien}}; xong_ngay: ngày gần nhất làm xong một việc
+#   da_xem: id việc mới nhất người chơi đã xem trong app (để tắt dấu !); nhac_ngay: ngày đã nhắc việc dời lịch
+const VIEC_TU_NGAY: int = 3
+
+
+func viec() -> Dictionary:
+	if not flags.has("viec") or not (flags["viec"] is Dictionary):
+		var hang: Array = []
+		for q in viec_db.get("quan", []):
+			var ids: Array = []
+			for v in q.get("viec", []):
+				ids.append(str(v["id"]))
+			ids.shuffle()
+			hang.append_array(ids)
+		flags["viec"] = {"hang": hang, "mo_ngay": VIEC_TU_NGAY, "dang": "", "bat_dau_ngay": -1, "doi_lich": false,
+			"dang_lam": false, "xong": {}, "xong_ngay": -1, "da_xem": "", "nhac_ngay": -1}
+	return flags["viec"]
+
+
+## Thông tin một việc (kèm quán) theo id, {} nếu không có.
+func viec_info(id: String) -> Dictionary:
+	for q in viec_db.get("quan", []):
+		for v in q.get("viec", []):
+			if str(v["id"]) == id:
+				var d: Dictionary = (v as Dictionary).duplicate()
+				d["quan"] = str(q["id"])
+				d["ten_quan"] = str(q["ten"])
+				d["chu"] = str(q.get("chu", ""))
+				d["vi_tri"] = str(q.get("vi_tri", ""))
+				return d
+	return {}
+
+
+func quan_info(id: String) -> Dictionary:
+	for q in viec_db.get("quan", []):
+		if str(q["id"]) == id:
+			return q
+	return {}
+
+
+## Việc đang treo trên app hôm nay (chưa nhận): việc đầu hàng đợi đã có minigame, chưa làm. {} nếu hôm nay không có.
+func viec_moi() -> Dictionary:
+	var v: Dictionary = viec()
+	if str(v["dang"]) != "" or int(v["xong_ngay"]) == day or day < int(v["mo_ngay"]):
+		return {}
+	for id in v["hang"]:
+		if (v["xong"] as Dictionary).has(str(id)):
+			continue
+		var info: Dictionary = viec_info(str(id))
+		if bool(info.get("san_sang", false)):
+			return info
+	return {}
+
+
+## Trạng thái việc hôm nay: "khong" | "moi" (có tin chưa nhận) | "cho" (đã nhận, chưa đến ngày / giờ) |
+## "hom_nay" (đã nhận, hôm nay phải đến) | "dang_lam" | "xong" (hôm nay đã làm xong một việc)
+func viec_trang_thai() -> String:
+	var v: Dictionary = viec()
+	if bool(v["dang_lam"]):
+		return "dang_lam"
+	if str(v["dang"]) != "":
+		return "hom_nay" if int(v["bat_dau_ngay"]) == day else "cho"
+	if int(v["xong_ngay"]) == day:
+		return "xong"
+	return "moi" if not viec_moi().is_empty() else "khong"
+
+
+## Có tin việc mới người chơi chưa xem (dấu ! trên máy tính / app).
+func viec_co_tin_moi() -> bool:
+	var m: Dictionary = viec_moi()
+	return not m.is_empty() and str(viec()["da_xem"]) != str(m["id"])
+
+
+func viec_danh_dau_da_xem() -> void:
+	var m: Dictionary = viec_moi()
+	if not m.is_empty():
+		viec()["da_xem"] = str(m["id"])
+
+
+## Nhận việc đang treo. Còn kịp khung giờ có mặt hôm nay thì làm hôm nay, quá giờ thì làm từ sáng mai.
+func viec_nhan() -> Dictionary:
+	var m: Dictionary = viec_moi()
+	if m.is_empty():
+		return {}
+	var v: Dictionary = viec()
+	v["dang"] = str(m["id"])
+	v["doi_lich"] = false
+	var het: int = int(m["co_mat"][1])
+	v["bat_dau_ngay"] = day if minutes <= float(het) - 10.0 else day + 1
+	v["da_xem"] = str(m["id"])
+	changed.emit()
+	return m
+
+
+## Việc đã nhận (chưa xong), {} nếu không có.
+func viec_dang() -> Dictionary:
+	var id: String = str(viec()["dang"])
+	return viec_info(id) if id != "" else {}
+
+
+## Gọi đều đặn: việc đã nhận mà quá giờ có mặt chưa đến (hoặc lỡ cả ngày) thì dời sang ngày hôm sau. Trả về true khi vừa dời.
+func viec_kiem_tra_tre() -> bool:
+	var v: Dictionary = viec()
+	if str(v["dang"]) == "" or bool(v["dang_lam"]):
+		return false
+	var m: Dictionary = viec_dang()
+	if m.is_empty():
+		return false
+	var bd: int = int(v["bat_dau_ngay"])
+	var tre: bool = (day == bd and minutes > float(m["co_mat"][1])) or day > bd
+	if not tre:
+		return false
+	v["bat_dau_ngay"] = day + 1 if minutes > float(m["co_mat"][1]) else day
+	v["doi_lich"] = true
+	changed.emit()
+	return true
+
+
+## Đang trong khung giờ có mặt của việc hôm nay.
+func viec_trong_gio() -> bool:
+	var m: Dictionary = viec_dang()
+	if m.is_empty() or int(viec()["bat_dau_ngay"]) != day:
+		return false
+	return minutes >= float(m["co_mat"][0]) - 30.0 and minutes <= float(m["co_mat"][1])
+
+
+func viec_bat_dau() -> void:
+	viec()["dang_lam"] = true
+	changed.emit()
+
+
+## Làm xong (hoặc bỏ dở, tính tiền theo phần đã làm): trả tiền, mở việc kế tiếp sau 1-2 ngày.
+func viec_xong(tien: int) -> Array:
+	var v: Dictionary = viec()
+	var id: String = str(v["dang"])
+	var xd: Dictionary = v["xong"]
+	xd[id] = {"ngay": day, "tien": tien}
+	v["dang"] = ""
+	v["dang_lam"] = false
+	v["doi_lich"] = false
+	v["bat_dau_ngay"] = -1
+	v["xong_ngay"] = day
+	v["mo_ngay"] = day + rng.randi_range(1, 2)
+	today["other"] = int(today.get("other", 0)) + tien
+	return apply({"money": tien})
+
+
+## Sáng ngày phải đi làm bù (việc bị dời lịch): nhắc một lần. Trả về câu nhắc hoặc "".
+func viec_nhac_sang() -> String:
+	var v: Dictionary = viec()
+	if str(v["dang"]) == "" or not bool(v["doi_lich"]) or int(v["bat_dau_ngay"]) != day or int(v["nhac_ngay"]) == day:
+		return ""
+	v["nhac_ngay"] = day
+	var m: Dictionary = viec_dang()
+	return "Hôm nay phải có mặt ở %s trước %s để làm việc %s. Hôm qua lỡ giờ rồi, hôm nay đừng để muộn nữa." % [
+		str(m["ten_quan"]), clock_of(int(m["co_mat"][1])), str(m["ten"]).to_lower()]
+
+
+func clock_of(m: int) -> String:
+	return "%d:%02d" % [m / 60, m % 60]
+
+
 # ---------------------------------------------------------------- hành động
 
 func can_stream() -> bool:
@@ -814,16 +990,18 @@ func do_stream(kind: String, hours: float) -> Dictionary:
 	if flags.has("sold_to_ai"):
 		don *= 0.5
 		ads = int(float(ads) * 0.5)
-	# Ngày 1-2: kênh mới tinh, thu nhập cố định 50k / 70k cả ngày, 1-5 người xem
+	# Ngày 1-2: kênh mới tinh, 0-1 người xem, không có đồng nào, ai vào thì chê
 	if day <= 2:
-		viewers = rng.randi_range(1, 5)
-		var fixed: int = 50_000 if day == 1 else 70_000
-		var already: int = int(today.get("donate", 0)) + int(today.get("ads", 0))
-		don = float(maxi(0, fixed - already))
+		viewers = rng.randi_range(0, 1)
+		don = 0.0
 		ads = 0
 		followers -= growth
-		growth = float(rng.randi_range(1, 2))
+		growth = float(rng.randi_range(0, 1))
 		followers += growth
+	# Ngày 3: donate đầu tiên của kênh, 10 nghìn (về sau tăng dần theo người xem / follower)
+	elif day == 3 and not flags.has("first_donate_shown"):
+		don = 10000.0
+		ads = 0
 	# Cộng đồng ủng hộ sau khi từ chối bán cho AI (một lần)
 	var rally: int = 0
 	if flags.has("refused_ai") and day >= 49 and not flags.has("rally_done"):
@@ -848,7 +1026,13 @@ func do_stream(kind: String, hours: float) -> Dictionary:
 	var chat: Array = []
 	var good: Array = data.get("chat_good", [])
 	var bad: Array = data.get("chat_bad", [])
-	if viewers < 5:
+	if day <= 2:
+		var che: Array = viec_db.get("chat_che", [])
+		if viewers > 0 and che.size() > 0:
+			chat.append(str(che.pick_random()))
+		else:
+			chat.append("(Không ai vào xem. Chat trống trơn.)")
+	elif viewers < 5:
 		chat.append("(Chat im lặng. Chỉ có vài người xem...)")
 	else:
 		if good.size() > 0:
@@ -1558,6 +1742,10 @@ func load_game(slot: int) -> Dictionary:
 		today[k] = int(today[k])
 	finished = false
 	ending_id = ""
+	toc_do_gio = 1.0
+	# lưu giữa lúc đang làm việc ở quán: tải lại thì việc chưa bắt đầu (nói chuyện chủ quán để làm lại)
+	if flags.get("viec", null) is Dictionary:
+		flags["viec"]["dang_lam"] = false
 	pending_rollovers = []
 	morning_pending = false
 	wife_leave_pending = false

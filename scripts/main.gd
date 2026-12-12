@@ -15,6 +15,10 @@ const BOSS_SIZE: Vector3 = Vector3(8, 3.0, 6)
 var player  # CharacterBody3D (scripts/player.gd)
 var town  # Node3D (scripts/town.gd): dựng nhà ống, cột điện, xe máy...
 var hud  # CanvasLayer (scripts/hud.gd)
+var may_tinh  # CanvasLayer (scripts/may_tinh.gd): màn hình máy tính ở nhà (app tìm việc + Ops)
+var ban_may_tinh: Array = []     # thân "desk" ở hai nhà (gắn dấu ! khi có tin việc mới)
+var _muc_tieu_viec: String = ""  # mục tiêu đang hiện do hệ thống việc làm đặt (để xoá đúng lúc)
+var _viec_t: float = 0.0
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
 var env_vp: Environment      # môi trường trong văn phòng (intro)
@@ -115,6 +119,11 @@ func _ready() -> void:
 			if boss_ghe != null and intro_trong_nha and boss_paper != null and boss_paper.is_inside_tree():
 				_mark(boss_ghe, "ghe_khach", "Ngồi xuống"))
 	hud.use_requested.connect(_use_item)
+	may_tinh = preload("res://scripts/may_tinh.gd").new()
+	add_child(may_tinh)
+	may_tinh.dong.connect(_dong_may_tinh)
+	may_tinh.mo_stream.connect(_bam_ops)
+	may_tinh.da_nhan_viec.connect(_da_nhan_viec)
 	GameState.item_first.connect(_on_item_first)
 	hud.pause_requested.connect(_menu_pause)
 	_tao_pause_menu()
@@ -144,10 +153,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	player.locked = player.busy or hud.menu_open or hud.fading or hud.inv_open or hud.live_open or digging or title_menu != null
+	player.locked = player.busy or hud.menu_open or hud.fading or hud.inv_open or hud.live_open or digging or title_menu != null \
+		or (may_tinh != null and may_tinh.dang_mo) or (viec_tram != null and viec_tram.dang_mo)
 	# tay phải cầm món đang chọn trên thanh đồ (khi đang ăn/uống thì giữ nguyên món đó)
 	if player.use_time < 0.0:
-		player.hold_item(GameState.selected_id() if game_live else "")
+		player.hold_item(GameState.selected_id() if game_live and player.be_node == null else "")
 	var free: bool = game_live and not hud.menu_open and not hud.fading and not hud.inv_open and not hud.live_open and not GameState.finished
 	# người ngoài phố vẫn đi lại bình thường khi mình đang nói chuyện / mở túi đồ (chỉ người đang nói với mình
 	# đứng lại); dừng khi tạm dừng game (ESC), đang chuyển cảnh, ở màn hình chính
@@ -161,6 +171,7 @@ func _process(delta: float) -> void:
 		_check_first_meet()
 		_check_robbers()
 		_update_site(delta)
+		_viec_tick(delta)
 		_poll_state()
 	# trong phòng trọ: môi trường trong nhà (tường kín, chỉ đèn tuýp + nắng qua cửa sổ)
 	if not intro_trong_nha and env_pt != null and world_env != null:
@@ -339,6 +350,10 @@ func _poll_state() -> void:
 		if not ev.is_empty():
 			_show_event(ev, "NGÀY %d" % g.day)
 			return
+	var nhac: String = g.viec_nhac_sang() if g.minutes >= float(6 * 60) else ""
+	if nhac != "":
+		_say("Tôi (nghĩ thầm)", nhac, _noop, "")
+		return
 	if _story_poll():
 		return
 	if g.warn_pending:
@@ -869,7 +884,9 @@ func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
 	var bed: StaticBody3D = _box(root, Vector3(2.0, 0.5, 1.0), Vector3(-w / 2.0 + 1.3, 0.25, -d / 2.0 + 0.9), Color(0.3, 0.4, 0.7))
 	_mark(bed, "bed", "Giường (ngủ, kết thúc ngày)")
 	var desk: StaticBody3D = _box(root, Vector3(1.6, 0.8, 0.7), Vector3(w / 2.0 - 1.2, 0.4, -d / 2.0 + 0.7), Color(0.4, 0.28, 0.18))
-	_mark(desk, "desk", "Bàn stream")
+	_mark(desk, "desk", "Máy tính")
+	_gan_cham_than(desk, Vector3(0, 0.95, 0))
+	ban_may_tinh.append(desk)
 	var mon: StaticBody3D = _box(root, Vector3(0.8, 0.5, 0.05), Vector3(w / 2.0 - 1.2, 1.1, -d / 2.0 + 0.45), Color(0.1, 0.3, 0.8), false)
 	_glow(mon, Color(0.2, 0.5, 1.0))
 	if nice:
@@ -1029,7 +1046,9 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	bed.set_meta("vien", giuong)
 	var desk: StaticBody3D = _box(root, Vector3(1.2, 0.78, 0.6), Vector3(1.75, 0.39, -2.2), Color.WHITE)
 	_an_hinh(desk)
-	_mark(desk, "desk", "Bàn stream")
+	_mark(desk, "desk", "Máy tính")
+	_gan_cham_than(desk, Vector3(0, 0.95, 0))
+	ban_may_tinh.append(desk)
 	desk.set_meta("vien", ban_may)
 	_make_wife(root, Vector3(0, 0.8, -0.2))
 	(wives[wives.size() - 1] as Node3D).set_meta("bed_pos", Vector3(-2.1, 0.6, -1.45))
@@ -2878,9 +2897,61 @@ func _noi_chu_photo() -> void:
 		{"label": "Thôi, em chào anh", "cb": _xong_chu_photo}])
 
 
-## Đầu mối nhiệm vụ của quán photo (sẽ bổ sung sau): hiện chỉ có lời hẹn.
+## Hỏi anh Thắng chuyện việc làm: ngày 1-2 từ chối; từ ngày 3 việc đăng trên app Việc Quanh Đây;
+## đã nhận việc thì đến đúng khung giờ có mặt nói chuyện để bắt đầu (dời lịch nếu đến muộn).
 func _nhiem_vu_photo() -> void:
-	_say("Anh Thắng (chủ quán photo)", "Việc thì anh đang có mấy đầu việc cần người chạy giúp, mà chưa sắp xếp xong. Vài hôm nữa em ghé, anh nói cụ thể nhé.", _xong_chu_photo, "")
+	var g = GameState
+	var ai: String = "Anh Thắng (chủ quán photo)"
+	var m: Dictionary = g.viec_dang()
+	var cua_photo: bool = str(m.get("quan", "")) == "photo"
+	var tt: String = g.viec_trang_thai()
+	if tt == "hom_nay" and cua_photo:
+		if g.viec_trong_gio():
+			var t: String = "À em đến rồi đấy à. Hôm nay em làm giúp anh: %s." % str(m["ten"]).to_lower()
+			if bool(g.viec()["doi_lich"]):
+				t = "Hôm nay đến đúng giờ rồi đấy. " + t
+			hud.show_menu(ai, t, [
+				{"label": "Vâng, em bắt đầu luôn", "cb": func(): _bat_dau_viec(m)},
+				{"label": "Em chuẩn bị chút rồi quay lại", "cb": _xong_chu_photo}], t, "")
+			return
+		_say(ai, "Sớm thế em, %s anh mới %s. Em đi ăn sáng đi rồi qua." % [g.clock_of(int(m["co_mat"][0])), "mở kho" if str(m["id"]) == "photo_kho" else "bắt đầu"], _xong_chu_photo, "")
+		return
+	if tt == "cho" and cua_photo:
+		var muon: String = "hàng xếp xong cả rồi" if str(m["id"]) == "photo_kho" else "việc hôm nay anh làm nốt rồi"
+		var t2: String = "Muộn rồi em, %s. Mai %s em qua sớm nhé." % [muon, g.clock_of(int(m["co_mat"][0]))] if bool(g.viec()["doi_lich"]) \
+			else "Mai %s em qua nhé, anh đợi." % g.clock_of(int(m["co_mat"][0]))
+		_say(ai, t2, _xong_chu_photo, "")
+		return
+	if tt == "dang_lam" and cua_photo:
+		_say(ai, "Làm tiếp đi em, xong việc anh tính tiền cho.", _xong_chu_photo, "")
+		return
+	if tt == "xong" and str(g.viec_info(_viec_xong_hom_nay()).get("quan", "")) == "photo":
+		_say(ai, "Hôm nay vất vả rồi, về nghỉ đi em. Có việc anh lại đăng lên mạng.", _xong_chu_photo, "")
+		return
+	if tt == "moi" and str(g.viec_moi().get("quan", "")) == "photo":
+		_say(ai, "Anh vừa đăng tin tuyển người trên mạng đấy. Em về mở app Việc Quanh Đây nhận việc, rồi đến đúng giờ nhé.", _xong_chu_photo, "")
+		return
+	_hoi_viec("photo", _xong_chu_photo)
+
+
+func _viec_xong_hom_nay() -> String:
+	var xong: Dictionary = GameState.viec()["xong"]
+	for k in xong:
+		if int(xong[k]["ngay"]) == GameState.day:
+			return str(k)
+	return ""
+
+
+## Hỏi xin việc ở một quán chưa có việc (hoặc chưa đến lúc): câu từ chối riêng của quán, ghi lại đã đến hỏi.
+func _hoi_viec(qid: String, xong: Callable = Callable()) -> void:
+	var g = GameState
+	var q: Dictionary = g.quan_info(qid)
+	var ds: Array = q.get("tu_choi", [])
+	var lan: int = int(g.flags.get("hoi_viec_" + qid + "_lan", 0))
+	g.flags["hoi_viec_" + qid] = g.day
+	g.flags["hoi_viec_" + qid + "_lan"] = lan + 1
+	var t: String = str(ds[lan % ds.size()]) if ds.size() > 0 else "Chưa cần người cháu ạ."
+	_say(str(q.get("chu", "Chủ quán")), t, xong if xong.is_valid() else _noop, "")
 
 
 func _xong_chu_photo() -> void:
@@ -3262,6 +3333,9 @@ func _make_cu_dan(pos: Vector3, c: Dictionary) -> StaticBody3D:
 	cs.position = Vector3(0, 0.8, 0)
 	b.add_child(cs)
 	b.set_meta("cu_dan", str(c["id"]))
+	for e in GameState.viec_db.get("chi_duong", []):
+		if str(e["cu_dan"]) == str(c["id"]):
+			_gan_cham_than(b, Vector3(0, 2.1, 0)).visible = _can_chi_duong(str(c["id"])) != ""
 	b.set_meta("npc_name", str(c["ten"]))
 	b.set_meta("npc_role", str(c["nghe"]))
 	_mark(b, "npc", "Nói chuyện với %s (%s)" % [str(c["ten"]), str(c["nghe"])])
@@ -4068,10 +4142,14 @@ func _do_site_dig() -> void:
 func _play_live(res: Dictionary, done: Callable) -> void:
 	var g = GameState
 	var info: Dictionary = {"viewers": int(res.get("viewers", 0)), "day": g.day, "chat_good": g.data.get("chat_good", []), "chat_bad": g.data.get("chat_bad", []), "popups": []}
+	if g.day <= 2:
+		# kênh mới tinh: 0-1 người xem, ai vào cũng chê
+		info["chat_good"] = []
+		info["chat_bad"] = g.viec_db.get("chat_che", [])
 	var pops: Array = []
 	if bool(res.get("first_donate", false)):
 		g.flags["first_donate_shown"] = true
-		pops.append({"t": 5.0, "text": "💛 Donate đầu tiên của kênh nè, cố gắng bạn nhé, đừng bỏ cuộc"})
+		pops.append({"t": 5.0, "text": "💛 Donate %s: \"Donate đầu tiên của kênh nè, cố gắng bạn nhé, đừng bỏ cuộc\"" % g.fmt_money(int(res.get("donate", 10000)))})
 	elif int(res.get("rally", 0)) > 0:
 		pops.append({"t": 3.0, "text": "💛 Người donate đầu tiên: \"Anh em ơi, ủng hộ streamer thật của chúng ta đi!\""})
 		pops.append({"t": 6.0, "text": "Donate dồn dập: +%s" % g.fmt_money(int(res["rally"]))})
@@ -4916,7 +4994,7 @@ func _on_interact(t: Node) -> void:
 		"door_exit":
 			hud.transition(_exit_room)
 		"desk":
-			_menu_desk()
+			_mo_may_tinh()
 		"bed":
 			_menu_bed()
 		"wife":
@@ -4963,6 +5041,12 @@ func _on_interact(t: Node) -> void:
 			_ngo_bui_cay2()
 		"photo_chu":
 			_noi_chu_photo()
+		"kho_dong", "kho_ke", "kho_quay":
+			if viec_kho != null:
+				viec_kho.tuong_tac(t)
+		"photo_tram":
+			if viec_tram != null:
+				viec_tram.tuong_tac(t)
 		"jewelry_shop":
 			_menu_jewelry("")
 		"site_gate":
@@ -4997,6 +5081,153 @@ func _do_rent() -> void:
 	hud.toast(str(r["text"]), 3.0)
 	if bool(r["ok"]):
 		_go_room(true)
+
+
+# ====================================================================== máy tính ở nhà + việc làm
+
+func _mo_may_tinh() -> void:
+	if not GameState.can_stream():
+		_show_result("Máy hỏng", "Máy tính đã hỏng hẳn, không bật được. Hãy mang ra cửa hàng đồ máy tính sửa.", [])
+		return
+	game_live = false
+	hud.set_prompt("")
+	may_tinh.mo()
+
+
+func _dong_may_tinh() -> void:
+	game_live = true
+	_cap_nhat_muc_tieu_viec()
+
+
+## Bấm Ops (phần mềm livestream). Kênh mới tinh ngày 1-2: chỉ lên sóng giờ vàng 20:00 - 23:30, ngoài giờ tự nói.
+func _bam_ops() -> void:
+	var g = GameState
+	if g.day <= 2:
+		var key: String = ""
+		if g.minutes < float(g.PEAK_START):
+			key = "stream_som"
+		elif g.minutes >= float(23 * 60 + 30):
+			key = "stream_khuya"
+		if key != "":
+			var ds: Array = g.viec_db.get(key, [])
+			_say("Tôi (nghĩ thầm)", str(ds.pick_random()) if ds.size() > 0 else "Giờ này chưa ai xem đâu.", _noop, "")
+			return
+	_menu_desk()
+
+
+func _da_nhan_viec(info: Dictionary) -> void:
+	var g = GameState
+	var hom_nay: bool = int(g.viec()["bat_dau_ngay"]) == g.day
+	hud.toast("Đã nhận việc: %s. %s" % [str(info["ten"]), ("Đến %s trước %s." % [_thuong_dau(str(info["ten_quan"])), g.clock_of(int(info["co_mat"][1]))]) if hom_nay
+		else ("Sáng mai có mặt %s – %s." % [g.clock_of(int(info["co_mat"][0])), g.clock_of(int(info["co_mat"][1]))])], 4.5)
+
+
+## Mục tiêu trên màn hình cho việc đã nhận (chỉ ghi đè / xoá mục tiêu do chính hệ thống việc làm đặt).
+func _cap_nhat_muc_tieu_viec() -> void:
+	var g = GameState
+	var tt: String = g.viec_trang_thai()
+	if tt == "dang_lam":
+		return
+	var m: Dictionary = g.viec_dang()
+	var txt: String = ""
+	if tt == "hom_nay":
+		txt = "Đến %s trước %s, gặp %s" % [_thuong_dau(str(m["ten_quan"])), g.clock_of(int(m["co_mat"][1])), _thuong_dau(str(m["chu"]))]
+	elif tt == "cho":
+		txt = "Ngày %d, %s – %s: có mặt ở %s" % [int(g.viec()["bat_dau_ngay"]), g.clock_of(int(m["co_mat"][0])), g.clock_of(int(m["co_mat"][1])), _thuong_dau(str(m["ten_quan"]))]
+	if txt == _muc_tieu_viec:
+		return
+	if txt != "" or hud.objective_label.text == "► " + _muc_tieu_viec:
+		hud.set_objective(txt)
+	_muc_tieu_viec = txt
+
+
+## "Quán photocopy..." -> "quán photocopy..." (giữa câu), giữ nguyên tên riêng phía sau.
+func _thuong_dau(t: String) -> String:
+	return t.substr(0, 1).to_lower() + t.substr(1)
+
+
+## Mỗi nửa giây khi đang chơi: dời lịch việc nếu lỡ giờ, bật / tắt dấu ! trên máy tính và người chỉ đường, mục tiêu.
+func _viec_tick(delta: float) -> void:
+	_viec_t += delta
+	if _viec_t < 0.5:
+		return
+	_viec_t = 0.0
+	var g = GameState
+	if g.viec_kiem_tra_tre():
+		var m: Dictionary = g.viec_dang()
+		hud.toast("Đã quá %s mà chưa đến %s. Việc dời sang sáng mai." % [g.clock_of(int(m["co_mat"][1])), _thuong_dau(str(m["ten_quan"]))], 4.5)
+	var co_tin: bool = g.viec_co_tin_moi()
+	for d in ban_may_tinh:
+		if is_instance_valid(d) and d.has_meta("cham_than"):
+			(d.get_meta("cham_than") as Node3D).visible = co_tin
+	for n in street_items.get_children():
+		if n.has_meta("cham_than") and n.has_meta("cu_dan"):
+			(n.get_meta("cham_than") as Node3D).visible = _can_chi_duong(str(n.get_meta("cu_dan"))) != ""
+	if viec_kho != null:
+		viec_kho.tick_nua_giay()
+	if viec_tram != null:
+		viec_tram.tick_nua_giay()
+	_cap_nhat_muc_tieu_viec()
+
+
+## Dấu ! vàng nhấp nhô phía trên một vật / người (ẩn sẵn, bật bằng .visible).
+func _gan_cham_than(n: Node3D, off: Vector3) -> Label3D:
+	var l: Label3D = Label3D.new()
+	l.text = "!"
+	l.font = Settings.font(800)
+	l.font_size = 120
+	l.pixel_size = 0.0024
+	l.modulate = Color(1.0, 0.8, 0.12)
+	l.outline_size = 22
+	l.outline_modulate = Color(0.22, 0.12, 0.0)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = false
+	l.position = off
+	l.visible = false
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(l)
+	n.set_meta("cham_than", l)
+	var tw: Tween = l.create_tween().set_loops()
+	tw.tween_property(l, "position:y", off.y + 0.08, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(l, "position:y", off.y, 0.6).set_trans(Tween.TRANS_SINE)
+	return l
+
+
+## Người chỉ đường (data/viec_lam.json "chi_duong"): từ ngày 2 có dấu ! cho tới khi nói chuyện, tối đa đến ngày 4.
+## Trả về câu chỉ đường, "" nếu không.
+func _can_chi_duong(id: String) -> String:
+	var g = GameState
+	if g.day < 2 or g.day > 4 or g.flags.has("chi_duong_" + id):
+		return ""
+	for e in g.viec_db.get("chi_duong", []):
+		if str(e["cu_dan"]) == id:
+			return str(e["cau"])
+	return ""
+
+
+## Bắt đầu làm việc đã nhận (nói chuyện với chủ quán đúng khung giờ).
+var viec_kho = null   # scripts/viec_kho_photo.gd (việc bưng bê, sắp kho ở quán photo)
+var viec_tram = null  # scripts/viec_tram_photo.gd (scan hồ sơ, dán banner, cắt giấy ở quán photo)
+
+
+func _bat_dau_viec(m: Dictionary) -> void:
+	match str(m["id"]):
+		"photo_kho":
+			if viec_kho == null:
+				viec_kho = preload("res://scripts/viec_kho_photo.gd").new()
+				add_child(viec_kho)
+			GameState.viec_bat_dau()
+			_muc_tieu_viec = ""
+			viec_kho.bat_dau(self, m)
+		"photo_scan", "photo_banner", "photo_cat":
+			if viec_tram == null:
+				viec_tram = preload("res://scripts/viec_tram_photo.gd").new()
+				add_child(viec_tram)
+			GameState.viec_bat_dau()
+			_muc_tieu_viec = ""
+			viec_tram.bat_dau(self, m)
+		_:
+			_say("Anh Thắng", "Việc này anh chưa chuẩn bị xong, mai em quay lại nhé.", _xong_chu_photo, "")
 
 
 func _menu_desk() -> void:
@@ -5184,6 +5415,7 @@ func _menu_shop(note: String) -> void:
 		{"label": "Xem dàn máy tính", "cb": _menu_shop_pc},
 		{"label": "Xem đồ stream (mic, webcam, đèn, phông xanh, game)", "cb": _menu_shop_gear},
 		{"label": "Sửa máy (800k, độ bền +40)", "disabled": g.money < 800000 or g.pc_dur >= 100.0, "cb": _shop_repair},
+		{"label": "Hỏi xem cửa hàng có cần thợ không", "cb": func(): _hoi_viec("linh_kien")},
 		{"label": "Rời đi", "cb": _noop}])
 
 
@@ -5241,6 +5473,7 @@ func _menu_food() -> void:
 		opts.append({"label": "Mua %s (%s)" % [g.item_name(id).to_lower(), g.fmt_money(price)], "disabled": g.money < price, "cb": func(): _food_buy(id)})
 	opts.insert(0, {"label": "Ăn suất cơm bình dân tại quán (35k)", "disabled": g.money < 35000, "cb": func(): _do_eat("com_suat", "Quán cơm")})
 	opts.append({"label": "Rủ vợ đi ăn (600k, tăng tình cảm)", "disabled": g.money < 600000, "cb": func(): _do_eat("date", "Quán cơm")})
+	opts.append({"label": "Hỏi xem quán có cần người làm không", "cb": func(): _hoi_viec("com")})
 	opts.append({"label": "Rời đi", "cb": _noop})
 	hud.show_menu("Quán cơm", "Cơm bình dân ăn tại chỗ, hoặc mua mang về (vào túi đồ, chọn trên thanh nhanh 1-5 rồi bấm F để ăn uống). Bạn có %s." % g.fmt_money(g.money), opts)
 
@@ -5256,6 +5489,7 @@ func _menu_pho() -> void:
 		{"label": "Ăn bát phở tái (45k)", "disabled": g.money < 45000, "cb": func(): _do_eat("pho_tai", "Quán phở")},
 		{"label": "Ăn bát phở đặc biệt, thêm quẩy (70k)", "disabled": g.money < 70000, "cb": func(): _do_eat("pho_db", "Quán phở")},
 		{"label": "Rủ vợ đi ăn phở (140k, tăng tình cảm)", "disabled": g.money < 140000, "cb": func(): _do_eat("pho_vo", "Quán phở")},
+		{"label": "Hỏi xem quán có cần người làm không", "cb": func(): _hoi_viec("pho")},
 		{"label": "Rời đi", "cb": _noop},
 	]
 	hud.show_menu("Quán phở", "Phở bò gia truyền, nồi nước dùng ninh xương từ 3 giờ sáng. Bạn có %s." % g.fmt_money(g.money), opts)
@@ -5294,7 +5528,13 @@ func _talk_npc(t: Node) -> void:
 	var who: String = "%s (%s)" % [str(t.get_meta("npc_name", "Người qua đường")), str(t.get_meta("npc_role", ""))]
 	var text: String = ""
 	var id: String = str(t.get_meta("cu_dan", ""))
-	if id != "" and _cu_dan_by_id.has(id):
+	var chi: String = _can_chi_duong(id) if id != "" else ""
+	if chi != "":
+		text = chi
+		g.flags["chi_duong_" + id] = g.day
+		if t.has_meta("cham_than"):
+			(t.get_meta("cham_than") as Node3D).visible = false
+	elif id != "" and _cu_dan_by_id.has(id):
 		text = _cau_cu_dan(_cu_dan_by_id[id], bool(t.get_meta("in_group", false)))
 	else:
 		var lines: Dictionary = g.data.get("npc_lines", {})
@@ -5370,6 +5610,7 @@ func _menu_jewelry(note: String) -> void:
 	hud.show_menu("Tiệm vàng bạc", body, [
 		{"label": "Bán trang sức", "disabled": _owned_of_type("jewelry").is_empty(), "cb": _menu_jewelry_sell},
 		{"label": "Mua trang sức (để tặng vợ)", "cb": _menu_jewelry_buy},
+		{"label": "Hỏi xem tiệm có cần người làm không", "cb": func(): _hoi_viec("vang")},
 		{"label": "Rời đi", "cb": _noop}])
 
 
@@ -5524,6 +5765,7 @@ func _menu_casino() -> void:
 	opts.append({"label": "All-in (tất cả tiền đang có)", "disabled": g.money <= 0, "cb": func(): _menu_color(GameState.money)})
 	opts.append({"label": "Nhận việc chạy hàng lạ (+1,5–3tr, rủi ro bị đánh)", "cb": _do_gray})
 	opts.append({"label": "Vay nóng 10tr (nợ tăng thêm 13tr, nguy hiểm tăng)", "cb": _do_loan})
+	opts.append({"label": "Hỏi xem có cần người trông bàn không", "cb": func(): _hoi_viec("bida")})
 	opts.append({"label": "Rời đi", "cb": _noop})
 	hud.show_menu("Chỗ đỏ đen", body, opts)
 

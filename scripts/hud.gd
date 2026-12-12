@@ -614,7 +614,7 @@ func _live_viewers_tick() -> void:
 	var v: int = int(live_info.get("viewers", 0))
 	var shown: int = 0
 	if int(live_info.get("day", 3)) <= 2:
-		shown = randi_range(1, 5)
+		shown = v if randf() < 0.8 else 0      # kênh mới: 0-1 người, vào rồi lại thoát
 	else:
 		shown = maxi(0, int(float(v) * randf_range(0.65, 1.15)))
 	live_viewers.text = "  👁 %d người đang xem" % shown
@@ -638,7 +638,7 @@ func _live_process(delta: float) -> void:
 		live_next_view = live_t + 0.6
 		_live_viewers_tick()
 	var v: int = int(live_info.get("viewers", 0))
-	if live_t >= live_next_chat and (v >= 3 or randf() < 0.3):
+	if live_t >= live_next_chat and v > 0 and (v >= 3 or randf() < 0.3):
 		live_next_chat = live_t + randf_range(0.7, 1.8)
 		var good: Array = live_info.get("chat_good", [])
 		var bad: Array = live_info.get("chat_bad", [])

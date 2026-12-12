@@ -423,7 +423,10 @@ func _physics_process(delta: float) -> void:
 	cam.position.y = _cam_y + _step_off
 	cam.position.z = lerpf(cam.position.z, -0.28 if dig_time >= 0.0 else 0.0, minf(1.0, delta * 8.0))  # chồm về phía trước
 	var d: Vector3 = (transform.basis * Vector3(dir_in.x, 0.0, dir_in.y)).normalized()
-	var spd: float = SPRINT if sprint else SPEED
+	if be_cam_chay:
+		sprint = false
+	dang_chay = sprint and dir_in.length() > 0.1
+	var spd: float = (SPRINT if sprint else SPEED) * be_he_so
 	if crouching:
 		spd = 1.8
 	var want: Vector3 = d * spd
@@ -478,6 +481,13 @@ var use_kind: String = ""       # "eat" / "drink"
 var _w_hold: float = 0.0
 var _w_doc: float = 0.0
 var _w_use: float = 0.0
+## Bê vác đồ (việc ở quán photo): "om" hai tay ôm thùng trước bụng, "tay" một tay cầm, "vai" vác trên vai phải.
+var be_node: Node3D = null
+var be_kieu: String = ""
+var be_he_so: float = 1.0        # nhân tốc độ đi khi đang bê
+var be_cam_chay: bool = false    # đồ nặng / cồng kềnh: không chạy được
+var dang_chay: bool = false      # đang giữ Shift chạy (để việc bê đồ dễ vỡ kiểm tra)
+var _w_be: float = 0.0
 
 # món -> [model, tỉ lệ, tư thế tay, xoay thêm]
 const HOLD_MODELS: Dictionary = {
@@ -507,6 +517,40 @@ func play_use(kind: String, seconds: float = 1.6) -> void:
 	use_len = seconds
 	use_time = 0.0
 	watch_raised = false
+
+
+## Bắt đầu bê `node` (đồ dựng sẵn, gốc ở tâm món đồ). kieu: "om" / "tay" / "vai". he_so: nhân tốc độ đi.
+func be(node: Node3D, kieu: String, he_so: float = 1.0, cam_chay: bool = false) -> void:
+	be_tha()
+	be_node = node
+	be_kieu = kieu
+	be_he_so = he_so
+	be_cam_chay = cam_chay
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if kieu == "tay":
+		(arm_r.get_node("mirror/grip") as Node3D).add_child(node)
+		node.position = Vector3(0.0, 0.0, -0.02)
+		node.rotation = Vector3(0, 0, PI / 2.0)
+	else:
+		viewmodel.add_child(node)
+		if kieu == "vai":
+			# trục dài (X của món đồ) chạy từ vai phải ra phía trước, đầu trước chúc xuống nhẹ
+			node.position = Vector3(0.36, -0.24, -0.2)
+			node.rotation = Vector3(0.0, PI / 2.0 + 0.1, -0.22)
+		else:
+			node.position = Vector3(0.0, -0.44, -0.5)
+			node.rotation = Vector3(0.0, 0.0, 0.0)
+
+
+## Bỏ đồ đang bê (đặt xuống / giao xong). Trả lại tốc độ thường.
+func be_tha() -> void:
+	if be_node != null:
+		be_node.queue_free()
+	be_node = null
+	be_kieu = ""
+	be_he_so = 1.0
+	be_cam_chay = false
 
 
 ## Cầm món `id` ở tay phải ("" = tay không).
@@ -955,7 +999,8 @@ func _update_arms(delta: float) -> void:
 	_w_watch = lerpf(_w_watch, 1.0 if watch_raised else 0.0, k)
 	_w_dig = lerpf(_w_dig, 1.0 if dig_time >= 0.0 else 0.0, k2)
 	_w_doc = lerpf(_w_doc, 1.0 if doc_kind != "" else 0.0, k2)
-	_w_hold = lerpf(_w_hold, 1.0 if (held_id != "" and doc_kind == "") else 0.0, k2)
+	_w_hold = lerpf(_w_hold, 1.0 if ((held_id != "" or be_kieu == "tay") and doc_kind == "") else 0.0, k2)
+	_w_be = lerpf(_w_be, 1.0 if (be_kieu == "om" or be_kieu == "vai") else 0.0, k2)
 	var use_w: float = 0.0
 	if use_time >= 0.0:
 		use_w = clampf(use_time / 0.35, 0.0, 1.0) * clampf((use_len - use_time) / 0.35, 0.0, 1.0)
@@ -970,6 +1015,9 @@ func _update_arms(delta: float) -> void:
 		pose_l = "cao"
 	elif doc_kind != "":
 		pose_r = "kep"
+	elif be_kieu != "":
+		pose_r = "nam"
+		pose_l = "nam" if be_kieu == "om" else "tha_long"
 	elif held_id != "":
 		pose_r = str(HOLD_MODELS.get(held_id, ["", 1.0, "kep"])[2])
 	if watch_raised and dig_time < 0.0 and doc_kind == "":
@@ -992,6 +1040,18 @@ func _update_arms(delta: float) -> void:
 				var mrot: Vector3 = MOUTH_ROT + (Vector3(0.6, 0, 0) if use_kind == "drink" else Vector3.ZERO)
 				pos = pos.lerp(MOUTH_POS + Vector3(0, chew, 0), _w_use)
 				rot = rot.lerp(mrot, _w_use)
+		# bê đồ: ôm thùng hai tay hai bên / tay phải đỡ cuộn banner trên vai
+		if _w_be > 0.001:
+			var bp: Vector3
+			var br: Vector3
+			if be_kieu == "vai":
+				bp = Vector3(0.3, -0.3, -0.44) if side > 0.0 else pos
+				br = Vector3(0.9, 0.2, -1.3) if side > 0.0 else rot
+			else:
+				bp = Vector3(0.235 * side, -0.4, -0.46) + bob * 0.6
+				br = Vector3(0.3, 0.1 * side, -1.5 * side)
+			pos = pos.lerp(bp + Vector3(0, breathe, 0), _w_be)
+			rot = rot.lerp(br, _w_be)
 		# tay phải kẹp mép giấy tờ ở góc dưới phải (tay trái để tự do)
 		if side > 0.0 and _w_doc > 0.001:
 			var hd: Array = _doc_hand(RDOC_POS + bob, Basis.from_euler(RDOC_ROT))
@@ -1202,8 +1262,8 @@ func _cap_nhat_than(hs: float) -> void:
 ## Tay góc nhìn thứ nhất chỉ hiện khi đang làm gì đó bằng tay; lúc thường người chơi chỉ thấy thân thật
 ## (tay buông hai bên, vung theo bước chân). Tay nào được dùng thì đưa từ dưới lên, tay thật bên đó thu lại.
 func _tay_hien(delta: float) -> void:
-	var can_r: bool = held_id != "" or doc_kind != "" or pick_time >= 0.0 or use_time >= 0.0 or dig_time >= 0.0
-	var can_l: bool = watch_raised or dig_time >= 0.0
+	var can_r: bool = held_id != "" or doc_kind != "" or pick_time >= 0.0 or use_time >= 0.0 or dig_time >= 0.0 or be_kieu != ""
+	var can_l: bool = watch_raised or dig_time >= 0.0 or be_kieu == "om"
 	if than == null:
 		can_r = true
 		can_l = true

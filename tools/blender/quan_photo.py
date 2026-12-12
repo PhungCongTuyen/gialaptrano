@@ -59,6 +59,10 @@ M.update({
     "La": mat("La", (0.16, 0.38, 0.14), 0.7),
     "ChauDat": mat("ChauDat", (0.55, 0.28, 0.16), 0.8),
     "DayDien": mat("DayDien", (0.03, 0.03, 0.03), 0.6),
+    "NhanCam": mat("NhanCam", (0.95, 0.45, 0.08), 0.6),
+    "NhanXanh": mat("NhanXanh", (0.08, 0.25, 0.65), 0.6),
+    "Carton": mat("Carton", (0.55, 0.4, 0.24), 0.9),
+    "GoPallet": mat("GoPallet", (0.62, 0.5, 0.33), 0.85),
 })
 
 W = 4.4
@@ -137,6 +141,76 @@ def may_photo(p, x, y, quay=1):
             cyl(p.bm("NhuaDen"), (x + dx, y + dy, 0.03), 0.03, 0.05, seg=8, rot=(math.pi / 2, 0, 0))
 
 
+# Kho sau rèm (việc "bưng bê, sắp kho", scripts/viec_kho_photo.gd): phòng 3,9 x 4,8 m, sàn xi măng, đèn tuýp,
+# 4 kệ sắt dọc hai tường (giấy, mực in | ghim, băng dính) + giá dựng cuộn banner ở tường cuối; mỗi kệ một biển màu.
+# Toạ độ kệ phải khớp KE_KHO trong scripts/town.gd (va chạm + chỗ xếp hàng).
+KH0, KH1 = IN + 0.1, 12.55
+KE = [  # (id, x0, x1, y0, y1, mau bien)
+    ("giay", -XI + 0.03, -XI + 0.55, 8.0, 9.8, "NhanXanh"),
+    ("muc", -XI + 0.03, -XI + 0.55, 10.2, 12.0, "NhuaDen"),
+    ("ghim", XI - 0.55, XI - 0.03, 8.0, 9.8, "GiayVang"),
+    ("bang_dinh", XI - 0.55, XI - 0.03, 10.2, 12.0, "NhanCam"),
+]
+KE_BANNER = ("banner", -0.9, 0.9, 11.95, 12.5, "GiayLa")
+TANG_KE = (0.1, 0.55, 1.0, 1.45, 1.9)
+
+
+def ke_sat(p, x0, x1, y0, y1, mau):
+    ks = p.bm("SatXam", bevel=0.003)
+    for xx in (x0 + 0.02, x1 - 0.02):
+        for yy in (y0 + 0.02, y1 - 0.02):
+            box(ks, (xx, yy, 1.0), (0.035, 0.035, 2.0))
+    for zz in TANG_KE:
+        box(ks, ((x0 + x1) / 2, (y0 + y1) / 2, zz), (x1 - x0, y1 - y0, 0.02))
+    # biển màu trên đỉnh kệ, quay ra lối đi (chữ do Godot dán lên)
+    phai = x0 > 0
+    xb = x0 - 0.012 if phai else x1 + 0.012
+    box(p.bm(mau, bevel=0.004), (xb, (y0 + y1) / 2, 2.08), (0.02, 0.9, 0.22))
+
+
+def kho(p):
+    xm = p.bm("XiMang")
+    quad_uv(xm, [(-XI, KH0 - 0.1, 0.05), (XI, KH0 - 0.1, 0.05), (XI, KH1, 0.05), (-XI, KH1, 0.05)],
+            ((0, 0), (2 * XI / 1.2, 0), (2 * XI / 1.2, (KH1 - KH0) / 1.2), (0, (KH1 - KH0) / 1.2)))
+    box(p.bm("TranTrang"), (0, (KH0 + KH1) / 2, ZT + 0.04), (2 * XI, KH1 - KH0 + 0.1, 0.08))
+    vk = p.bm("VuaKem")
+    box(vk, (-XI + 0.03, (KH0 + KH1) / 2, ZT / 2), (0.06, KH1 - KH0, ZT))
+    box(vk, (XI - 0.03, (KH0 + KH1) / 2, ZT / 2), (0.06, KH1 - KH0, ZT))
+    box(vk, (0, KH1 + 0.03, ZT / 2), (2 * XI, 0.06, ZT))
+    box(p.bm("NhuaTrang", bevel=0.003), (0, (KH0 + KH1) / 2, ZT - 0.03), (0.1, 1.26, 0.05))
+    cyl(p.bm("DenTuyp"), (0, (KH0 + KH1) / 2, ZT - 0.07), 0.016, 1.2, seg=10)
+    for (_id, x0, x1, y0, y1, mau) in KE:
+        ke_sat(p, x0, x1, y0, y1, mau)
+    # giá dựng cuộn banner: khung sắt thấp, thanh ngăn đứng
+    _id, x0, x1, y0, y1, mau = KE_BANNER
+    ks = p.bm("SatDen", bevel=0.003)
+    for zz in (0.12, 0.75):
+        box(ks, ((x0 + x1) / 2, y0 + 0.03, zz), (x1 - x0, 0.03, 0.03))
+        box(ks, ((x0 + x1) / 2, y1 - 0.03, zz), (x1 - x0, 0.03, 0.03))
+    for k in range(7):
+        xx = x0 + (x1 - x0) * k / 6
+        box(ks, (xx, (y0 + y1) / 2, 0.4), (0.03, y1 - y0, 0.8) if k in (0, 6) else (0.02, y1 - y0, 0.03))
+        box(ks, (xx, y0 + 0.03, 0.4), (0.03, 0.03, 0.8))
+    box(p.bm(mau, bevel=0.004), ((x0 + x1) / 2, y0 - 0.01, 1.3), (0.9, 0.02, 0.22))
+    # góc cạnh cửa: pallet gỗ + mấy thùng carton cũ, xe đẩy hàng
+    gp = p.bm("GoPallet")
+    for k in range(3):
+        box(gp, (-1.25, KH0 + 0.35 + k * 0.25, 0.1), (0.8, 0.09, 0.025))
+    for k in range(3):
+        box(gp, (-1.25 + (k - 1) * 0.35, KH0 + 0.6, 0.06), (0.08, 0.8, 0.07))
+    ct = p.bm("Carton", bevel=0.004)
+    box(ct, (-1.4, KH0 + 0.45, 0.3), (0.45, 0.32, 0.36), rot=(0, 0, 0.08))
+    box(ct, (-1.05, KH0 + 0.5, 0.3), (0.4, 0.3, 0.36), rot=(0, 0, -0.05))
+    box(ct, (-1.25, KH0 + 0.48, 0.64), (0.42, 0.3, 0.3), rot=(0, 0, 0.15))
+    sx = p.bm("SatXam")
+    box(sx, (1.15, KH0 + 0.35, 0.03), (0.42, 0.32, 0.02))
+    tb(sx, [(1.0, KH0 + 0.52, 0.03), (1.0, KH0 + 0.55, 1.1)], 0.012, seg=6)
+    tb(sx, [(1.3, KH0 + 0.52, 0.03), (1.3, KH0 + 0.55, 1.1)], 0.012, seg=6)
+    tb(sx, [(1.0, KH0 + 0.55, 1.1), (1.3, KH0 + 0.55, 1.1)], 0.012, seg=6)
+    for sxx in (0.97, 1.33):
+        cyl(p.bm("NhuaDen"), (sxx, KH0 + 0.55, 0.08), 0.07, 0.04, seg=14, rot=(0, math.pi / 2, 0))
+
+
 def quan_photo():
     p = Prop("quan_photo")
     xm = p.bm("XiMang")
@@ -177,7 +251,7 @@ def quan_photo():
     box(tt, ((-XI - 0.3) / 2, IN + 0.05, ZT / 2), (XI - 0.3, 0.1, ZT))          # tường sau, trái lối rèm
     box(tt, ((0.7 + XI) / 2, IN + 0.05, ZT / 2), (XI - 0.7, 0.1, ZT))
     box(tt, (0.2, IN + 0.05, 2.65 + (ZT - 2.65) / 2), (1.0, 0.1, ZT - 2.65))
-    quad_uv(p.bm("NenToi"), [(-0.3, IN + 0.4, 0.0), (0.7, IN + 0.4, 0.0), (0.7, IN + 0.4, 2.65), (-0.3, IN + 0.4, 2.65)])
+    kho(p)                                                                        # kho phía sau rèm
     # rèm vải che lối ra sau (nếp sóng)
     rm = p.bm("Rem", ang=60)
     cols = 12

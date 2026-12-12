@@ -932,9 +932,12 @@ func _quan_photo_model(root: Node3D, path: String, cx: float, hw: float, D: floa
 	# [x0, x1, y0, y1, z0, z1] theo toạ độ Blender của model
 	var khoi: Array = [
 		[-hw / 2.0, hw / 2.0, 0.0, 12.8, ZT, 11.05],             # các tầng trên
-		[-hw / 2.0, hw / 2.0, IN, 12.8, 0.0, ZT],                # phía sau tường sau quán
-		[-hw / 2.0, -XI + 0.06, -0.1, IN, 0.0, ZT],              # tường + trụ trái
-		[XI - 0.06, hw / 2.0, -0.1, IN, 0.0, ZT],                # tường + trụ phải
+		[-hw / 2.0, -0.3, IN, IN + 0.1, 0.0, ZT],                # tường sau quán, trái lối rèm
+		[0.7, hw / 2.0, IN, IN + 0.1, 0.0, ZT],                  # tường sau quán, phải lối rèm
+		[-0.3, 0.7, IN, IN + 0.1, 2.65, ZT],                     # lanh tô trên lối rèm
+		[-hw / 2.0, hw / 2.0, KHO_CUOI, 12.8, 0.0, ZT],          # tường cuối kho
+		[-hw / 2.0, -XI + 0.06, -0.1, KHO_CUOI, 0.0, ZT],        # tường + trụ trái (cả kho)
+		[XI - 0.06, hw / 2.0, -0.1, KHO_CUOI, 0.0, ZT],          # tường + trụ phải (cả kho)
 		[-XI + 0.06, -0.6, 2.025, 2.575, 0.0, 1.0],              # quầy kính
 		[XI - 0.69, XI - 0.03, 1.29, 1.91, 0.0, 1.36],           # máy photo 1
 		[XI - 0.69, XI - 0.03, 2.69, 3.31, 0.0, 1.36],           # máy photo 2
@@ -942,6 +945,12 @@ func _quan_photo_model(root: Node3D, path: String, cx: float, hw: float, D: floa
 		[0.88, XI - 0.03, 7.13, 7.57, 0.0, 2.0],                 # kệ giấy
 		[-XI, -XI + 0.66, 3.75, 5.05, 0.0, 1.2],                 # bàn in ảnh thẻ
 	]
+	# kho sau rèm (tools/blender/quan_photo.py kho()): kệ sắt + giá banner
+	var ke: Array = ke_kho(XI)
+	for k in ke:
+		khoi.append([float(k["x0"]), float(k["x1"]), float(k["y0"]), float(k["y1"]), 0.0, 2.0 if str(k["id"]) != "banner" else 0.85])
+	khoi.append([-1.7, -0.8, IN + 0.15, IN + 0.95, 0.0, 0.8])     # pallet + thùng carton cũ cạnh cửa
+	khoi.append([0.92, 1.38, IN + 0.15, IN + 0.65, 0.0, 1.1])     # xe đẩy hàng
 	for k in khoi:
 		_hop_va_cham(root, cx, f, k)
 	# cửa cuốn khi đóng: thân va chạm bật / tắt theo giờ
@@ -957,8 +966,31 @@ func _quan_photo_model(root: Node3D, path: String, cx: float, hw: float, D: floa
 		den.shadow_enabled = false
 		n.add_child(den)
 		dens.append(den)
+	# đèn tuýp trong kho
+	var den_kho: OmniLight3D = OmniLight3D.new()
+	den_kho.position = Vector3(0, ZT - 0.25, -(IN + KHO_CUOI) / 2.0)
+	den_kho.light_color = Color(0.93, 0.97, 1.0)
+	den_kho.light_energy = 0.7
+	den_kho.omni_range = 4.5
+	den_kho.shadow_enabled = false
+	n.add_child(den_kho)
+	dens.append(den_kho)
 	return {"root": root, "node": n, "door_local": Vector3(cx, 1.2, f + 0.15), "width": 1.4,
-		"chu": Vector3(cx - 1.2, 0.0, f - 2.95), "cua_cuon": cua, "den": dens, "local": Vector3(cx, 0, f), "rong": hw}
+		"chu": Vector3(cx - 1.2, 0.0, f - 2.95), "cua_cuon": cua, "den": dens, "local": Vector3(cx, 0, f), "rong": hw,
+		"ke": ke, "cx": cx, "f": f}
+
+
+## Kệ trong kho quán photo, toạ độ Blender của model (x ngang, y sâu tính từ mặt tiền, z cao). Khớp KE trong
+## tools/blender/quan_photo.py. tang: độ cao các đợt kệ (mặt trên).
+const KHO_CUOI: float = 12.55
+static func ke_kho(xi: float) -> Array:
+	return [
+		{"id": "giay", "ten": "GIẤY", "x0": -xi + 0.03, "x1": -xi + 0.55, "y0": 8.0, "y1": 9.8, "mau": Color(0.1, 0.3, 0.7), "chu_mau": Color.WHITE},
+		{"id": "muc", "ten": "MỰC IN", "x0": -xi + 0.03, "x1": -xi + 0.55, "y0": 10.2, "y1": 12.0, "mau": Color(0.04, 0.04, 0.05), "chu_mau": Color.WHITE},
+		{"id": "ghim", "ten": "GHIM", "x0": xi - 0.55, "x1": xi - 0.03, "y0": 8.0, "y1": 9.8, "mau": Color(0.9, 0.72, 0.15), "chu_mau": Color(0.15, 0.1, 0.0)},
+		{"id": "bang_dinh", "ten": "BĂNG DÍNH", "x0": xi - 0.55, "x1": xi - 0.03, "y0": 10.2, "y1": 12.0, "mau": Color(0.95, 0.45, 0.08), "chu_mau": Color.WHITE},
+		{"id": "banner", "ten": "BANNER", "x0": -0.9, "x1": 0.9, "y0": 11.95, "y1": 12.5, "mau": Color(0.2, 0.55, 0.25), "chu_mau": Color.WHITE},
+	]
 
 
 func _hop_va_cham(root: Node3D, cx: float, f: float, k: Array) -> StaticBody3D:

@@ -1,0 +1,100 @@
+{
+ "_ghi_chu": "Việc làm ở các quán (app Việc Quanh Đây trên máy tính). Mỗi quán 4 việc, thứ tự xáo riêng cho từng lượt chơi (GameState.viec). co_mat: khung giờ phải có mặt ở quán [phút từ 0h]; ket_thuc: giờ xong việc dài (bưng bê); gio_lam: số phút làm việc ngắn; san_sang: đã có minigame chưa (chưa có thì không đưa lên app).",
+ "quan": [
+  {
+   "id": "photo",
+   "ten": "Quán photocopy anh Thắng",
+   "chu": "Anh Thắng",
+   "vi_tri": "Dãy A, cạnh nhà mình",
+   "tu_choi": [
+    "Anh có thằng em họ phụ rồi em ạ. Có gì cần người anh đăng lên mạng, em chịu khó để ý nhé.",
+    "Hôm nay thì chưa em ơi. Anh đang tính đăng tin tuyển người làm thời vụ, vài hôm nữa em xem trên mạng."
+   ],
+   "viec": [
+    {
+     "id": "photo_kho",
+     "ten": "Bưng bê, sắp kho",
+     "mo_ta": "Xe hàng về đầu giờ sáng: bê từng thùng giấy, mực in, ghim, băng dính, banner từ vỉa hè vào kho, xếp lên đúng kệ đến khi đầy. Thùng nặng, xếp xong là về.",
+     "co_mat": [450, 510],
+     "ket_thuc": 1020,
+     "thuong": [1000000, 2000000],
+     "san_sang": true
+    },
+    {
+     "id": "photo_scan",
+     "ten": "Scan hồ sơ",
+     "mo_ta": "Scan 20 bộ hồ sơ cho khách. Việc nhẹ, cần cẩn thận.",
+     "co_mat": [480, 900],
+     "gio_lam": 120,
+     "thuong": [1000000, 2000000],
+     "ket_thuc": 1080,
+     "san_sang": true
+    },
+    {
+     "id": "photo_banner",
+     "ten": "Dán banner lên khung",
+     "mo_ta": "Bôi keo, căng và ghim 10 tấm banner lên khung gỗ nhiều hình dạng.",
+     "co_mat": [480, 840],
+     "gio_lam": 180,
+     "thuong": [1000000, 2000000],
+     "ket_thuc": 1080,
+     "san_sang": true
+    },
+    {
+     "id": "photo_cat",
+     "ten": "Cắt giấy theo yêu cầu",
+     "mo_ta": "Cắt 10 tập giấy đúng tỉ lệ khách đặt. Cắt hỏng thì trừ tiền giấy.",
+     "co_mat": [480, 960],
+     "gio_lam": 90,
+     "thuong": [1000000, 2000000],
+     "ket_thuc": 1080,
+     "san_sang": true
+    }
+   ]
+  },
+  {"id": "com", "ten": "Quán cơm chú Hưng", "chu": "Chú Hưng", "viec": [], "tu_choi": [
+    "Quán chú bé tí, vợ chồng chú làm còn thừa tay. Thôi, mai mà chưa có ai phụ rửa bát thì chú gọi cháu.",
+    "Chưa cần người cháu ạ. Mà cháu ăn gì chưa, ngồi xuống chú xới cho bát cơm."]},
+  {"id": "pho", "ten": "Quán phở gia truyền", "chu": "Chủ quán phở", "viec": [], "tu_choi": [
+    "Phở nhà tôi cha truyền con nối, người ngoài không đứng bếp được đâu cậu ạ.",
+    "Hôm nay đủ người bưng bê rồi. Cậu để lại số, có gì tôi báo."]},
+  {"id": "vang", "ten": "Tiệm vàng Kim Hoa", "chu": "Em Ngọc", "viec": [], "tu_choi": [
+    "Tiệm vàng tuyển người phải có người bảo lãnh anh ạ. Em nói với chủ rồi, có gì em báo anh.",
+    "Dạo này vàng lên xuống thất thường, tiệm đang cắt bớt người chứ không tuyển thêm anh ạ."]},
+  {"id": "linh_kien", "ten": "Cửa hàng linh kiện máy tính", "chu": "Chủ cửa hàng", "viec": [], "tu_choi": [
+    "Anh biết sửa máy à? Hôm nay thì chưa, đơn ít lắm. Mai mà nhiều máy anh gọi.",
+    "Thợ anh đủ rồi. Nhưng cứ để lại số, cuối tuần hay có máy dồn."]},
+  {"id": "bida", "ten": "CLB bida", "chu": "Chủ CLB", "viec": [], "tu_choi": [
+    "Trông bàn thì có thằng cháu tao rồi. Mày rảnh thì vào làm vài cơ, tao lấy rẻ.",
+    "Chưa cần ai. Mà đừng có dính vào mấy bàn đỏ đen trong kia, nghe chưa."]}
+ ],
+ "chi_duong": [
+  {"cu_dan": "bay", "quan": "photo", "cau": "Cháu đang tìm việc à? Ra quán photo đầu dãy hỏi thằng Thắng xem. Dạo này nó in ấn nhiều, hay kêu thiếu người bê vác lắm."},
+  {"cu_dan": "hai", "quan": "com", "cau": "Tìm việc hả? Qua quán cơm chú Hưng hỏi thử, giờ trưa quán đông, chắc cần người phụ."},
+  {"cu_dan": "hoa", "quan": "pho", "cau": "Cô nghe nói quán phở đầu phố đang thiếu người bưng bê đấy. Cháu qua hỏi xem."},
+  {"cu_dan": "khoa", "quan": "linh_kien", "cau": "Anh cũng mới nghỉ việc đây. Cửa hàng linh kiện máy tính dãy dưới hay nhận thợ sửa máy, ông thử hỏi xem."},
+  {"cu_dan": "ngoc", "quan": "vang", "cau": "Anh hỏi việc à? Để em hỏi chủ tiệm vàng xem, anh ghé tiệm em nói chuyện nhé."}
+ ],
+ "stream_som": [
+  "Giờ này ai rảnh mà xem stream. Tối hẵng lên sóng.",
+  "Sáng bảnh mắt ra stream thì có mà nói chuyện với không khí. Đợi tối đã.",
+  "Kênh mới tinh, giờ hành chính lên sóng chỉ có mình mình xem. Tám giờ tối hẵng mở.",
+  "Người ta đang đi làm cả, giờ này mở stream ai xem. Tối nay vậy."
+ ],
+ "stream_khuya": [
+  "Khuya lắm rồi, giờ mới lên sóng thì vừa chào xong đã phải off. Ngủ thôi.",
+  "Gần nửa đêm rồi. Mai còn phải đi tìm việc, ngủ sớm đi."
+ ],
+ "chat_che": [
+  "\"Mic như gọi từ dưới hầm lên vậy\"",
+  "\"Chơi gà thế này thì đi bán vé số đi anh\"",
+  "\"Kênh có 1 người xem là tôi, đang tính thoát\"",
+  "\"Webcam đâu, hay mặt xấu quá không dám bật\"",
+  "\"Lag như mạng nhà bà tôi\"",
+  "\"Nói gì mà buồn ngủ thế, tôi out đây\"",
+  "\"Streamer gì mà im như thóc\"",
+  "\"Lại thêm một ông thất nghiệp lên mạng làm streamer\"",
+  "\"Ủa, đang stream hay đang ngủ gật vậy\"",
+  "\"Chơi game này mà thua con bot, nể\""
+ ]
+}
