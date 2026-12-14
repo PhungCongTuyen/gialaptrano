@@ -806,15 +806,61 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 	n.position = Vector3(cx, 0, D / 2.0)
 	root.add_child(n)
 	_nha_fix(n)
-	var sau: float = 12.8
-	var b: StaticBody3D = StaticBody3D.new()
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var bs: BoxShape3D = BoxShape3D.new()
-	bs.size = Vector3(hw, 12.6, sau - 0.36)
-	cs.shape = bs
-	cs.position = Vector3(cx, 6.3, D / 2.0 - 0.36 - (sau - 0.36) / 2.0)
-	b.add_child(cs)
-	root.add_child(b)
+	var f: float = D / 2.0
+	# Vào được trong nhà (tools/blender/nha_chu_tro.py): phòng khách sâu 6,4 m, cầu thang bên phải lên chiếu
+	# nghỉ tầng 2 (cửa phòng ngủ của bà). Va chạm theo toạ độ Blender [x0, x1, y0, y1, z0, z1].
+	var HWN: float = 2.1        # nửa bề ngang nhà
+	var XIN: float = 1.75       # mặt trong tường hồi
+	var IN: float = 6.4         # tường sau phòng khách
+	var ZS: float = 3.5         # sàn tầng 2
+	var X0: float = 0.85        # mép trái cầu thang
+	var YC0: float = 3.25       # vách trước giếng cầu thang (mép lỗ trần)
+	var YC1: float = 7.85       # vách sau chiếu nghỉ (cửa phòng ngủ)
+	var khoi: Array = [
+		[-HWN, -XIN, -0.05, 12.8, 0.0, 12.6],                 # tường + trụ trái
+		[XIN, HWN, -0.05, 12.8, 0.0, 12.6],                   # tường + trụ phải
+		# tường sau phòng khách, chừa ô cửa bếp x 0,05..0,85 (cao 2,3 m); cánh cửa bếp có va chạm riêng (main.gd)
+		[-XIN, 0.05, IN, IN + 0.2, 0.0, ZS - 0.1],
+		[0.85, XIN, IN, IN + 0.2, 0.0, ZS - 0.1],
+		[0.05, 0.85, IN, IN + 0.2, 2.3, ZS - 0.1],
+		# bếp (y IN+0,2 .. 10): tường sau bếp + phần sau nhà, bệ bếp dọc tường trái, bàn ăn, hai ghế, kệ, thùng rác
+		[-XIN, XIN, 10.0, 12.8, 0.0, ZS - 0.1],
+		[-XIN, XIN, IN, 10.0, 3.34, ZS - 0.1],
+		[-XIN, -XIN + 0.66, IN + 0.45, 10.0, 0.0, 0.93],
+		[-0.03, 0.73, 8.27, 9.03, 0.0, 0.8],
+		[0.14, 0.56, 7.84, 8.26, 0.0, 0.98],
+		[0.14, 0.56, 9.04, 9.46, 0.0, 0.98],
+		[1.0, XIN, 6.72, 7.58, 0.0, 1.25],
+		[-0.9, -0.6, 9.6, 9.9, 0.0, 0.45],
+		[-XIN, X0 - 0.05, 0.0, 12.8, ZS - 0.1, 12.6],         # tầng trên, bên trái giếng cầu thang
+		[X0 - 0.05, XIN, 0.0, YC0, ZS - 0.1, 12.6],           # tầng trên, phía trước giếng
+		[X0 - 0.05, XIN, YC1, 12.8, ZS - 0.1, 12.6],          # sau chiếu nghỉ (cửa phòng ngủ: không vào được)
+		[X0 - 0.05, XIN, YC0, YC1, ZS + 3.05, 12.6],          # trần giếng cầu thang
+		[X0, XIN, IN - 0.02, YC1, ZS - 0.12, ZS],             # sàn chiếu nghỉ
+		[-1.8, -0.33, 0.27, 0.39, 0.0, 3.0],                  # cửa xếp đang mở (gập bên trái)
+		[-XIN, -XIN + 0.5, 0.53, 0.97, 0.0, 0.66],            # bàn thờ thần tài
+		[-0.88, -0.32, 1.27, 1.83, 0.0, 0.9],                 # ghế bành của bà
+		[XIN - 0.48, XIN, 0.55, 1.85, 0.0, 1.3],              # tủ tivi + tivi
+		[-XIN, -XIN + 0.6, 2.4, 4.2, 0.0, 1.1],               # trường kỷ
+		[-0.88, -0.22, 2.8, 3.8, 0.0, 0.5],                   # bàn trà
+		[-XIN, -XIN + 0.6, 5.3, 5.9, 0.0, 1.5],               # tủ lạnh
+		[-0.02, 0.32, 1.83, 2.17, 0.0, 1.2],                  # quạt cây
+		# gầm cầu thang (thấp hơn mặt dốc): không chui vào được
+		[X0, XIN, 3.0, 4.0, 0.0, 0.4],
+		[X0, XIN, 4.0, 5.0, 0.0, 1.25],
+		[X0, XIN, 5.0, IN, 0.0, 2.1],
+	]
+	for k in khoi:
+		_hop_va_cham(root, cx, f, k)
+	# mặt dốc cầu thang (đi lên mượt thay vì từng bậc) + tay vịn bên trái từ bậc thứ 3
+	var ya: float = 2.36
+	var yb: float = IN
+	_doc(root, cx, f, X0, XIN, ya, 0.0, yb + 0.02, ZS, 0.12, 0.0)
+	var yv: float = 2.55 + 2.0 * (IN - 2.55) / 20.0 + 0.05
+	var zv: float = (yv - ya) * ZS / (yb - ya)
+	_doc(root, cx, f, X0 - 0.06, X0 + 0.02, yv, zv, yb, ZS, 1.15, 0.0)
+	# cửa xếp khi đóng (20h - 6h): bật / tắt theo giờ
+	var cua: StaticBody3D = _hop_va_cham(root, cx, f, [-1.8, 1.8, 0.27, 0.39, 0.0, 3.0])
 	# biển hộp đèn đứng trước cửa (tools/blender/nha_chu_tro.py: tâm (1,32; -1,6), rộng 0,64 theo trục Y Blender)
 	var bb: StaticBody3D = StaticBody3D.new()
 	var bc: CollisionShape3D = CollisionShape3D.new()
@@ -848,9 +894,44 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 	den.visible = false
 	n.add_child(den)
 	n.set_meta("den", den)
+	# đèn chiếu nghỉ tầng 2 (soi cả khe cửa phòng ngủ)
+	var den2: OmniLight3D = OmniLight3D.new()
+	den2.position = Vector3(1.3, ZS + 2.6, -7.0)
+	den2.light_color = Color(1.0, 0.9, 0.75)
+	den2.light_energy = 0.7
+	den2.omni_range = 4.5
+	den2.shadow_enabled = false
+	n.add_child(den2)
+	n.set_meta("den2", den2)
 	# Toạ độ từ tools/blender/nha_chu_tro.py (Blender (x, y, z) -> Godot (x, z, -y)): ghế bà, màn hình tivi
 	return {"root": root, "local": Vector3(cx, 0, D / 2.0), "width": hw, "node": n,
-		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.48, 0.98, -1.5), "cua": Vector3(0.0, 1.3, -0.18)}
+		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.48, 0.98, -1.2), "cua": Vector3(0.0, 1.3, -0.18),
+		"cua_xep": cua, "cx": cx, "f": f, "chan_cau_thang": Vector3(0.45, 0.0, -3.0)}
+
+
+## Tấm va chạm dốc (mặt dốc cầu thang, tay vịn): từ (y0, z0) đến (y1, z1) theo toạ độ Blender, bề ngang x0..x1;
+## day: bề dày tấm (mặt trên nằm đúng trên đường dốc), nang: nâng cả tấm lên trên đường dốc.
+func _doc(root: Node3D, cx: float, f: float, x0: float, x1: float, y0: float, z0: float, y1: float, z1: float, day: float, nang: float) -> StaticBody3D:
+	var a: Vector3 = Vector3(cx + (x0 + x1) / 2.0, z0, f - y0)
+	var b: Vector3 = Vector3(cx + (x0 + x1) / 2.0, z1, f - y1)
+	var truc: Vector3 = (b - a).normalized()
+	var ox: Vector3 = Vector3.RIGHT
+	var oy: Vector3 = truc.cross(ox).normalized()
+	if oy.y < 0.0:
+		oy = -oy
+	var bas: Basis = Basis(ox, oy, ox.cross(oy).normalized())
+	var st: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = Vector3(x1 - x0, day, a.distance_to(b))
+	cs.shape = bs
+	var tam: Vector3 = (a + b) / 2.0 + oy * (nang + (day / 2.0 if nang > 0.0 else -day / 2.0))
+	if day > 0.5:
+		tam = (a + b) / 2.0 + oy * (day / 2.0)       # tay vịn: đứng trên đường dốc
+	st.transform = Transform3D(bas, tam)
+	st.add_child(cs)
+	root.add_child(st)
+	return st
 
 
 ## Nhà cấp 4 nhân vật chính thuê (tools/blender/nha_tro.py): một tầng, tường chắn mái cao 3,95 m, cửa đi lệch phải.
@@ -1056,8 +1137,11 @@ func _nha_fix(n: Node) -> void:
 func _nha_mat(nm: String, goc: Material) -> Material:
 	var t: StandardMaterial3D = null
 	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
-		"TranVoi": ["xi_mang", 2.0, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
-	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE]}
+		"TranVoi": ["tran_voi", 1.5, 0.95], "TuongTrong": ["voi_vang_trong", 2.0, 0.92],
+		"VoiBep": ["voi_xanh_bep", 2.0, 0.9], "GachMenBep": ["gach_men_bep", 1.0, 0.18], "RemHoa": ["rem_hoa", 0.35, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
+	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE],
+		"AnhCu1": ["anh_cu_1", Vector3.ONE], "AnhCu2": ["anh_cu_2", Vector3.ONE], "AnhCu3": ["anh_cu_3", Vector3.ONE],
+		"LichBloc": ["lich_bloc", Vector3.ONE], "TranhPhongCanh": ["tranh_phong_canh", Vector3.ONE], "GachDo": ["gach_do", Vector3.ONE]}
 	var tex_nt: Dictionary = {"GachOp": ["gach_op", 1.0, 0.3], "SonHong": ["son_hong", 2.0, 0.9], "SonKem": ["son_kem", 2.0, 0.9]}
 	if tex_nt.has(nm):
 		var e3: Array = tex_nt[nm]
@@ -1148,12 +1232,12 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		if nm == "VuaVang":
 			t.roughness_texture = load(NHA_TEX + "vua_vang_rough.png")
 			t.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		if nm == "TuongTrong":
-			t.albedo_color = Color(1.5, 1.38, 1.05)   # tường trong nhà quét vôi vàng nhạt, sạch hơn mặt ngoài
 		if nm == "DaMai":
 			t.albedo_color = Color(1.15, 1.12, 1.08)   # bậc đá mài
-		if nm == "TranVoi":
-			t.albedo_color = Color(1.3, 1.3, 1.25)
+		if nm == "GachMenBep":
+			t.metallic_specular = 0.7
+		if nm == "RemHoa":
+			t.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if nm == "SonXanhGo":
 			t.cull_mode = BaseMaterial3D.CULL_DISABLED
 	elif uvt.has(nm):
@@ -1165,6 +1249,14 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		if nm == "BatSoc":
 			t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if nm.begins_with("AnhCu") or nm == "TranhPhongCanh":
+			t.roughness = 0.18          # ảnh lồng kính: bóng nhẹ
+			t.cull_mode = BaseMaterial3D.CULL_DISABLED   # tấm phẳng một lớp: write_glb có thể lật pháp tuyến
+			t.metallic_specular = 0.7
+		if nm in ["LichBloc", "TranhDo"]:
+			t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if nm == "GachDo":
+			t.roughness = 0.62
 		if nm == "BienChoThue":
 			# biển hộp đèn: tối bật sáng (set_night chỉnh độ sáng qua sign_mats)
 			t.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1174,6 +1266,12 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 			t.emission = Color(0.22, 0.22, 0.22)   # đèn trong hộp: sáng vừa đủ đọc chữ, không cháy trắng
 			t.emission_energy_multiplier = 0.0
 			sign_mats.append(t)
+	elif nm == "LuaGa":
+		# lửa ga xanh trên bếp: main.gd chỉ hiện khi bà đang nấu
+		t = StandardMaterial3D.new()
+		t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		t.albedo_color = Color(0.35, 0.6, 1.0, 0.85)
+		t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	elif nm in ["DenDo", "DenTuyp"]:
 		t = StandardMaterial3D.new()
 		var c: Color = Color(1.0, 0.18, 0.08) if nm == "DenDo" else Color(0.92, 0.96, 1.0)
@@ -1186,11 +1284,22 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 		t.albedo_color = Color(0.1, 0.12, 0.13)
 		t.roughness = 0.06
 		t.metallic_specular = 0.8
-	elif nm == "TuongTrong":
-		# tường trong nhà quét vôi vàng nhạt, phẳng sạch (không vệt bẩn như mặt ngoài)
+	elif nm in ["GoNau", "SanGo"]:
+		# gỗ: vân gỗ thật (gỗ nâu đỏ đánh véc-ni), bóng nhẹ
 		t = StandardMaterial3D.new()
-		t.albedo_color = Color(0.93, 0.86, 0.66)
-		t.roughness = 0.92
+		t.albedo_texture = load("res://textures/phong_giam_doc/" + ("van_go_oc" if nm == "GoNau" else "san_go") + ".png")
+		t.uv1_triplanar = true
+		t.uv1_world_triplanar = true
+		t.uv1_scale = Vector3.ONE / (0.7 if nm == "GoNau" else 1.6)
+		t.albedo_color = Color(0.85, 0.8, 0.78) if nm == "GoNau" else Color.WHITE
+		t.roughness = 0.42
+		t.metallic_specular = 0.6
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	elif nm == "DaBep":
+		t = StandardMaterial3D.new()
+		t.albedo_color = Color(0.13, 0.13, 0.14)
+		t.roughness = 0.2
+		t.metallic_specular = 0.8
 	elif nm == "LaBui":
 		t = StandardMaterial3D.new()
 		t.albedo_texture = load(NHA_TEX + "la_bui.png")

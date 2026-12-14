@@ -172,7 +172,9 @@ func _process(delta: float) -> void:
 		_check_robbers()
 		_update_site(delta)
 		_viec_tick(delta)
+		_kiem_tra_cau_thang(delta)
 		_poll_state()
+	_quay_quat_nha_ba(delta)
 	# trong phòng trọ: môi trường trong nhà (tường kín, chỉ đèn tuýp + nắng qua cửa sổ)
 	if not intro_trong_nha and env_pt != null and world_env != null:
 		var in_pt: bool = in_room and player.global_position.distance_to(OLD_ORIGIN) < 8.0
@@ -185,7 +187,7 @@ func _process(delta: float) -> void:
 		_update_faces(delta)
 	_update_watch()
 	if tt != null:
-		tt.trong_nha = in_room or intro_trong_nha
+		tt.trong_nha = in_room or intro_trong_nha or _trong_nha_ba()
 		tt.theo_doi(delta, player.cam if player != null else null)
 		if env != null and not intro_trong_nha:
 			_huong_nang(GameState.minutes / 60.0)
@@ -854,6 +856,7 @@ func _map_building(b: Dictionary) -> void:
 		door_spots["nha_chu_tro"] = {"pos": root.to_global(Vector3(tl.x, 1.0, tl.z + 1.1)), "yaw": yaw + PI}
 		nha_ba = info["trai"]
 		_dung_bui_cay(root, tl + Vector3(-float(nha_ba["width"]) / 2.0 - 0.85, 0, -0.9))
+		_tao_tv_quat_nha_ba()
 
 
 func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
@@ -2729,16 +2732,39 @@ func _gan_ngay_tien_nha() -> int:
 	return -1
 
 
-## Bà Năm: ngày thường ngồi ghế trong nhà xem tivi (9-10h đi chợ); gần ngày đóng tiền nhà thì ra đứng
-## trước cửa chờ; 20h đóng cửa đi ngủ, 6h mới mở cửa.
-func _lich_ba_nam(h: int) -> Array:
-	if h < 6 or h >= 20 or nha_ba.is_empty():
+## Bà Năm sống theo giờ giấc người già: 6h mở cửa, nấu ăn sáng / trưa / tối trong bếp rồi ngồi ăn ở bàn bếp,
+## 8h30 khoá cửa đi chợ, chiều 15h15 đi dạo (ngày chẵn) hoặc đi siêu thị (ngày lẻ), còn lại ngồi ghế xem tivi;
+## gần ngày đóng tiền nhà thì ra đứng trước cửa chờ (vẫn vào nấu cơm đúng bữa); 20h đóng cửa đi ngủ.
+## Trả về ["o_nha", "tv" | "bep" | "an"], ["di", "cho" | "di_dao" | "sieu_thi"], ["ban", "nha_chu_tro"] hoặc [] (đã ngủ).
+const BA_NAM_NAU: Array = [
+	"Bà đang nấu cơm, con đứng xa cái bếp ra kẻo dầu bắn vào người.",
+	"Nồi canh cua rau đay đấy, thơm không? Lát bà xới cho bát mà ăn.",
+	"Ăn uống thất thường là hỏng dạ dày đấy con. Bà nấu nhiều, cứ ở lại ăn.",
+	"Ga sắp hết rồi, mai lại phải gọi người ta mang bình đến.",
+]
+const BA_NAM_AN: Array = [
+	"Bà ăn cơm đã con nhé. Ngồi xuống ăn với bà một bát cho vui?",
+	"Già rồi ăn một mình cũng quen. Con ăn gì chưa?",
+	"Cơm canh đạm bạc thôi, nhưng ăn ở nhà vẫn ngon hơn hàng quán.",
+]
+const BA_NAM_BUA: Array = [[360, 400, "bep"], [400, 420, "an"], [630, 690, "bep"], [690, 720, "an"], [1005, 1065, "bep"], [1065, 1095, "an"]]
+
+func _lich_ba_nam(_h: int = 0) -> Array:
+	if nha_ba.is_empty():
 		return []
-	if _gan_ngay_tien_nha() >= 0 and h >= 7:
+	var p: int = int(GameState.minutes) % 1440
+	if p < 360 or p >= 1200:
+		return []
+	for e in BA_NAM_BUA:
+		if p >= int(e[0]) and p < int(e[1]):
+			return ["o_nha", str(e[2])]
+	if _gan_ngay_tien_nha() >= 0 and p >= 420:
 		return ["ban", "nha_chu_tro"]
-	if h == 9:
-		return ["di", ""]
-	return ["o_nha", "nha_chu_tro"]
+	if p >= 510 and p < 585:
+		return ["di", "cho"]
+	if p >= 915 and p < 975:
+		return ["di", "sieu_thi" if GameState.day % 2 == 1 else "di_dao"]
+	return ["o_nha", "tv"]
 
 
 ## Cửa xếp, tivi, đèn nhà bà theo giờ: mở 6h-20h; tivi bật khi bà ngồi trong nhà; đèn bật khi trời tối.
@@ -2748,9 +2774,17 @@ func _cap_nhat_nha_ba(h: int) -> void:
 	if nha_ba.is_empty():
 		return
 	var n: Node3D = nha_ba["node"]
-	var mo: bool = h >= 6 and h < 20
 	var lich: Array = _lich_ba_nam(h)
-	var xem_tv: bool = not lich.is_empty() and lich[0] == "o_nha"
+	# bà đi vắng (chợ, siêu thị, đi dạo) thì khoá cửa xếp, tắt đèn, tắt tivi
+	var mo: bool = not lich.is_empty() and str(lich[0]) != "di"
+	var xem_tv: bool = mo and lich[0] == "o_nha" and lich[1] == "tv"
+	var nau: bool = mo and lich[0] == "o_nha" and lich[1] == "bep"
+	var toi: bool = h >= 17 or h < 7
+	var khoa: String = "%s|%s|%s|%s" % [mo, xem_tv, nau, toi]
+	if str(nha_ba.get("_khoa", "")) == khoa:
+		_cap_nhat_cua_xep_ba(mo, lich)
+		return
+	nha_ba["_khoa"] = khoa
 	for node in n.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
 		for i in mi.mesh.get_surface_count():
@@ -2761,17 +2795,296 @@ func _cap_nhat_nha_ba(h: int) -> void:
 				var hien: bool = mo if nm == "CuaXepMo" else not mo
 				mi.set_surface_override_material(i, _cua_xep_mat() if hien else _mat_an())
 			elif nm == "ManHinhTV":
-				mi.set_surface_override_material(i, _tv_mat(xem_tv))
+				mi.set_surface_override_material(i, nha_ba["tv_mat"] if xem_tv and nha_ba.has("tv_mat") else _tv_mat(false))
+			elif nm == "LuaGa":
+				mi.set_surface_override_material(i, null if nau else _mat_an())
 			elif nm == "DenTuyp":
 				var dm: StandardMaterial3D = StandardMaterial3D.new()
-				var bat: bool = mo and (h >= 17 or h < 7)
+				var bat: bool = mo and (toi or nau)
 				dm.albedo_color = Color(0.92, 0.96, 1.0) if bat else Color(0.6, 0.6, 0.6)
 				dm.emission_enabled = bat
 				dm.emission = Color(0.92, 0.96, 1.0)
 				dm.emission_energy_multiplier = 4.0
 				mi.set_surface_override_material(i, dm)
+	if nha_ba.has("tv_vp"):
+		(nha_ba["tv_vp"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS if xem_tv else SubViewport.UPDATE_DISABLED
+		(nha_ba["tv_den"] as OmniLight3D).visible = xem_tv
+	nha_ba["quat_bat"] = xem_tv
 	var den: OmniLight3D = n.get_meta("den")
-	den.visible = mo and (h >= 17 or h < 7)
+	den.visible = mo
+	den.light_energy = 1.4 if toi else 0.55     # ban ngày: bù sáng cho phòng khách sâu
+	(n.get_meta("den2") as OmniLight3D).visible = mo
+	if nha_ba.has("den_bep"):
+		# bếp không có cửa sổ: nhà mở cửa là bật đèn bếp; lúc nấu sáng hơn, có lửa ga hắt xanh
+		var db: OmniLight3D = nha_ba["den_bep"]
+		db.visible = mo
+		db.light_energy = 1.3 if (nau or toi) else 0.7
+		(nha_ba["lua_den"] as OmniLight3D).visible = nau
+	if nau and nha_ba.has("cua_bep"):
+		nha_ba["cua_bep_mo"] = true        # bà vào bếp thì mở cửa
+	_cap_nhat_cua_xep_ba(mo, lich)
+
+
+## Cửa xếp nhà bà: đóng khi bà đi ngủ hoặc đi vắng; người chơi đang trong nhà thì bà mời ra rồi mới khoá.
+func _cap_nhat_cua_xep_ba(mo: bool, lich: Array) -> void:
+	var cua: StaticBody3D = nha_ba.get("cua_xep", null)
+	if cua == null:
+		return
+	var dong: bool = not mo
+	for c in cua.get_children():
+		(c as CollisionShape3D).disabled = not dong
+	if dong and _trong_nha_ba() and not hud.menu_open:
+		var n: Node3D = nha_ba["node"]
+		var ra: Vector3 = n.to_global(Vector3(0.6, 0.0, 1.6))
+		player.teleport(ra + Vector3(0, 0.9, 0), _yaw_nha_ba(false))
+		var cau: String = "Tám giờ rồi, bà đóng cửa đi ngủ đây. Con về đi, mai sang chơi."
+		if not lich.is_empty():
+			cau = {"cho": "Bà đi chợ một lát, con ra ngoài để bà khoá cửa nhé.",
+				"sieu_thi": "Bà ra siêu thị mua ít đồ, con ra để bà khoá cửa đã.",
+				"di_dao": "Chiều mát rồi, bà đi bộ một vòng cho giãn gân cốt. Con ra để bà khoá cửa nhé."}.get(str(lich[1]), cau)
+		hud.show_menu("Bà Năm", cau, [{"label": "Dạ, con chào bà", "cb": _noop}], "", "")
+
+
+## Tivi nhà bà chiếu chương trình thật (SubViewport + scripts/tv_chuong_trinh.gd), đèn hắt từ màn hình;
+## quạt cây (đầu lắc, cánh quay) và quạt trần quay khi bà ở nhà (models/nha/quat_*.glb, tools/blender/nha_chu_tro.py).
+func _tao_tv_quat_nha_ba() -> void:
+	var n: Node3D = nha_ba["node"]
+	var vp: SubViewport = SubViewport.new()
+	vp.size = Vector2i(320, 180)
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var ct: Control = preload("res://scripts/tv_chuong_trinh.gd").new()
+	vp.add_child(ct)
+	add_child(vp)      # vào cây trước rồi mới lấy texture (lấy sớm thì màn hình đen)
+	var tm: StandardMaterial3D = StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.albedo_texture = vp.get_texture()
+	tm.albedo_color = Color(1.15, 1.15, 1.15)
+	tm.uv1_scale = Vector3(-1, 1, 1)      # UV của mặt màn hình chạy ngược chiều ngang: lật lại cho hình không bị ngược
+	tm.uv1_offset = Vector3(1, 0, 0)
+	tm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	nha_ba["tv_vp"] = vp
+	nha_ba["tv_ct"] = ct
+	nha_ba["tv_mat"] = tm
+	# đèn hắt từ màn hình (màu theo hình đang chiếu, chập chờn)
+	var dl: OmniLight3D = OmniLight3D.new()
+	dl.position = Vector3(1.2, 0.98, -1.2)
+	dl.omni_range = 2.6
+	dl.light_energy = 0.35
+	dl.shadow_enabled = false
+	dl.visible = false
+	n.add_child(dl)
+	nha_ba["tv_den"] = dl
+	# quạt cây: đầu quạt trên đỉnh cột (Blender (0,15; 2,0; 1,05)), cánh ở tâm trục
+	var dau: Node3D = (load("res://models/nha/quat_cay_dau.glb") as PackedScene).instantiate()
+	dau.position = Vector3(0.15, 1.05, -2.0)
+	n.add_child(dau)
+	var canh: Node3D = (load("res://models/nha/quat_cay_canh.glb") as PackedScene).instantiate()
+	canh.position = Vector3(0.0, 0.1, 0.05)
+	dau.add_child(canh)
+	var tran: Node3D = (load("res://models/nha/quat_tran_canh.glb") as PackedScene).instantiate()
+	tran.position = Vector3(-0.3, 3.04, -3.0)
+	n.add_child(tran)
+	for q in [dau, canh, tran]:
+		for mi in (q as Node).find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	nha_ba["quat_dau"] = dau
+	nha_ba["quat_canh"] = canh
+	nha_ba["quat_tran"] = tran
+	nha_ba["quat_toc"] = 0.0
+	nha_ba["quat_bat"] = false
+	_tao_bep_nha_ba(n)
+
+
+## Bếp nhà bà (tools/blender/nha_chu_tro.py bep / cua_bep): cánh cửa gỗ xoay quanh bản lề (Blender (0,8; 6,58)),
+## bấm E để mở / đóng; đèn tuýp trần bếp, ánh lửa ga khi bà nấu.
+func _tao_bep_nha_ba(n: Node3D) -> void:
+	var cb: Node3D = Node3D.new()
+	cb.position = Vector3(0.8, 0.0, -6.58)
+	n.add_child(cb)
+	if ResourceLoader.exists("res://models/nha/cua_bep.glb"):
+		var m: Node3D = (load("res://models/nha/cua_bep.glb") as PackedScene).instantiate()
+		cb.add_child(m)
+		town._nha_fix(m)
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var st: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bx: BoxShape3D = BoxShape3D.new()
+	bx.size = Vector3(0.72, 2.22, 0.05)
+	cs.shape = bx
+	cs.position = Vector3(-0.37, 1.12, 0.02)
+	st.add_child(cs)
+	cb.add_child(st)
+	_mark(st, "cua_bep", "Mở cửa bếp")
+	nha_ba["cua_bep"] = cb
+	nha_ba["cua_bep_than"] = st
+	nha_ba["cua_bep_mo"] = false
+	var db: OmniLight3D = OmniLight3D.new()
+	db.position = Vector3(0.0, 2.9, -8.3)
+	db.light_color = Color(0.95, 0.97, 1.0)
+	db.omni_range = 4.5
+	db.shadow_enabled = false
+	db.visible = false
+	n.add_child(db)
+	nha_ba["den_bep"] = db
+	var ld: OmniLight3D = OmniLight3D.new()
+	ld.position = Vector3(-1.3, 1.1, -8.0)
+	ld.light_color = Color(0.45, 0.6, 1.0)
+	ld.light_energy = 0.35
+	ld.omni_range = 1.4
+	ld.shadow_enabled = false
+	ld.visible = false
+	n.add_child(ld)
+	nha_ba["lua_den"] = ld
+	_tao_dong_ho_lich_ba(n)
+
+
+## Đồng hồ treo tường chạy đúng giờ trong game (kim giờ, kim phút quay trên mặt đồng hồ Blender
+## (-XI + 0,055; 3,3; 2,15)), lịch bloc xé theo ngày chơi (SubViewport + scripts/lich_bloc.gd).
+func _tao_dong_ho_lich_ba(n: Node3D) -> void:
+	var den: StandardMaterial3D = StandardMaterial3D.new()
+	den.albedo_color = Color(0.05, 0.05, 0.05)
+	den.roughness = 0.5
+	var kim: Array = []
+	for e in [[0.075, 0.011, 0.0], [0.115, 0.007, 0.002], [0.12, 0.0025, 0.004]]:    # kim giờ, phút, giây
+		var tru: Node3D = Node3D.new()
+		tru.position = Vector3(-1.695 + float(e[2]), 2.15, -3.3)
+		n.add_child(tru)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = Vector3(0.004, float(e[0]), float(e[1]))
+		mi.mesh = bm
+		mi.position = Vector3(0, float(e[0]) / 2.0 - 0.015, 0)
+		var mt: StandardMaterial3D = den
+		if kim.size() == 2:
+			mt = den.duplicate()
+			mt.albedo_color = Color(0.75, 0.1, 0.08)
+		mi.material_override = mt
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tru.add_child(mi)
+		kim.append(tru)
+	nha_ba["kim"] = kim
+	var vp: SubViewport = SubViewport.new()
+	vp.size = Vector2i(256, 384)
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var ct: Control = preload("res://scripts/lich_bloc.gd").new()
+	vp.add_child(ct)
+	add_child(vp)
+	var lm: StandardMaterial3D = StandardMaterial3D.new()
+	lm.albedo_texture = vp.get_texture()
+	lm.roughness = 0.85
+	lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for mi2 in n.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi2 as MeshInstance3D).mesh.get_surface_count():
+			var m0: Material = (mi2 as MeshInstance3D).mesh.surface_get_material(i)
+			if m0 != null and m0.resource_name == "LichBloc":
+				(mi2 as MeshInstance3D).set_surface_override_material(i, lm)
+	nha_ba["lich_vp"] = vp
+	nha_ba["lich_ct"] = ct
+	nha_ba["lich_ngay"] = -1
+
+
+func _cap_nhat_dong_ho_lich_ba() -> void:
+	if not nha_ba.has("kim"):
+		return
+	var ph: float = GameState.minutes
+	var kim: Array = nha_ba["kim"]
+	# nhìn từ phía trước mặt đồng hồ (+X): quay quanh trục X một góc âm = chiều kim đồng hồ
+	(kim[0] as Node3D).rotation.x = -fmod(ph / 60.0, 12.0) / 12.0 * TAU
+	(kim[1] as Node3D).rotation.x = -fmod(ph, 60.0) / 60.0 * TAU
+	(kim[2] as Node3D).rotation.x = -floorf(fmod(ph * 60.0, 60.0)) / 60.0 * TAU
+	if int(nha_ba["lich_ngay"]) != GameState.day:
+		nha_ba["lich_ngay"] = GameState.day
+		(nha_ba["lich_ct"] as Control).call("dat_ngay", GameState.day)
+		(nha_ba["lich_vp"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _dong_mo_cua_bep() -> void:
+	if not nha_ba.has("cua_bep"):
+		return
+	var mo: bool = not bool(nha_ba["cua_bep_mo"])
+	nha_ba["cua_bep_mo"] = mo
+
+
+var _quat_t: float = 0.0
+
+func _quay_quat_nha_ba(delta: float) -> void:
+	if nha_ba.is_empty() or not nha_ba.has("quat_dau"):
+		return
+	_cap_nhat_dong_ho_lich_ba()
+	if nha_ba.has("cua_bep"):
+		var cb: Node3D = nha_ba["cua_bep"]
+		var muon: float = deg_to_rad(-95.0) if bool(nha_ba["cua_bep_mo"]) else 0.0
+		if not is_equal_approx(cb.rotation.y, muon):
+			cb.rotation.y = move_toward(cb.rotation.y, muon, delta * 2.2)
+			(nha_ba["cua_bep_than"] as Node).set_meta("label", "Đóng cửa bếp" if bool(nha_ba["cua_bep_mo"]) else "Mở cửa bếp")
+	# quay nhanh dần khi bật, chậm dần khi tắt
+	var toc: float = move_toward(float(nha_ba["quat_toc"]), 1.0 if bool(nha_ba.get("quat_bat", false)) else 0.0, delta * 0.5)
+	nha_ba["quat_toc"] = toc
+	if toc <= 0.0:
+		return
+	_quat_t += delta * toc
+	(nha_ba["quat_canh"] as Node3D).rotate_object_local(Vector3(0, 0, 1), -delta * 22.0 * toc)
+	(nha_ba["quat_tran"] as Node3D).rotate_object_local(Vector3.UP, -delta * 7.0 * toc)
+	# đầu quạt cây lắc qua lại quanh hướng ghế bà
+	(nha_ba["quat_dau"] as Node3D).rotation.y = -0.95 + 0.6 * sin(_quat_t * 0.55)
+	if nha_ba.has("tv_den") and (nha_ba["tv_den"] as OmniLight3D).visible:
+		var dl: OmniLight3D = nha_ba["tv_den"]
+		var c: Color = (nha_ba["tv_ct"] as Control).get("mau_chu_dao")
+		dl.light_color = dl.light_color.lerp(c.lerp(Color.WHITE, 0.35), minf(1.0, delta * 6.0))
+		dl.light_energy = 0.3 + 0.08 * sin(Time.get_ticks_msec() * 0.013) * sin(Time.get_ticks_msec() * 0.0071)
+
+
+## Toạ độ Blender của người chơi trong nhà bà Năm (x ngang, y sâu tính từ mặt tiền, z độ cao bàn chân).
+func _vi_tri_nha_ba() -> Vector3:
+	var n: Node3D = nha_ba["node"]
+	var lp: Vector3 = n.to_local(player.global_position)
+	return Vector3(lp.x, -lp.z, lp.y - 0.875)
+
+
+func _trong_nha_ba() -> bool:
+	if nha_ba.is_empty() or player == null:
+		return false
+	var b: Vector3 = _vi_tri_nha_ba()
+	return absf(b.x) < 1.8 and b.y > 0.3 and b.y < 10.2
+
+
+## Góc quay người chơi: nhìn ra phố (ra = false) hoặc nhìn vào trong nhà.
+func _yaw_nha_ba(vao: bool) -> float:
+	var n: Node3D = nha_ba["node"]
+	var d: Vector3 = n.global_basis * Vector3(0, 0, -1.0 if vao else 1.0)
+	return atan2(-d.x, -d.z)
+
+
+var _cau_thang_lan: int = 0
+var _cau_thang_cho: float = 0.0
+
+## Lên gần đỉnh cầu thang nhà bà Năm: bà gọi xuống (phòng ngủ của bà ở trên), đưa người chơi về chân cầu thang.
+func _kiem_tra_cau_thang(delta: float) -> void:
+	_cau_thang_cho = maxf(0.0, _cau_thang_cho - delta)
+	if nha_ba.is_empty() or player == null or hud.menu_open or _cau_thang_cho > 0.0:
+		return
+	var b: Vector3 = _vi_tri_nha_ba()
+	if b.x < 0.8 or b.x > 1.8 or b.y < 5.5 or b.y > 8.0 or b.z < 2.85:
+		return
+	_cau_thang_cho = 3.0
+	_cau_thang_lan += 1
+	var lich: Array = _lich_ba_nam(GameState.hour())
+	var ba_o_nha: bool = not lich.is_empty() and str(lich[0]) != "di"
+	var ve: Callable = func():
+		var n: Node3D = nha_ba["node"]
+		player.teleport(n.to_global(nha_ba["chan_cau_thang"]) + Vector3(0, 0.9, 0), _yaw_nha_ba(false))
+	if not ba_o_nha:
+		_say("Tôi", "Thôi, bà đi vắng mà mình tự tiện lên phòng ngủ người ta thì không hay. Xuống thôi.", ve, "")
+	elif _cau_thang_lan == 1:
+		_say("Bà Năm", "Ơ kìa, con lên phòng ngủ của bà làm gì vậy? Xuống đi con.", ve, "")
+	else:
+		_say("Bà Năm", "Lại lên nữa à? Trên đấy là buồng ngủ của bà, có gì đâu mà xem. Xuống!", ve, "")
 
 
 # ---------------------------------------------------------------- quán photocopy
@@ -3225,8 +3538,8 @@ func _cap_nhat_cu_dan(h: int) -> void:
 				dang_dung[id] = true
 				continue
 			if bool(n.get_meta("ngoi", false)):
-				# ngồi trong nhà: đợi lúc không ai nhìn rồi mới cất
-				if _thay_duoc(n.global_position):
+				# ngồi trong nhà: đợi lúc không ai nhìn rồi mới cất (bà Năm đi vắng: ra cửa ngay, khoá cửa đi)
+				if _thay_duoc(n.global_position) and not (id == "nam" and hien.has(id) and hien[id][0] == "di"):
 					dang_dung[id] = true
 					continue
 				g.remove_at(j)
@@ -3263,7 +3576,7 @@ func _cap_nhat_cu_dan(h: int) -> void:
 		if kieu == "ban":
 			_spawn_ban_hang(_cu_dan_by_id[id4], noi, not lan_dau)
 		elif kieu == "o_nha":
-			_spawn_o_nha(_cu_dan_by_id[id4], not lan_dau)
+			_spawn_o_nha(_cu_dan_by_id[id4], noi, not lan_dau)
 		else:
 			if not theo_noi.has(noi):
 				theo_noi[noi] = []
@@ -3363,7 +3676,11 @@ func _cho_xuat_hien(khuat: bool) -> Vector3:
 
 
 func _spawn_cu_dan_walker(c: Dictionary, lan_dau: bool) -> Dictionary:
-	var n: StaticBody3D = _make_cu_dan(_cho_xuat_hien(not lan_dau), c)
+	var p0: Vector3 = _cho_xuat_hien(not lan_dau)
+	if str(c["id"]) == "nam" and door_spots.has("nha_chu_tro"):
+		p0 = door_spots["nha_chu_tro"]["pos"]      # bà khoá cửa rồi đi từ trước cửa nhà
+		p0.y = 0.0
+	var n: StaticBody3D = _make_cu_dan(p0, c)
 	var sp: float = float(c.get("toc_do", 1.2)) * GameState.rng.randf_range(0.92, 1.08)
 	var wk: Dictionary = {"node": n, "id": str(c["id"]), "path": [], "shop": "", "wait": GameState.rng.randf_range(0.0, 3.0), "speed": sp}
 	_walker_new_goal(wk)
@@ -3417,40 +3734,43 @@ func _spawn_nhom_cu_dan(ids: Array, noi: String, khuat: bool = false) -> bool:
 	return true
 
 
-## Bà Năm ngồi ghế bành trong nhà xem tivi; bấm E ở cửa xếp để nói chuyện với bà.
-func _spawn_o_nha(c: Dictionary, khuat: bool = false) -> void:
+## Bà Năm ngồi ghế bành trong nhà xem tivi; đi vào nhà (hoặc đứng ở cửa) bấm E vào bà để nói chuyện.
+## Bà Năm trong nhà: "tv" ngồi ghế bành xem tivi, "bep" đứng nấu trước bếp ga (tư thế khuấy nồi
+## scripts/npc_nau_an.gd), "an" ngồi ghế bàn ăn trong bếp. Toạ độ Blender từ tools/blender/nha_chu_tro.py.
+const NAU_AN = preload("res://scripts/npc_nau_an.gd")
+
+func _spawn_o_nha(c: Dictionary, noi: String = "tv", khuat: bool = false) -> void:
 	if nha_ba.is_empty():
 		return
 	var h: Node3D = nha_ba["node"]
-	var pos: Vector3 = h.to_global(nha_ba["ghe"])
-	if khuat and _thay_duoc(pos, 25.0):
+	var cho: Vector3 = nha_ba["ghe"]
+	var nhin: Vector3 = nha_ba["tv"]
+	var anim: String = "ngoi_yen"
+	if noi == "bep":
+		cho = Vector3(-0.8, 0.0, -7.95)       # trước họng bếp ga (Blender (-1,45; 8,0)), cách mép bệ 0,3 m
+		nhin = Vector3(-1.45, 0.0, -7.95)
+		anim = "dung"
+	elif noi == "an":
+		cho = Vector3(0.35, 0.0, -9.25)       # ghế bàn ăn phía trong, quay ra cửa bếp
+		nhin = Vector3(0.35, 0.0, -8.65)
+	var pos: Vector3 = h.to_global(cho)
+	# bếp khuất sau tường: chỉ cần chờ khi người chơi đang đứng trong bếp nhìn thấy chỗ đó
+	var trong_bep: bool = _trong_nha_ba() and _vi_tri_nha_ba().y > 6.5
+	if khuat and _thay_duoc(pos, 25.0) and (noi == "tv" or trong_bep):
 		return
 	var n: StaticBody3D = _make_cu_dan(pos, c)
-	var dv: Vector3 = h.to_global(nha_ba["tv"]) - pos
+	n.global_position = pos
+	var dv: Vector3 = h.to_global(nhin) - pos
 	n.rotation.y = atan2(-dv.x, -dv.z)
 	n.set_meta("in_group", false)
-	n.set_meta("idle_anim", "ngoi_yen")
+	n.set_meta("idle_anim", anim)
 	n.set_meta("ngoi", true)
-	n.set_meta("don_vi", "o_nha:nha_chu_tro")
+	n.set_meta("don_vi", "o_nha:" + noi)
+	if noi == "bep":
+		var sks: Array = n.find_children("*", "Skeleton3D", true, false)
+		if not sks.is_empty():
+			(sks[0] as Skeleton3D).add_child(NAU_AN.new())
 	_walk_anim(n, false)
-	if n.has_meta("interact"):
-		n.remove_meta("interact")
-	# vùng bấm ở cửa xếp (thân bà nằm sau tường va chạm của nhà nên tia nhìn không chạm tới)
-	var px: StaticBody3D = StaticBody3D.new()
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var bs: BoxShape3D = BoxShape3D.new()
-	bs.size = Vector3(3.2, 2.6, 0.12)
-	cs.shape = bs
-	px.add_child(cs)
-	n.add_child(px)
-	px.global_transform = Transform3D(h.global_transform.basis, h.to_global(nha_ba["cua"]))
-	for k in ["cu_dan", "npc_name", "npc_role", "npc"]:
-		if n.has_meta(k):
-			px.set_meta(k, n.get_meta(k))
-	px.set_meta("in_group", false)
-	px.set_meta("ngoi", true)
-	_mark(px, "npc", "Gọi Bà Năm (chủ nhà trọ)")
-	px.set_meta("vien", n)
 	groups.append([n])
 
 
@@ -3605,6 +3925,13 @@ func _walker_new_goal(wk: Dictionary) -> void:
 		thich = []
 	if not thich.is_empty() and rng.randf() < 0.35:
 		shop = str(thich[rng.randi_range(0, thich.size() - 1)])
+	if str(wk.get("id", "")) == "nam":
+		# bà Năm: hết giờ đi thì về thẳng nhà, vào cửa; đi siêu thị thì vào siêu thị
+		var lb: Array = _lich_ba_nam()
+		if wk.has("roi_di") and door_spots.has("nha_chu_tro"):
+			shop = "nha_chu_tro"
+		elif lb.size() == 2 and lb[1] == "sieu_thi" and door_spots.has("sieu_thi"):
+			shop = "sieu_thi"
 	var dest: Vector3
 	if shop == "tra_da":
 		dest = _m(255, 240) + Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(1.6, 2.6))
@@ -3786,6 +4113,10 @@ func _move_walkers(delta: float) -> void:
 			continue
 		var path: Array = wk["path"]
 		if path.is_empty():
+			if str(wk["shop"]) == "nha_chu_tro" and wk.has("roi_di"):
+				_set_active(n, false)  # bà về tới nhà, vào trong (lịch ở nhà sẽ dựng bà trong nhà)
+				wk["wait"] = 9999.0
+				continue
 			if str(wk["shop"]) != "":
 				_set_active(n, false)  # vào quán ăn / tiệm vàng một lúc
 				wk["wait"] = GameState.rng.randf_range(15.0, 40.0)
@@ -4993,6 +5324,8 @@ func _on_interact(t: Node) -> void:
 				_menu_rent()
 		"door_exit":
 			hud.transition(_exit_room)
+		"cua_bep":
+			_dong_mo_cua_bep()
 		"desk":
 			_mo_may_tinh()
 		"bed":
@@ -5573,6 +5906,13 @@ func _cau_cu_dan(c: Dictionary, trong_nhom: bool) -> String:
 			if con == 0:
 				return "Hôm nay là ngày đóng tiền nhà rồi đấy cháu. %s, tối nay bà trừ luôn nhé." % gia
 			return "Còn %d ngày nữa là đóng tiền nhà đấy cháu, %s. Nhớ chuẩn bị cho bà nhé." % [con, gia]
+		var lb: Array = _lich_ba_nam()
+		if lb.size() == 2 and lb[0] == "o_nha" and lb[1] in ["bep", "an"]:
+			var kb: String = k + "_" + str(lb[1]) + "_%d_%d" % [g.day, g.hour()]
+			if not g.flags.has(kb):
+				g.flags[kb] = true
+				var cn: Array = BA_NAM_NAU if lb[1] == "bep" else BA_NAM_AN
+				return str(cn[g.rng.randi_range(0, cn.size() - 1)])
 	if g.danger >= 50 and str(c.get("nguy_hiem", "")) != "" and not g.flags.has(k + "_nh_%d" % g.day):
 		g.flags[k + "_nh_%d" % g.day] = true
 		return str(c["nguy_hiem"])
