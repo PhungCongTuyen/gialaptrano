@@ -182,7 +182,8 @@ func _process(delta: float) -> void:
 	_cap_nhat_cua_tro(delta)
 	# trong phòng trọ: môi trường trong nhà (tường kín, chỉ đèn tuýp + nắng qua cửa sổ)
 	if not intro_trong_nha and env_pt != null and world_env != null:
-		var in_pt: bool = _trong_phong_tro() if pt_root != null else (in_room and player.global_position.distance_to(OLD_ORIGIN) < 8.0)
+		# phòng liền mạch với phố: giữ nguyên môi trường ngoài trời (đổi môi trường làm trời ngoài cửa đổi màu)
+		var in_pt: bool = false if pt_root != null else (in_room and player.global_position.distance_to(OLD_ORIGIN) < 8.0)
 		var want_env: Environment = env_pt if in_pt else env
 		if world_env.environment != want_env:
 			world_env.environment = want_env
@@ -792,7 +793,7 @@ const BLOCK_SPECS: Dictionary = {
 	# quán photocopy: căn đầu dãy phía nam (cạnh khe có bụi cây thứ hai), tầng trệt mở, đi thẳng vào
 	"photo": {"main_i": 0, "main_model": "res://models/nha/quan_photo.glb", "main_rong": 4.4, "main_kieu": "photo", "di_vao": true},
 	# nhà cấp 4 mình thuê (model riêng, một tầng); bên trái: nhà bà chủ trọ
-	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro_tripo.glb", "main_du_phong": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
+	"door_old": {"front": "gate", "floors": 1, "main_model": "res://models/nha/nha_tro_mt.glb", "main_du_phong": "res://models/nha/nha_tro.glb", "main_rong": 4.0,
 		"trai_model": "res://models/nha/nha_chu_tro.glb", "trai_rong": 4.2,
 		"phai_model": "res://models/nha/nha_ben.glb", "phai_rong": 4.1},   # bên phải: nhà hàng xóm (chỉ để nhìn)
 }
@@ -881,7 +882,7 @@ func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
 	if not nice and nha_minh != null and ResourceLoader.exists("res://models/nha/nha_tro_cua.glb"):
 		# phòng trọ nằm ngay trong căn nhà trọ ngoài phố: tường trước sát sau mặt tiền (mặt tường z -0,33),
 		# sàn cao 0,15 m (bậc thềm). Toạ độ phòng: +Z là phía mặt tiền.
-		root.position = Vector3(0, 0.15, -0.34 - 0.62 - sz.z / 2.0)   # tường trước dày 0,62 lấp khối mặt tiền
+		root.position = Vector3(0, 0.15, -0.34 - 0.2 - sz.z / 2.0)   # tường trước dày 0,2 ngay sau lớp mặt tiền
 		nha_minh.add_child(root)
 		pt_root = root
 		_tao_cua_tro()
@@ -1192,9 +1193,9 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, -0.1, 0))
 	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, h + 0.15, 0))
 	_vp_col(root, Vector3(w + 1, h, 0.3), Vector3(0, h / 2.0, -d / 2.0 - 0.15))
-	_vp_col(root, Vector3(w / 2.0 + 0.5 - 1.09, h, 0.62), Vector3((-w / 2.0 - 0.5 - 1.09) / 2.0, h / 2.0, d / 2.0 + 0.31))
-	_vp_col(root, Vector3(w / 2.0 + 0.5, h, 0.62), Vector3((w / 2.0 + 0.5) / 2.0, h / 2.0, d / 2.0 + 0.31))
-	_vp_col(root, Vector3(1.09, h - 2.85, 0.62), Vector3(-0.545, (2.85 + h) / 2.0, d / 2.0 + 0.31))
+	_vp_col(root, Vector3(w / 2.0 + 0.5 - 1.09, h, 0.2), Vector3((-w / 2.0 - 0.5 - 1.09) / 2.0, h / 2.0, d / 2.0 + 0.1))
+	_vp_col(root, Vector3(w / 2.0 + 0.5, h, 0.2), Vector3((w / 2.0 + 0.5) / 2.0, h / 2.0, d / 2.0 + 0.1))
+	_vp_col(root, Vector3(1.09, h - 2.85, 0.2), Vector3(-0.545, (2.85 + h) / 2.0, d / 2.0 + 0.1))
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(-w / 2.0 - 0.15, h / 2.0, 0))
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(w / 2.0 + 0.15, h / 2.0, 0))
 	# đồ đạc (bố cục docs/GHI_CHU_DU_AN.md mục 7: đứng trong phòng nhìn ra phố, cửa đi bên phải, cửa sổ bên trái)
@@ -1435,9 +1436,11 @@ func _walk_anim(n: Node3D, moving: bool, speed: float = 1.25, phase: float = 0.0
 			return
 		var ap: AnimationPlayer = o.get_meta("anim")
 		var want: String = "di_bo" if moving else str(n.get_meta("idle_anim", "dung"))
+		var doi: Dictionary = n.get_meta("anim_map", {})
+		want = str(doi.get(want, want))
 		if ap.current_animation != want and ap.has_animation(want):
 			ap.play(want, 0.35)
-		ap.speed_scale = clampf(speed / 1.25, 0.6, 1.9) if moving else 1.0
+		ap.speed_scale = (clampf(speed / 1.25, 0.6, 1.9) if not want.begins_with("mx/") else clampf(speed / 1.2, 0.6, 1.6)) if moving else 1.0
 	else:
 		town.animate_walk(n.get_meta("parts", {}), phase, moving)
 
@@ -1734,6 +1737,45 @@ var _nv_nu_i: int = 0
 
 ## Đặt một người MPFB. Trả về nút ngoài quay mặt về -Z khi yaw = 0 (giống các model cũ);
 ## model bên trong quay mặt về +Z nên được xoay 180°. Có meta "anim" là AnimationPlayer.
+## Thư viện hoạt ảnh dùng chung "mx" (tools/blender/mixamo_dong_tac.py -> models/nguoi/dong_tac_mx.glb, chuyển từ
+## Mixamo sang khung xương game_engine của người MPFB). Đường dẫn xương trong rãnh hoạt ảnh được đổi theo từng
+## mô hình (mỗi người một tên khung xương), nên làm một lần cho mỗi đường dẫn rồi dùng lại.
+const MX_MOT_LAN: Array = ["ngoi_xuong", "dung_day", "nhat_do", "lay_do_cao", "bam_nut", "vay_tay", "nhay", "quay_trai", "quay_phai"]
+var _mx_goc: AnimationLibrary = null
+var _mx_goc_duong: String = ""
+var _mx_theo_duong: Dictionary = {}
+
+func _mx_thu_vien(duong_xuong: String) -> AnimationLibrary:
+	if _mx_goc == null:
+		if not ResourceLoader.exists(NGUOI + "dong_tac_mx.glb"):
+			return null
+		var sc: Node = (load(NGUOI + "dong_tac_mx.glb") as PackedScene).instantiate()
+		var aps: Array = sc.find_children("*", "AnimationPlayer", true, false)
+		var sks: Array = sc.find_children("*", "Skeleton3D", true, false)
+		if aps.is_empty() or sks.is_empty():
+			sc.free()
+			return null
+		var ap0: AnimationPlayer = aps[0]
+		_mx_goc_duong = str(ap0.get_node(ap0.root_node).get_path_to(sks[0]))
+		_mx_goc = AnimationLibrary.new()
+		for a in ap0.get_animation_list():
+			_mx_goc.add_animation(a, ap0.get_animation(a))
+		sc.free()
+	if _mx_theo_duong.has(duong_xuong):
+		return _mx_theo_duong[duong_xuong]
+	var lib: AnimationLibrary = AnimationLibrary.new()
+	for a in _mx_goc.get_animation_list():
+		var an: Animation = _mx_goc.get_animation(a).duplicate()
+		for t in an.get_track_count():
+			var p: String = str(an.track_get_path(t))
+			if p.begins_with(_mx_goc_duong + ":"):
+				an.track_set_path(t, NodePath(duong_xuong + p.substr(_mx_goc_duong.length())))
+		an.loop_mode = Animation.LOOP_NONE if MX_MOT_LAN.has(str(a)) else Animation.LOOP_LINEAR
+		lib.add_animation(a, an)
+	_mx_theo_duong[duong_xuong] = lib
+	return lib
+
+
 func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, seek: float = -1.0, tp: Dictionary = {}, tp_key: String = "") -> Node3D:
 	var path: String = NGUOI + name + ".glb"
 	if not ResourceLoader.exists(path):
@@ -1757,6 +1799,10 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 		var ap: AnimationPlayer = aps[0]
 		for a in ap.get_animation_list():
 			ap.get_animation(a).loop_mode = Animation.LOOP_NONE if ANIM_MOT_LAN.has(str(a)) else Animation.LOOP_LINEAR
+		if sks.size() > 0 and not ap.has_animation_library("mx"):
+			var lib: AnimationLibrary = _mx_thu_vien(str(ap.get_node(ap.root_node).get_path_to(sks[0])))
+			if lib != null:
+				ap.add_animation_library("mx", lib)
 		outer.set_meta("anim", ap)
 		if ap.has_animation(anim):
 			ap.play(anim)
@@ -2881,8 +2927,10 @@ func _cu_dan_luc(h: int) -> Dictionary:
 	var out: Dictionary = {}
 	for c in cu_dan:
 		if str(c["id"]) == "nam":
+			# bà Năm ở nhà / ra cửa / lên gác do _ba_nam_dieu_khien lo (một thân người đi lại liên tục);
+			# chỉ giao cho hệ người đi bộ khi bà đã khoá cửa ra phố
 			var l: Array = _lich_ba_nam(h)
-			if not l.is_empty():
+			if not l.is_empty() and str(l[0]) == "di" and _ba_ra_pho:
 				out["nam"] = l
 			continue
 		for e in c["lich"]:
@@ -2948,9 +2996,10 @@ func _cap_nhat_nha_ba(h: int) -> void:
 	var n: Node3D = nha_ba["node"]
 	var lich: Array = _lich_ba_nam(h)
 	# bà đi vắng (chợ, siêu thị, đi dạo) thì khoá cửa xếp, tắt đèn, tắt tivi
-	var mo: bool = not lich.is_empty() and str(lich[0]) != "di"
-	var xem_tv: bool = mo and lich[0] == "o_nha" and lich[1] == "tv"
-	var nau: bool = mo and lich[0] == "o_nha" and lich[1] == "bep"
+	var mo: bool = bool(nha_ba.get("cua_mo", not lich.is_empty() and str(lich[0]) != "di"))
+	var o_cho: String = str(nha_ba.get("ba_den", ""))       # chỗ bà đã tới nơi (đang đi thì rỗng)
+	var xem_tv: bool = mo and o_cho == "tv"
+	var nau: bool = mo and o_cho == "bep"
 	var toi: bool = h >= 17 or h < 7
 	var khoa: String = "%s|%s|%s|%s" % [mo, xem_tv, nau, toi]
 	if str(nha_ba.get("_khoa", "")) == khoa:
@@ -3042,7 +3091,7 @@ func _tao_tv_quat_nha_ba() -> void:
 	nha_ba["tv_mat"] = tm
 	# đèn hắt từ màn hình (màu theo hình đang chiếu, chập chờn)
 	var dl: OmniLight3D = OmniLight3D.new()
-	dl.position = Vector3(1.2, 0.98, -1.2)
+	dl.position = Vector3(-0.6, 0.98, -5.55)
 	dl.omni_range = 2.6
 	dl.light_energy = 0.35
 	dl.shadow_enabled = false
@@ -3050,20 +3099,26 @@ func _tao_tv_quat_nha_ba() -> void:
 	n.add_child(dl)
 	nha_ba["tv_den"] = dl
 	# thân tivi CRT (mô hình Tripo, gốc ở đáy giữa) đặt trên mặt tủ tivi: Blender (1,5; 1,2; 0,6)
-	_gan_mo_hinh_tripo(n, "tivi_tripo", "tivi", Vector3(1.5, 0.6, -1.2), ".png")
+	var tvm: Node3D = _gan_mo_hinh_tripo(n, "tivi_tripo", "tivi", Vector3(-0.6, 0.6, -6.175), ".png")
+	if tvm != null:
+		tvm.rotation.y = PI / 2.0       # mặt tivi (mô hình quay -X) xoay ra phía cửa nhà
+	# cửa xếp kéo tay: gốc ở trụ trái, co / giãn theo tay bà kéo (_cap_nhat_cua_xep_keo)
+	if ResourceLoader.exists("res://models/nha/cua_xep_ba.glb"):
+		var xep: Node3D = (load("res://models/nha/cua_xep_ba.glb") as PackedScene).instantiate()
+		xep.position = Vector3(-1.8, 0.0, -0.33)
+		n.add_child(xep)
+		town._nha_fix(xep)
+		nha_ba["xep"] = xep
+		nha_ba["xep_rong"] = 0.43
 	# mặt tiền tầng 2, tầng 3, mái: gian giữa của mô hình Tripo, đã đặt sẵn theo toạ độ nhà (tools: _tam/tripo)
 	_gan_mo_hinh_tripo(n, "mat_tien_ba_tripo", "mat_tien", Vector3.ZERO, ".jpg", true)
-	# quạt cây: đầu quạt trên đỉnh cột (Blender (0,15; 2,0; 1,05)), cánh ở tâm trục
-	var dau: Node3D = (load("res://models/nha/quat_cay_dau.glb") as PackedScene).instantiate()
-	dau.position = Vector3(0.15, 1.05, -2.0)
-	n.add_child(dau)
-	var canh: Node3D = (load("res://models/nha/quat_cay_canh.glb") as PackedScene).instantiate()
-	canh.position = Vector3(0.0, 0.1, 0.05)
-	dau.add_child(canh)
+	# (quạt cây đã bỏ: bà dùng quạt trần, giữa phòng khách để trống làm lối đi)
+	var dau: Node3D = Node3D.new()
+	var canh: Node3D = Node3D.new()
 	var tran: Node3D = (load("res://models/nha/quat_tran_canh.glb") as PackedScene).instantiate()
 	tran.position = Vector3(-0.3, 3.04, -3.0)
 	n.add_child(tran)
-	for q in [dau, canh, tran]:
+	for q in [tran]:
 		for mi in (q as Node).find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	nha_ba["quat_dau"] = dau
@@ -3219,6 +3274,8 @@ func _dong_mo_cua_bep() -> void:
 var _quat_t: float = 0.0
 
 func _quay_quat_nha_ba(delta: float) -> void:
+	if not nha_ba.is_empty():
+		_cap_nhat_cua_xep_keo(delta)
 	if nha_ba.is_empty() or not nha_ba.has("quat_dau"):
 		return
 	_cap_nhat_dong_ho_lich_ba()
@@ -3722,6 +3779,7 @@ func _ngo_bui_cay2() -> void:
 func _cap_nhat_cu_dan(h: int) -> void:
 	if cu_dan.is_empty():
 		_nap_cu_dan()
+	_ba_nam_dieu_khien()
 	var hien: Dictionary = _cu_dan_luc(h)
 	var lan_dau: bool = _nhom_key == ""
 	if lan_dau:
@@ -3977,6 +4035,319 @@ func _spawn_o_nha(c: Dictionary, noi: String = "tv", khuat: bool = false) -> voi
 			(sks[0] as Skeleton3D).add_child(NAU_AN.new())
 	_walk_anim(n, false)
 	groups.append([n])
+
+
+## ---------------------------------------------------------------- bà Năm đi lại tự nhiên trong nhà
+## Một thân người duy nhất: đứng dậy khỏi ghế rồi mới đi, đi theo lối giữa nhà (không xuyên đồ), tự ra kéo cửa xếp
+## (mở sáng 6h, đóng khi đi vắng / 20h), lên gác ngủ bằng cầu thang. Toạ độ trong nhà (Godot, gốc nhà bà).
+var _ba_ra_pho: bool = false      # bà đã khoá cửa đi ra phố (hệ người đi bộ lo tiếp)
+const BA_GIUA: Vector3 = Vector3(0.1, 0.0, -2.25)            # điểm nút giữa phòng khách
+const BA_LOI: Dictionary = {
+	"tv": [Vector3(0.15, 0, -3.6), Vector3(-0.95, 0, -3.6), Vector3(-0.95, 0, -3.1)],
+	"bep": [Vector3(0.4, 0, -5.6), Vector3(0.45, 0, -6.5), Vector3(0.45, 0, -7.1), Vector3(-0.35, 0, -7.65), Vector3(-0.8, 0, -7.95)],
+	"an": [Vector3(0.4, 0, -5.6), Vector3(0.45, 0, -6.5), Vector3(0.45, 0, -7.1), Vector3(-0.4, 0, -8.2), Vector3(-0.4, 0, -9.6), Vector3(0.35, 0, -9.7), Vector3(0.35, 0, -9.25)],
+	"cua": [Vector3(0.1, 0, -0.9), Vector3(0.15, 0, 0.1), Vector3(0.2, 0, 0.9), Vector3(0.75, 0, 0.75)],
+	"keo_trong_trai": [Vector3(0.1, 0, -0.9), Vector3(-1.1, 0, -0.62)],
+	"keo_trong_phai": [Vector3(0.1, 0, -0.9), Vector3(1.4, 0, -0.62)],
+	"keo_ngoai_trai": [Vector3(0.1, 0, -0.9), Vector3(0.15, 0, 0.1), Vector3(-1.4, 0, 0.1)],
+	"keo_ngoai_phai": [Vector3(0.1, 0, -0.9), Vector3(0.15, 0, 0.1), Vector3(1.4, 0, 0.1)],
+	"gac": [Vector3(1.3, 0, -2.25), Vector3(1.3, 3.5, -6.3)],
+}
+const BA_NGOI: Array = ["tv", "an"]      # chỗ ngồi: đi tới trước ghế, quay lưng vào ghế rồi mới ngồi xuống
+const BA_TU_THE: Dictionary = {     # chỗ -> [nhìn về, tư thế]
+	"tv": [Vector3(-0.6, 1.0, -6.2), "ngoi_yen"], "bep": [Vector3(-1.45, 0, -7.95), "dung"],
+	"an": [Vector3(0.35, 0, -8.65), "ngoi_yen"], "cua": [Vector3(0.75, 0, 3.0), "dung"],
+	"keo_trong_trai": [Vector3(3.0, 0, -0.62), "dung"], "keo_trong_phai": [Vector3(-3.0, 0, -0.62), "dung"],
+	"keo_ngoai_trai": [Vector3(3.0, 0, 0.1), "dung"], "keo_ngoai_phai": [Vector3(-3.0, 0, 0.1), "dung"],
+	"gac": [Vector3(1.3, 3.5, -8.0), "dung"],
+}
+
+func _ba_lich_cho() -> String:
+	# bà muốn ở đâu lúc này: tv / bep / an / cua (đứng chờ thu tiền nhà) / ra_pho / ngu
+	var l: Array = _lich_ba_nam()
+	if l.is_empty():
+		return "ngu"
+	if str(l[0]) == "di":
+		return "ra_pho"
+	if str(l[0]) == "ban":
+		return "cua"
+	return str(l[1])
+
+
+func _ba_g(p: Vector3) -> Vector3:
+	return (nha_ba["node"] as Node3D).to_global(p)
+
+
+## Đường đi giữa hai chỗ: lùi theo lối của chỗ cũ tới chỗ rẽ chung, rồi theo lối chỗ mới
+func _ba_duong(tu: String, den: String) -> Array:
+	var a: Array = BA_LOI.get(tu, [])
+	var b: Array = BA_LOI.get(den, [])
+	var k: int = 0
+	while k < a.size() - 1 and k < b.size() - 1 and a[k].is_equal_approx(b[k]):
+		k += 1
+	var d: Array = []
+	for i in range(a.size() - 2, k - 1, -1):
+		d.append(a[i])
+	if k == 0:
+		d.append(BA_GIUA)
+	for i in range(k, b.size()):
+		d.append(b[i])
+	return d
+
+
+func _ba_dat(n: Node3D, cho: String) -> void:
+	var tt: Array = BA_TU_THE[cho]
+	var dv: Vector3 = _ba_g(tt[0]) - n.global_position
+	n.rotation.y = atan2(-dv.x, -dv.z)
+	n.set_meta("idle_anim", tt[1])
+	_walk_anim(n, false)
+	for c in n.find_children("*", "Node", true, false):
+		if c.get_script() == NAU_AN:
+			c.queue_free()
+	if cho == "bep":
+		var sks: Array = n.find_children("*", "Skeleton3D", true, false)
+		if not sks.is_empty():
+			(sks[0] as Skeleton3D).add_child(NAU_AN.new())
+
+
+func _ba_cua(mo: bool) -> void:
+	if bool(nha_ba.get("cua_mo", not mo)) == mo:
+		return
+	nha_ba["cua_mo"] = mo
+	nha_ba.erase("_khoa")
+	_cap_nhat_nha_ba(GameState.hour())
+
+
+## Đi tới một chỗ (đứng dậy trước nếu đang ngồi), xong gọi cb
+func _ba_di_toi(den: String, cb: Callable = Callable()) -> void:
+	var n: Node3D = nha_ba["ba"]
+	var tu: String = str(nha_ba.get("ba_o", "tv"))
+	nha_ba["ba_ban"] = true
+	nha_ba["ba_den"] = ""
+	if den in ["bep", "an"] or tu in ["bep", "an"]:
+		nha_ba["cua_bep_mo"] = true          # đi qua cửa bếp: mở cửa
+	_cap_nhat_nha_ba(GameState.hour())
+	if str(n.get_meta("idle_anim", "dung")) != "dung":
+		# đứng dậy khỏi ghế (động tác thật nếu có thư viện Mixamo), rồi mới bước đi
+		var t_dd: float = _ba_mot_lan(n, "mx/dung_day")
+		if t_dd > 0.0 and tu in BA_NGOI:
+			var tw0: Tween = create_tween()       # vừa đứng lên vừa nhích người ra trước ghế
+			tw0.tween_interval(0.3)
+			tw0.tween_property(n, "global_position", _ba_g(BA_LOI[tu][-2]), minf(1.3, t_dd * 0.6)).set_trans(Tween.TRANS_SINE)
+		n.set_meta("idle_anim", "dung")
+		if t_dd <= 0.0:
+			_walk_anim(n, false)
+		await get_tree().create_timer(maxf(0.9, t_dd - 0.25)).timeout
+		if not is_instance_valid(n):
+			return
+	for c in n.find_children("*", "Node", true, false):
+		if c.get_script() == NAU_AN:
+			c.queue_free()
+	var par: Node3D = n.get_parent()
+	var pts: Array = []
+	for q in _ba_duong(tu, den):
+		pts.append(par.to_local(_ba_g(q)))
+	var ngoi: bool = den in BA_NGOI
+	if ngoi:
+		pts.pop_back()          # dừng trước ghế
+	while not pts.is_empty() and (pts[0] as Vector3).distance_to(n.position) < 0.05:
+		pts.pop_front()         # đang đứng sẵn ở điểm đầu (vừa đứng dậy khỏi ghế)
+	_npc_di(n, pts, 1.0, func():
+		if not is_instance_valid(n):
+			return
+		if ngoi:
+			# quay mặt về hướng ngồi, lùi nửa bước vào ghế rồi hạ người xuống
+			var tt: Array = BA_TU_THE[den]
+			var dv: Vector3 = _ba_g(tt[0]) - n.global_position
+			var tw: Tween = create_tween()
+			tw.tween_property(n, "rotation:y", n.rotation.y + wrapf(atan2(-dv.x, -dv.z) - n.rotation.y, -PI, PI), 0.45)
+			if not _ba_mx(n):
+				tw.tween_property(n, "global_position", _ba_g(BA_LOI[den][-1]), 0.55)
+			await tw.finished
+			if not is_instance_valid(n):
+				return
+			# động tác ngồi xuống thật: chân đứng yên trước ghế, hông hạ dần ra sau lên mặt ghế
+			var t_nx: float = _ba_mot_lan(n, "mx/ngoi_xuong")
+			if t_nx > 0.0:
+				# hông lùi dần về giữa mặt ghế trong lúc hạ người
+				var tw2: Tween = create_tween()
+				tw2.tween_interval(0.25)
+				tw2.tween_property(n, "global_position", _ba_g(BA_LOI[den][-1]), minf(1.3, t_nx * 0.6)).set_trans(Tween.TRANS_SINE)
+				await get_tree().create_timer(t_nx - 0.2).timeout
+				if not is_instance_valid(n):
+					return
+		nha_ba["ba_o"] = den
+		_ba_dat(n, den)
+		nha_ba["ba_den"] = den
+		nha_ba["ba_ban"] = false
+		_cap_nhat_nha_ba(GameState.hour())
+		if cb.is_valid():
+			cb.call())
+
+
+## Bà kéo cửa xếp: đứng ở mép cửa (chỗ tu), nắm tay nắm kéo đi tới chỗ den; mép cửa đi theo tay bà
+func _ba_keo_cua(tu: String, den: String, dong: bool, cb: Callable) -> void:
+	var n: Node3D = nha_ba["ba"]
+	nha_ba["ba_ban"] = true
+	var a: Vector3 = BA_LOI[tu][-1]
+	var b: Vector3 = BA_LOI[den][-1]
+	nha_ba["keo"] = {"x0": a.x, "x1": b.x, "e0": 0.43 if dong else 3.6, "e1": 3.6 if dong else 0.43}
+	if _ba_mx(n):
+		# nắm tay nắm, mặt hướng về phía cánh cửa, lùi dần kéo cửa theo
+		var dv: Vector3 = _ba_g(a) - _ba_g(b)
+		n.rotation.y = atan2(-dv.x, -dv.z)
+		n.set_meta("idle_anim", "mx/keo")
+		_walk_anim(n, false)
+		var tw: Tween = create_tween()
+		tw.tween_property(n, "global_position", _ba_g(b), absf(b.x - a.x) / 0.5)
+		await tw.finished
+		if not is_instance_valid(n):
+			return
+		n.set_meta("idle_anim", "dung")
+		_walk_anim(n, false)
+		nha_ba.erase("keo")
+		nha_ba["xep_rong"] = 3.6 if dong else 0.43
+		_ba_cua(not dong)
+		nha_ba["ba_o"] = den
+		_ba_dat(n, den)
+		await get_tree().create_timer(0.5).timeout
+		cb.call()
+		return
+	_npc_di(n, [n.get_parent().to_local(_ba_g(b))], 0.55, func():
+		nha_ba.erase("keo")
+		nha_ba["xep_rong"] = 3.6 if dong else 0.43
+		_ba_cua(not dong)
+		nha_ba["ba_o"] = den
+		if is_instance_valid(n):
+			_ba_dat(n, den)
+		await get_tree().create_timer(0.5).timeout
+		cb.call())
+
+
+## Mỗi khung hình: bề rộng cửa xếp theo tay bà (đang kéo) hoặc theo trạng thái cửa
+func _cap_nhat_cua_xep_keo(delta: float) -> void:
+	var xep = nha_ba.get("xep", null)
+	if xep == null:
+		return
+	var rong: float = float(nha_ba.get("xep_rong", 0.43))
+	var k = nha_ba.get("keo", null)
+	var b = nha_ba.get("ba", null)
+	if k != null and b != null and is_instance_valid(b):
+		var bx: float = (nha_ba["node"] as Node3D).to_local((b as Node3D).global_position).x
+		var t: float = clampf((bx - float(k["x0"])) / (float(k["x1"]) - float(k["x0"])), 0.0, 1.0)
+		rong = lerpf(float(k["e0"]), float(k["e1"]), t)
+	else:
+		rong = move_toward(rong, 0.43 if bool(nha_ba.get("cua_mo", true)) else 3.6, delta * 3.0)
+	nha_ba["xep_rong"] = rong
+	(xep as Node3D).scale.x = rong / 3.6
+
+
+## Bà có thư viện động tác Mixamo (đi kiểu người già, ngồi xuống / đứng dậy, kéo cửa)?
+func _ba_mx(n: Node3D) -> bool:
+	return n.has_meta("anim_map")
+
+
+## Chạy một động tác một lần (mx/...), trả về thời lượng (0 nếu không có)
+func _ba_mot_lan(n: Node3D, ten: String) -> float:
+	if not n.has_meta("npc"):
+		return 0.0
+	var o: Node3D = n.get_meta("npc")
+	if not is_instance_valid(o) or not o.has_meta("anim"):
+		return 0.0
+	var ap: AnimationPlayer = o.get_meta("anim")
+	if not ap.has_animation(ten):
+		return 0.0
+	ap.speed_scale = 1.0
+	ap.play(ten, 0.3)
+	return ap.get_animation(ten).length
+
+
+func _ba_tao(cho: String) -> Node3D:
+	var c: Dictionary = _cu_dan_by_id.get("nam", {})
+	if c.is_empty():
+		return null
+	var pos: Vector3 = _ba_g(BA_LOI[cho][-1])
+	var n: StaticBody3D = _make_cu_dan(pos, c)
+	var npc_o = n.get_meta("npc") if n.has_meta("npc") else null
+	if npc_o != null and (npc_o as Node3D).has_meta("anim") and (npc_o.get_meta("anim") as AnimationPlayer).has_animation("mx/di_gia"):
+		n.set_meta("anim_map", {"di_bo": "mx/di", "di_bo_goc": "mx/di", "dung": "mx/dung", "ngoi_yen": "mx/ngoi"})
+	n.global_position = pos
+	n.set_meta("in_group", false)
+	n.set_meta("don_vi", "o_nha:" + cho)
+	nha_ba["ba"] = n
+	nha_ba["ba_o"] = cho
+	_ba_dat(n, cho)
+	return n
+
+
+func _ba_huy() -> void:
+	var n = nha_ba.get("ba", null)
+	if n != null and is_instance_valid(n):
+		(n as Node).queue_free()
+	nha_ba.erase("ba")
+	nha_ba["ba_den"] = ""
+	nha_ba["ba_ban"] = false
+
+
+## Mỗi khung hình: so chỗ bà đang ở với lịch, cho bà tự đi tới (không hiện / biến mất trước mắt người chơi)
+func _ba_nam_dieu_khien() -> void:
+	if nha_ba.is_empty() or _cu_dan_by_id.is_empty():
+		return
+	var muon: String = _ba_lich_cho()
+	var n = nha_ba.get("ba", null)
+	var co: bool = n != null and is_instance_valid(n)
+	if not bool(nha_ba.get("ba_khoi", false)):
+		# lần dựng đầu (vào game / nạp màn): đặt ngay đúng chỗ, cửa theo lịch
+		nha_ba["ba_khoi"] = true
+		_ba_ra_pho = muon == "ra_pho"
+		nha_ba["cua_mo"] = muon != "ra_pho" and muon != "ngu"
+		if nha_ba["cua_mo"]:
+			_ba_tao(muon)
+			nha_ba["ba_den"] = muon
+		nha_ba.erase("_khoa")
+		return
+	if co and bool(nha_ba.get("ba_ban", false)):
+		return
+	if muon == "ngu" or muon == "ra_pho":
+		if not co:
+			if muon == "ngu":
+				_ba_ra_pho = false
+			return
+		var ra: bool = muon == "ra_pho"
+		# ra phố: bước ra ngoài rồi kéo cửa sau lưng; đi ngủ: kéo cửa từ trong rồi lên gác
+		var dau: String = "keo_ngoai_trai" if ra else "keo_trong_trai"
+		_ba_di_toi(dau, func():
+			_ba_keo_cua(dau, "keo_ngoai_phai" if ra else "keo_trong_phai", true, func():
+				if ra:
+					_ba_huy()
+					_ba_ra_pho = true
+					return
+				_ba_di_toi("gac", func(): _ba_huy())))
+		return
+	# bà cần ở trong nhà / trước cửa
+	if not co:
+		if _ba_ra_pho:
+			# đi phố về: đợi bóng đi bộ của bà khuất hẳn rồi bà mới xuất hiện ở bậc cửa (chỗ người chơi không nhìn)
+			for wk in walkers:
+				if str(wk.get("id", "")) == "nam":
+					return
+			if _thay_duoc(_ba_g(BA_LOI["keo_ngoai_phai"][-1]), 30.0):
+				return
+			_ba_ra_pho = false
+			var b: Node3D = _ba_tao("keo_ngoai_phai")
+			if b == null:
+				return
+			_ba_keo_cua("keo_ngoai_phai", "keo_ngoai_trai", false, func(): _ba_di_toi(muon))
+			return
+		# sáng dậy: từ trên gác đi xuống, ra kéo cửa xếp mở rồi mới đi nấu
+		var b2: Node3D = _ba_tao("gac")
+		if b2 == null:
+			return
+		_ba_di_toi("keo_trong_phai", func():
+			_ba_keo_cua("keo_trong_phai", "keo_trong_trai", false, func(): _ba_di_toi(muon)))
+		return
+	if str(nha_ba.get("ba_o", "")) != muon:
+		_ba_di_toi(muon)
 
 
 ## Người bán hàng: đứng cạnh hàng / cửa quán, quay mặt ra đường.
@@ -5305,23 +5676,39 @@ func _day1_begin() -> void:
 	hud.transition(_day1_wife_home, 0.8)
 
 
-## Vợ đi làm về: mở cửa bước vào, đi tới đứng trước mặt (cách ~1,5 m) rồi mới nói, nhắc tiền nhà
+## Vợ đi làm về: đứng ngoài mở cửa, bước vào, quay lại khép cửa, đi tới đứng trước mặt (cách ~1,5 m) rồi mới nói
 func _day1_wife_home() -> void:
 	var w: Node3D = wives[0]
 	var d: float = OLD_SIZE.z
 	player.teleport(_pt_g(Vector3(-0.2, 1.0, 0.4)), _pt_yaw(PI))      # giữa phòng, nhìn ra cửa
 	player.set_pitch(-0.05)
-	if not cua_tro.is_empty():
-		cua_tro["mo"] = true
-		(cua_tro["node"] as Node3D).rotation.y = deg_to_rad(92.0)
+	var co_cua: bool = not cua_tro.is_empty()
+	if co_cua:
+		cua_tro["mo"] = false
+		(cua_tro["node"] as Node3D).rotation.y = 0.0
 	w.visible = true
-	w.position = Vector3(-0.55, 0.8, d / 2.0 - 0.45)     # vừa bước qua cửa
+	w.position = Vector3(-0.55, 0.8, d / 2.0 + 0.75 if co_cua else d / 2.0 - 0.45)     # đứng ngoài bậc cửa
 	w.rotation = Vector3.ZERO      # mặt hướng vào phòng (-Z)
-	_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, false)
-	_npc_di(w, [Vector3(-0.45, 0.8, 1.7), Vector3(-0.3, 0.8, 1.25)], 1.05, func():
-		_npc_quay_ve(w, player.global_position)
-		_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, true)
-		_say("Vợ", "Tiền nhà tháng này sắp phải đóng rồi, mà giờ không có tiền thì chúng mình làm sao đây?", _day1_knock, "day1_03"))
+	var npc = w.get_meta("npc") if w.has_meta("npc") else null
+	_npc_nhin(npc, false)
+	var vao_noi: Callable = func():
+		_npc_di(w, [Vector3(-0.45, 0.8, 1.7), Vector3(-0.3, 0.8, 1.25)], 1.05, func():
+			_npc_quay_ve(w, player.global_position)
+			_npc_nhin(npc, true)
+			_say("Vợ", "Tiền nhà tháng này sắp phải đóng rồi, mà giờ không có tiền thì chúng mình làm sao đây?", _day1_knock, "day1_03"))
+	if not co_cua:
+		vao_noi.call()
+		return
+	await get_tree().create_timer(0.5).timeout
+	cua_tro["mo"] = true                      # vợ đẩy cửa vào
+	await get_tree().create_timer(0.7).timeout
+	_npc_di(w, [Vector3(-0.5, 0.8, d / 2.0 - 0.75)], 1.0, func():
+		# quay lại khép cửa sau lưng
+		_npc_quay_ve(w, _pt_g(Vector3(-0.55, 1.0, d / 2.0 + 1.0)))
+		await get_tree().create_timer(0.5).timeout
+		cua_tro["mo"] = false
+		await get_tree().create_timer(0.8).timeout
+		vao_noi.call())
 
 
 ## Có người đập cửa: vợ giật mình quay ra cửa, lùi sang một bên; mình cũng nhìn ra cửa
@@ -5330,8 +5717,6 @@ func _day1_knock() -> void:
 	hud.play_sfx("res://sfx/knock.wav")
 	_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, false)
 	var cua: Vector3 = _pt_g(Vector3(-0.55, 1.5, OLD_SIZE.z / 2.0))
-	if not cua_tro.is_empty():
-		cua_tro["mo"] = false        # vợ vào rồi khép cửa; tiếng đập cửa từ ngoài
 	_npc_di(w, [Vector3(0.35, 0.8, 1.4)], 1.2, func(): _npc_quay_ve(w, cua))
 	player._look_at_point(cua, 0.6)
 	_say("Tôi (nghĩ thầm)", "Ai mà đập cửa mạnh thế này?", _day1_door, "day1_04")
@@ -5348,13 +5733,48 @@ func _npc_di(n: Node3D, pts: Array, speed: float = 1.1, cb: Callable = Callable(
 	var cur: Vector3 = n.position
 	var yaw: float = n.rotation.y
 	_walk_anim(n, true, speed)
+	var mx: bool = n.has_meta("anim_map")
 	for p in pts:
 		var q: Vector3 = p
 		var dv: Vector3 = q - cur
 		var want: float = atan2(-dv.x, -dv.z)
-		var to_yaw: float = yaw + wrapf(want - yaw, -PI, PI)
-		tw.tween_property(n, "rotation:y", to_yaw, 0.3).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(n, "position", q, Vector2(dv.x, dv.z).length() / speed)
+		var goc: float = wrapf(want - yaw, -PI, PI)
+		var to_yaw: float = yaw + goc
+		if mx:
+			# người có động tác Mixamo: bước chân tại chỗ khi đổi hướng (góc càng lớn quay càng lâu),
+			# lên / xuống cầu thang thì đổi sang động tác bước bậc
+			var buoc: String = "mx/len_thang" if dv.y > 0.3 else ("mx/xuong_thang" if dv.y < -0.3 else "")
+			# rẽ: góc lớn (> 130°) dùng bước quay ngược khi đang đi, góc vừa dùng bước rẽ trái / phải,
+			# thời gian xoay theo độ dài động tác để chân bước khớp với thân
+			var re: String = ""
+			var t_re: float = maxf(0.25, absf(goc) / 2.4)
+			if absf(goc) > 2.3:
+				re = "mx/quay_lai_di"
+			elif absf(goc) > 0.6:
+				re = "mx/re_trai" if goc > 0.0 else "mx/re_phai"
+			var ap_n: AnimationPlayer = null
+			if n.has_meta("npc") and (n.get_meta("npc") as Node3D).has_meta("anim"):
+				ap_n = (n.get_meta("npc") as Node3D).get_meta("anim")
+			if re != "" and ap_n != null and ap_n.has_animation(re):
+				var dai: float = ap_n.get_animation(re).length
+				t_re = clampf(dai * (absf(goc) / (PI if re == "mx/quay_lai_di" else PI / 2.0)), 0.5, dai * 1.3)
+			else:
+				re = ""
+			var re_c: String = re
+			tw.tween_callback(func():
+				var m: Dictionary = n.get_meta("anim_map", {})
+				m["di_bo"] = re_c if re_c != "" else str(m.get("di_bo_goc", m.get("di_bo", "")))
+				n.set_meta("anim_map", m)
+				_walk_anim(n, true, speed))
+			tw.tween_property(n, "rotation:y", to_yaw, t_re).set_trans(Tween.TRANS_SINE)
+			tw.tween_callback(func():
+				var m2: Dictionary = n.get_meta("anim_map", {})
+				m2["di_bo"] = buoc if buoc != "" else str(m2.get("di_bo_goc", ""))
+				n.set_meta("anim_map", m2)
+				_walk_anim(n, true, speed))
+		else:
+			tw.tween_property(n, "rotation:y", to_yaw, 0.3).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(n, "position", q, (Vector2(dv.x, dv.z).length() + absf(dv.y) * 0.6) / speed)
 		cur = q
 		yaw = to_yaw
 	tw.tween_callback(func():

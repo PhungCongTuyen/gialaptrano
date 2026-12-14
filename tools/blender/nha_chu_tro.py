@@ -408,6 +408,27 @@ def bep(p, IN, XI):
     box(p.bm("KinhToi"), (1.275, Y1 - 0.012, 1.75), (0.35, 0.01, 0.35))
 
 
+def cua_xep_ba():
+    """cửa xếp sắt đóng kín, gốc ở trụ trái (x 0 .. rộng), mặt phẳng y = 0; Godot co theo trục x khi mở"""
+    p = Prop("cua_xep_ba")
+    rong = 2 * (HW - TR)
+    nan = 26
+    cx_ = p.bm("SatXanh")
+    for k in range(nan + 1):
+        x = rong * k / nan
+        box(cx_, (x, 0, 1.56), (0.02, 0.04, 2.86))
+        if k < nan:
+            xn = rong * (k + 1) / nan
+            for zz in (0.5, 1.3, 2.1):
+                d = Vector((xn - x, 0, 0.7))
+                L = d.length
+                ang = math.atan2(d.z, d.x)
+                box(cx_, ((x + xn) / 2, 0, zz + 0.35), (L, 0.015, 0.02), rot=(0, -ang, 0))
+                box(cx_, ((x + xn) / 2, 0, zz + 0.35), (L, 0.015, 0.02), rot=(0, ang, 0))
+    box(cx_, (rong - 0.04, -0.03, 1.1), (0.04, 0.05, 0.18))      # tay nắm ở mép kéo
+    done(p)
+
+
 def cua_bep():
     """Cánh cửa bếp gỗ sơn xanh cũ, gốc ở bản lề (Blender (0,8; 6,58)), cánh đóng nằm về phía -X;
     Godot xoay quanh trục Y: 0 = đóng, -90° = mở hẳn vào trong bếp."""
@@ -578,58 +599,44 @@ def nha_chu_tro():
     rows = lathe(p.bm("ChauDat"), [(0.0, 0.0), (0.05, 0.0), (0.07, 0.06), (0.07, 0.08), (0.0, 0.08)], seg=12)
     _move(rows, (-XI + 0.25, 0.75, 0.64))
 
-    # ghế bành gỗ tay vịn của bà (quay về tivi bên phải) - kiểu ghế gỗ trong ảnh tham khảo
-    GHE = (-0.6, 1.55)
-    gx, gy = GHE
-    gw = p.bm("GoNau", bevel=0.008)
-    box(gw, (gx, gy, 0.44), (0.5, 0.5, 0.05))                                  # mặt ngồi
-    for (dx, dy) in ((-0.22, -0.22), (0.22, -0.22), (-0.22, 0.22), (0.22, 0.22)):
-        box(gw, (gx + dx, gy + dy, 0.21), (0.05, 0.05, 0.42))
-    box(gw, (gx - 0.25, gy, 0.75), (0.05, 0.5, 0.65))                          # tựa lưng (phía trái, ngồi nhìn sang phải)
-    for dy in (-0.15, 0.0, 0.15):
-        box(gw, (gx - 0.24, gy + dy, 0.75), (0.03, 0.06, 0.55))
-    for dy in (-0.24, 0.24):
-        tb(gw, [(gx - 0.25, gy + dy, 0.68), (gx + 0.05, gy + dy, 0.68), (gx + 0.22, gy + dy, 0.62), (gx + 0.24, gy + dy, 0.44)], 0.025, seg=6)
-    # đệm ngồi
-    box(p.bm("VaiDem", bevel=0.02), (gx, gy, 0.49), (0.44, 0.44, 0.05))
-    # tủ tivi + tivi màn phẳng cũ (màn hình: vật liệu ManHinhTV, Godot bật / tắt)
-    tvx = XI - 0.25
-    TVY = 1.2                                    # tủ tivi sát cửa hơn: chừa lối bước lên cầu thang
-    box(p.bm("GoNau", bevel=0.006), (tvx, TVY, 0.3), (0.45, 1.3, 0.6))
+    # (bỏ ghế bành đơn: bà ngồi trường kỷ xem tivi, giữa phòng khách để trống làm lối đi)
+    # tủ tivi sát tường ngăn bếp (bên trái cửa bếp), tivi quay ra phía cửa; màn hình: vật liệu ManHinhTV (Godot bật / tắt).
+    # Thân tivi CRT là mô hình Tripo riêng (models/nha/tivi_tripo.glb, Godot đặt lên mặt tủ và xoay ra trước)
+    TVX, TVY = -0.6, IN - 0.225
+    box(p.bm("GoNau", bevel=0.006), (TVX, TVY, 0.3), (0.9, 0.45, 0.6))
     for k in (-1, 1):
-        box(p.bm("SatDen"), (tvx - 0.23, TVY + k * 0.32, 0.3), (0.01, 0.02, 0.18))
-    # thân tivi CRT 29 inch là mô hình Tripo riêng (models/nha/tivi_tripo.glb, Godot đặt lên mặt tủ); ở đây chỉ còn
-    # tấm màn hình mỏng sát mặt kính để Godot chiếu chương trình (vật liệu ManHinhTV)
-    quad_uv(p.bm("ManHinhTV"), [(tvx - 0.252, TVY - 0.3, 0.8), (tvx - 0.252, TVY + 0.3, 0.8), (tvx - 0.252, TVY + 0.3, 1.21), (tvx - 0.252, TVY - 0.3, 1.21)])
-    box(p.bm("NhuaTrang"), (tvx, TVY - 0.45, 0.64), (0.12, 0.05, 0.03))       # điều khiển
-    # bộ trường kỷ gỗ dọc tường trái + bàn trà, ấm chén, phích nước
+        box(p.bm("SatDen"), (TVX + k * 0.2, TVY - 0.23, 0.3), (0.02, 0.01, 0.18))
+    sy = TVY - 0.252
+    quad_uv(p.bm("ManHinhTV"), [(TVX + 0.3, sy, 0.8), (TVX - 0.3, sy, 0.8), (TVX - 0.3, sy, 1.21), (TVX + 0.3, sy, 1.21)])
+    box(p.bm("NhuaTrang"), (TVX + 0.33, TVY - 0.1, 0.61), (0.12, 0.05, 0.02))       # điều khiển
+    # trường kỷ gỗ đặt ngang giữa phòng khách, tựa lưng phía cửa, ngồi nhìn thẳng vào tivi; bàn trà phía trước
+    BX, BY, BL = -0.95, 3.05, 1.5
     tk = p.bm("GoNau", bevel=0.008)
-    box(tk, (-XI + 0.3, 3.3, 0.44), (0.55, 1.8, 0.06))
-    box(tk, (-XI + 0.06, 3.3, 0.78), (0.06, 1.8, 0.65))
-    for dy in (-0.85, 0.85):
-        box(tk, (-XI + 0.3, 3.3 + dy, 0.55), (0.55, 0.06, 0.3))
-        for dx in (0.05, 0.52):
-            box(tk, (-XI + dx, 3.3 + dy, 0.21), (0.05, 0.05, 0.42))
-    box(p.bm("VaiDem", bevel=0.02), (-XI + 0.32, 3.3, 0.49), (0.48, 1.65, 0.05))
-    box(tk, (-0.55, 3.3, 0.44), (0.65, 1.0, 0.04))                            # bàn trà
-    for dx in (-0.28, 0.28):
-        for dy in (-0.45, 0.45):
-            box(tk, (-0.55 + dx, 3.3 + dy, 0.21), (0.04, 0.04, 0.42))
-    box(tk, (-0.55, 3.3, 0.12), (0.6, 0.95, 0.02))                            # đợt dưới
-    box(p.bm("NhuaDo", bevel=0.01), (-0.55, 3.2, 0.475), (0.34, 0.24, 0.03))    # khay
+    box(tk, (BX, BY, 0.44), (BL, 0.55, 0.06))
+    box(tk, (BX, BY - 0.245, 0.78), (BL, 0.06, 0.65))
+    for dx in (-BL / 2 + 0.03, BL / 2 - 0.03):
+        box(tk, (BX + dx, BY, 0.55), (0.06, 0.55, 0.3))
+        for dy in (-0.24, 0.24):
+            box(tk, (BX + dx, BY + dy, 0.21), (0.05, 0.05, 0.42))
+    box(p.bm("VaiDem", bevel=0.02), (BX, BY + 0.02, 0.49), (BL - 0.15, 0.48, 0.05))
+    TX, TY = -0.95, 4.2
+    box(tk, (TX, TY, 0.44), (1.0, 0.6, 0.04))                                 # bàn trà
+    for dx in (-0.45, 0.45):
+        for dy in (-0.26, 0.26):
+            box(tk, (TX + dx, TY + dy, 0.21), (0.04, 0.04, 0.42))
+    box(tk, (TX, TY, 0.12), (0.95, 0.55, 0.02))                               # đợt dưới
+    box(p.bm("NhuaDo", bevel=0.01), (TX - 0.1, TY, 0.475), (0.34, 0.24, 0.03))  # khay
     rows = lathe(p.bm("SuTrang"), [(0.0, 0.0), (0.05, 0.0), (0.07, 0.04), (0.065, 0.08), (0.03, 0.1), (0.02, 0.12), (0.0, 0.12)], seg=14)
-    _move(rows, (-0.6, 3.2, 0.49))
-    for (dx, dy) in ((-0.48, 3.12), (-0.48, 3.28), (-0.68, 3.12), (-0.68, 3.28)):
+    _move(rows, (TX - 0.15, TY, 0.49))
+    for (dx, dy) in ((0.0, -0.08), (0.0, 0.08), (-0.2, -0.08), (-0.2, 0.08)):
         rows = lathe(p.bm("SuTrang"), [(0.0, 0.0), (0.02, 0.0), (0.03, 0.045), (0.0, 0.045)], seg=10)
-        _move(rows, (dx + 0.15, dy, 0.49))
+        _move(rows, (TX + dx, TY + dy, 0.49))
     rows = lathe(p.bm("NhuaXanhDuong"), [(0.0, 0.0), (0.07, 0.0), (0.07, 0.32), (0.04, 0.36), (0.04, 0.4), (0.0, 0.4)], seg=14)
-    _move(rows, (-0.3, 3.55, 0.46))                                            # phích nước
+    _move(rows, (TX + 0.35, TY + 0.1, 0.46))                                  # phích nước
     # tủ lạnh nhỏ cạnh cửa bếp, quạt cây, quạt trần, đồng hồ treo, lịch bloc, ảnh gia đình
     box(p.bm("NhuaTrang", bevel=0.02), (-XI + 0.32, 5.6, 0.75), (0.55, 0.6, 1.5))
     box(p.bm("SatDen"), (-XI + 0.6, 5.45, 1.0), (0.02, 0.03, 0.3))
-    qc = p.bm("NhuaTrang", bevel=0.005)
-    cyl(qc, (0.15, 2.0, 0.02), 0.16, 0.04, seg=16)
-    tb(qc, [(0.15, 2.0, 0.04), (0.15, 2.0, 1.05)], 0.018, seg=8)
+    # (bỏ quạt cây giữa phòng: bà đã có quạt trần)
     # đầu quạt cây (lồng + motor) và cánh quạt trần xuất thành glb riêng (quat_cay_dau, quat_cay_canh, quat_tran_canh):
     # Godot cho cánh quay và đầu quạt cây lắc qua lại khi bà ở nhà
     tb(p.bm("SatDen"), [(-0.3, 3.0, 3.4), (-0.3, 3.0, 3.1)], 0.012, seg=6)       # cần quạt trần
@@ -668,21 +675,8 @@ def nha_chu_tro():
     xL, xR = -HW + TR, HW - TR
     box(sx_, (0, 0.33, 3.0), (xR - xL, 0.06, 0.05))                          # ray trên
     box(sx_, (0, 0.33, 0.13), (xR - xL, 0.06, 0.03))                          # ray dưới
-    for ten_mat, x_mo, nan in (("CuaXepMo", -0.35, 12), ("CuaXepDong", xR, 26)):
-        cx_ = p.bm(ten_mat)
-        for k in range(nan + 1):
-            x = xL + (x_mo - xL) * k / nan
-            box(cx_, (x, 0.33, 1.56), (0.02, 0.04, 2.86))
-            if k < nan:
-                xn = xL + (x_mo - xL) * (k + 1) / nan
-                for zz in (0.5, 1.3, 2.1):
-                    d = Vector((xn - x, 0, 0.7))
-                    L = d.length
-                    ang = math.atan2(d.z, d.x)
-                    box(cx_, ((x + xn) / 2, 0.33, zz + 0.35), (L, 0.015, 0.02), rot=(0, -ang, 0))
-                    box(cx_, ((x + xn) / 2, 0.33, zz + 0.35), (L, 0.015, 0.02), rot=(0, ang, 0))
-        box(cx_, (x_mo - 0.04 if x_mo > 0 else x_mo + 0.05, 0.3, 1.1), (0.04, 0.05, 0.18))   # tay nắm
-    box(p.bm("CuaXepDong"), (-0.2, 0.28, 1.1), (0.08, 0.04, 0.1))                           # ổ khoá treo khi đóng
+    # cánh cửa xếp là mô hình riêng (cua_xep_ba(): models/nha/cua_xep_ba.glb, gốc ở trụ trái): Godot co / giãn theo
+    # tay bà Năm kéo (main.gd _cap_nhat_cua_xep_keo)
 
     # ---------------- bạt sọc che nắng + khung sắt, diềm lượn sóng
     bat = p.bm("BatSoc", solid=0.01)

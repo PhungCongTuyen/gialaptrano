@@ -59,7 +59,7 @@ DO_TRIPO = globals().get("DO_TRIPO", True)
 # (tools/blender/nha_tro_khoet_cua.py): sàn phòng cao 0,15 m so với vỉa hè.
 W, D, H = 3.7, 6.0, 3.3
 T = 0.15
-TF = 0.62          # tường trước dày bằng khối mặt tiền Tripo (0,33..0,95 m): lấp kín hai bên lỗ cửa đi / cửa sổ
+TF = 0.2           # tường trước 0,2 m ngay sau lớp mặt tiền Tripo (y 0,34..0,54): má cửa mỏng như nhà thật
 DOOR_X0, DOOR_X1, DOOR_H = -1.09, 0.0, 2.85
 WIN_X0, WIN_X1, WIN_Z0, WIN_Z1 = 0.49, 1.44, 1.32, 2.69
 
@@ -111,13 +111,7 @@ def pt_phong():
         box(s, (xx, -D / 2 - 0.08, (WIN_Z0 + WIN_Z1) / 2), (0.05, 0.16, WIN_Z1 - WIN_Z0))
     for zz in (WIN_Z0, WIN_Z1):
         box(s, ((WIN_X0 + WIN_X1) / 2, -D / 2 - 0.08, zz), (WIN_X1 - WIN_X0, 0.16, 0.05))
-    sd = p.bm("SatDen")
-    n = 7
-    for i in range(n):
-        xx = WIN_X0 + 0.07 + i * (WIN_X1 - WIN_X0 - 0.14) / (n - 1)
-        cyl(sd, (xx, yo, (WIN_Z0 + WIN_Z1) / 2), 0.009, WIN_Z1 - WIN_Z0, seg=8)
-    for zz in (WIN_Z0 + 0.2, (WIN_Z0 + WIN_Z1) / 2, WIN_Z1 - 0.2):
-        box(sd, ((WIN_X0 + WIN_X1) / 2, yo, zz), (WIN_X1 - WIN_X0, 0.015, 0.02))
+    sd = p.bm("SatDen")      # song sắt hoa ở mặt tiền (tools/blender/nha_tro_mat_tien.py), trong phòng chỉ có khung + cánh kính
     kt = p.bm("KinhTrong")
     hw_ = (WIN_X1 - WIN_X0) / 2
     for (hx, sgn) in ((WIN_X0, 1), (WIN_X1, -1)):                                         # hai cánh mở hé vào trong

@@ -101,3 +101,12 @@ Sửa file này mỗi khi có quyết định mới. Mục "Trạng thái" và "
 - Đang chờ: người dùng gửi file glb ghế văn phòng Tripo (thay ghế nhân viên văn phòng intro, tools/blender/van_phong.py).
 - Phòng trọ còn có thể làm bằng Tripo: giường, kệ bếp, bình nước, ghế nhựa, ghế đẩu.
 - Commit khi người dùng bảo.
+
+## Cập nhật 15/12 (máy Windows)
+- Mặt tiền nhà trọ A14 dựng tay: `tools/blender/nha_tro_mat_tien.py` -> `models/nha/nha_tro_mt.glb` + cánh cửa `nha_tro_cua.glb` (bỏ bản Tripo và nha_tro_khoet_cua.py). Tường mặt tiền dày 0,15 (y 0,18..0,345), tường trước phòng trọ dày 0,2 (y 0,34..0,54), vật liệu `VoiXanhNgoc` (son_kem nhuộm xanh). Song sắt hoa cửa sổ nằm ở mặt tiền, phòng chỉ có khung + cánh kính.
+- Phòng trọ liền mạch dùng chung môi trường ngoài trời (không đổi env khi vào phòng -> trời ngoài cửa không đổi màu).
+- Đầu game: vợ đứng ngoài mở cửa, bước vào, quay lại khép cửa rồi mới nói; chủ nợ đập cửa không làm cửa tự đóng.
+- Bà Năm: một thân người đi lại liên tục (`_ba_nam_dieu_khien`, BA_LOI / BA_TU_THE trong main.gd): đứng dậy rồi mới đi, đi theo lối giữa nhà, tự ra kéo cửa xếp (mở 6h, đóng khi đi vắng / 20h), lên gác ngủ bằng cầu thang, đi phố về thì xuất hiện ở bậc cửa chỗ khuất. Nội thất: bỏ ghế bành đơn và quạt cây, bà ngồi trường kỷ xem tivi, tủ tivi ngắn sát góc cửa (chừa lối cầu thang).
+- Test: `tests/ba_di_lai_test.tscn` (bà đi lại, kéo cửa, mặt tiền trọ, vợ về).
+- Động tác Mixamo: FBX tải về `_tam/dong_tac/` (không commit), `tools/blender/mixamo_dong_tac.py` chuyển sang khung xương game_engine của người MPFB (bù chữ T / chữ A theo hướng từng xương, bỏ độ nâng hông ở cầu thang, bỏ xoay thân ở động tác rẽ) -> `models/nguoi/dong_tac_mx.glb`. main.gd `_mx_thu_vien` nạp thành thư viện "mx" cho mọi NPC MPFB; NPC dùng qua meta `anim_map` (bà Năm: đi Female Walk, ngồi / đứng dậy, kéo cửa xếp, lên xuống cầu thang, rẽ trái / phải / quay ngược khi đi).
+- Kế hoạch tiếp: cân đối cầu thang nhà bà (18 bậc cao 0,194, sâu 0,226), tốc độ đi khớp bước chân, chiều cao đồ vật chuẩn, áp động tác cho người đi đường và quán trà đá.

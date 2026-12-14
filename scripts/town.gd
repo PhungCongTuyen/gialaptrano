@@ -839,12 +839,10 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 		[X0, XIN, IN - 0.02, YC1, ZS - 0.12, ZS],             # sàn chiếu nghỉ
 		[-1.8, -0.33, 0.27, 0.39, 0.0, 3.0],                  # cửa xếp đang mở (gập bên trái)
 		[-XIN, -XIN + 0.5, 0.53, 0.97, 0.0, 0.66],            # bàn thờ thần tài
-		[-0.88, -0.32, 1.27, 1.83, 0.0, 0.9],                 # ghế bành của bà
-		[XIN - 0.5, XIN, 0.55, 1.85, 0.0, 1.3],               # tủ tivi + tivi CRT
-		[-XIN, -XIN + 0.6, 2.4, 4.2, 0.0, 1.1],               # trường kỷ
-		[-0.88, -0.22, 2.8, 3.8, 0.0, 0.5],                   # bàn trà
+		[-1.05, -0.15, IN - 0.45, IN, 0.0, 1.3],              # tủ tivi + tivi CRT sát tường ngăn bếp
+		[-1.72, -0.18, 2.75, 3.35, 0.0, 1.1],                 # trường kỷ đặt ngang, nhìn vào tivi
+		[-1.47, -0.43, 3.88, 4.52, 0.0, 0.5],                 # bàn trà
 		[-XIN, -XIN + 0.6, 5.3, 5.9, 0.0, 1.5],               # tủ lạnh
-		[-0.02, 0.32, 1.83, 2.17, 0.0, 1.2],                  # quạt cây
 		# gầm cầu thang (thấp hơn mặt dốc): không chui vào được
 		[X0, XIN, 3.0, 4.0, 0.0, 0.4],
 		[X0, XIN, 4.0, 5.0, 0.0, 1.25],
@@ -905,7 +903,7 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 	n.set_meta("den2", den2)
 	# Toạ độ từ tools/blender/nha_chu_tro.py (Blender (x, y, z) -> Godot (x, z, -y)): ghế bà, màn hình tivi
 	return {"root": root, "local": Vector3(cx, 0, D / 2.0), "width": hw, "node": n,
-		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.25, 1.0, -1.2), "cua": Vector3(0.0, 1.3, -0.18),
+		"ghe": Vector3(-0.95, 0.0, -3.1), "tv": Vector3(-0.6, 1.0, -5.92), "cua": Vector3(0.0, 1.3, -0.18),
 		"cua_xep": cua, "cx": cx, "f": f, "chan_cau_thang": Vector3(0.45, 0.0, -3.0)}
 
 
@@ -946,7 +944,9 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	var f: float = D / 2.0
 	var sau: float = 12.8
 	# mặt tiền Tripo (tools: nha_tro_tripo.glb): cửa đi bên trái, thùng xốp + ghế nhựa bên trái, xô + chổi bên phải
-	var tripo: bool = path.ends_with("_tripo.glb")
+	# mặt tiền dựng tay nha_tro_mt.glb (tools/blender/nha_tro_mat_tien.py) cùng bố cục với bản Tripo cũ
+	var tripo: bool = path.ends_with("_tripo.glb") or path.ends_with("_mt.glb")
+	var tu_dung: bool = path.ends_with("_mt.glb")
 	var cua_x: float = -0.53 if tripo else 0.6
 	# thân nhà, thềm, đồ trước cửa (toạ độ Blender (x, y, z) -> Godot (x, z, -y))
 	var khoi: Array = [
@@ -959,8 +959,8 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	if tripo:
 		khoi = [
 			[Vector3(hw, 4.6, sau), Vector3(cx, 2.3, f - sau / 2.0)],
-			[Vector3(1.4, 0.15, 0.45), Vector3(cx - 0.545, 0.075, f + 0.225)],      # bậc thềm trước cửa
-			[Vector3(1.2, 0.5, 0.8), Vector3(cx - 1.32, 0.25, f + 0.4)],            # thùng xốp hành + ghế nhựa
+			[Vector3(1.4, 0.15, 0.78 if tu_dung else 0.45), Vector3(cx - 0.545, 0.075, f + (0.06 if tu_dung else 0.225))],      # bậc thềm trước cửa
+			[Vector3(0.8, 0.5, 0.45), Vector3(cx - 1.53, 0.25, f + 0.33)] if tu_dung else [Vector3(1.2, 0.5, 0.8), Vector3(cx - 1.32, 0.25, f + 0.4)],   # thùng xốp hành (+ ghế nhựa bản Tripo)
 			[Vector3(0.54, 0.5, 0.46), Vector3(cx + 1.15, 0.25, f + 0.23)],         # xô
 		]
 		if ResourceLoader.exists("res://models/nha/nha_tro_cua.glb"):
@@ -980,7 +980,7 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	# đèn tuýp trên cửa (bật buổi tối)
 	var den: OmniLight3D = OmniLight3D.new()
 	den.position = Vector3(cua_x, 2.9 if tripo else 2.25, 0.45)
-	if tripo:
+	if tripo and not tu_dung:
 		# bóng tuýp trên cửa (mặt tiền Tripo chỉ vẽ trên texture): thêm ống thật, tên vật liệu DenTuyp để main bật sáng buổi tối
 		var ong: MeshInstance3D = MeshInstance3D.new()
 		var bm: BoxMesh = BoxMesh.new()
@@ -1203,6 +1203,16 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 	elif nm in ["HoaGiay", "La"]:
 		t = (goc as StandardMaterial3D).duplicate() if goc is StandardMaterial3D else StandardMaterial3D.new()
 		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif nm == "VoiXanhNgoc":
+		# vôi xanh ngọc mặt tiền nhà trọ (nha_tro_mat_tien.py): nền sơn kem nhuộm xanh, loang nhẹ, không gỉ sét
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/nha_tro/son_kem.png")
+		t.albedo_color = Color(0.55, 0.9, 1.0)
+		t.uv1_triplanar = true
+		t.uv1_world_triplanar = true
+		t.uv1_scale = Vector3.ONE / 2.5
+		t.roughness = 0.93
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	elif nm == "VoiXanh":
 		t = StandardMaterial3D.new()
 		t.albedo_texture = load("res://textures/nha_tro/voi_xanh.png")
