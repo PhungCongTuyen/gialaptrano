@@ -390,6 +390,18 @@ def noi_that():
     _save(gaussian_filter(np.asarray(im).astype(float) / 255.0, (0.6, 0.6, 0)), "rem_hoa.png")
 
 
+def vua_vang_nhat():
+    """vữa vàng nhạt cho tầng trệt nhà bà, cùng màu với mặt tiền Tripo phía trên (trung vị màu tường Tripo ~ 190,178,131):
+    đổi màu vua_vang.png theo độ sáng, giữ nguyên các mảng tróc lộ vữa xám (độ bão hoà thấp)"""
+    a = np.asarray(Image.open(os.path.join(OUT, "vua_vang.png")).convert("RGB")).astype(float) / 255.0
+    lum = a @ np.array([0.3, 0.55, 0.15])
+    mx_, mn_ = a.max(2), a.min(2)
+    sat = (mx_ - mn_) / np.maximum(mx_, 1e-4)
+    w = np.clip((sat - 0.15) / 0.2, 0, 1)[..., None]
+    dich = np.array([190, 178, 131]) / 255.0 * (lum / np.median(lum))[..., None]
+    _save(w * dich + (1 - w) * a, "vua_vang_nhat.png")
+
+
 def la_bui():
     """chùm lá bụi cây (RGBA, nền trong suốt): nhiều lá hình giọt nước xoay ngẫu nhiên, gân giữa, đậm nhạt khác nhau"""
     import math
@@ -418,5 +430,5 @@ def la_bui():
 
 
 vua_vang(); xi_mang(); la_bui(); son_xanh_go(); bat_soc(); gach_hoa(); bien_cho_thue(); lich_ban_tho()
-anh_gia_dinh(); lich_bloc(); tranh_phong_canh(); gach_do(); noi_that()
+anh_gia_dinh(); lich_bloc(); tranh_phong_canh(); gach_do(); noi_that(); vua_vang_nhat()
 print("xong", sorted(os.listdir(OUT)))

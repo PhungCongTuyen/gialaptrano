@@ -47,11 +47,21 @@ M.update({
     "DepTo": mat("DepTo", (0.1, 0.25, 0.5), 0.6),
     "Guong": mat("Guong", (0.8, 0.85, 0.85), 0.03, 1.0),
     "DenLed": mat("DenLed", (0.1, 0.9, 0.3), 0.3),
+    "KinhTrong": mat("KinhTrong", (0.75, 0.85, 0.85), 0.05, 0.0, 0.18),
 })
-W, D, H = 6.0, 5.0, 2.8
+# Đồ làm bằng Tripo (tủ vải, bàn inox, thân bàn máy, thân tủ nhựa), quạt cây và quạt trần dùng chung với nhà bà Năm:
+# main.gd đặt các mô hình đó; True thì không dựng lại phần tương ứng ở đây.
+DO_TRIPO = globals().get("DO_TRIPO", True)
+
+# Phòng trọ nằm TRONG căn nhà trọ A14 ngoài phố (đi liền mạch, không chuyển cảnh): 3,7 x 6,0 m, trần 3,3 m.
+# Toạ độ phòng: gốc tâm sàn, tường trước (mặt tiền) ở y = -D/2. x âm = bên trái khi nhìn TỪ PHỐ = bên phải khi đứng
+# trong phòng nhìn ra; nhà bà Năm ở phía x âm. Cửa đi và cửa sổ khớp lỗ khoét trên mặt tiền Tripo
+# (tools/blender/nha_tro_khoet_cua.py): sàn phòng cao 0,15 m so với vỉa hè.
+W, D, H = 3.7, 6.0, 3.3
 T = 0.15
-DOOR_W, DOOR_H = 1.0, 2.1
-WIN_Y0, WIN_Y1, WIN_Z0, WIN_Z1 = -0.65, 0.45, 1.0, 2.1
+TF = 0.62          # tường trước dày bằng khối mặt tiền Tripo (0,33..0,95 m): lấp kín hai bên lỗ cửa đi / cửa sổ
+DOOR_X0, DOOR_X1, DOOR_H = -1.09, 0.0, 2.85
+WIN_X0, WIN_X1, WIN_Z0, WIN_Z1 = 0.49, 1.44, 1.32, 2.69
 
 
 def tb(b, pts, r, seg=8, caps=True):
@@ -72,93 +82,86 @@ def pt_phong():
     box(p.bm("TranXiMang"), (0, 0, H + 0.05), (W + 2 * T, D + 2 * T, 0.1))
     w = p.bm("TuongVang")
     box(w, (0, D / 2 + T / 2, H / 2), (W + 2 * T, T, H))                           # tường sau
-    y = -D / 2 - T / 2                                                               # tường trước có cửa giữa
-    box(w, ((-W / 2 - T - DOOR_W / 2) / 2, y, H / 2), (W / 2 + T - DOOR_W / 2, T, H))
-    box(w, ((W / 2 + T + DOOR_W / 2) / 2, y, H / 2), (W / 2 + T - DOOR_W / 2, T, H))
-    box(w, (0, y, (DOOR_H + H) / 2), (DOOR_W, T, H - DOOR_H))
-    x = -W / 2 - T / 2                                                               # tường trái có cửa sổ
-    box(w, (x, (-D / 2 + WIN_Y0) / 2, H / 2), (T, WIN_Y0 + D / 2, H))
-    box(w, (x, (D / 2 + WIN_Y1) / 2, H / 2), (T, D / 2 - WIN_Y1, H))
-    box(w, (x, (WIN_Y0 + WIN_Y1) / 2, WIN_Z0 / 2), (T, WIN_Y1 - WIN_Y0, WIN_Z0))
-    box(w, (x, (WIN_Y0 + WIN_Y1) / 2, (WIN_Z1 + H) / 2), (T, WIN_Y1 - WIN_Y0, H - WIN_Z1))
-    box(w, (W / 2 + T / 2, 0, H / 2), (T, D, H))                                    # tường phải
-    # gạch ốp chân tường cao 10 cm
+    box(w, (-W / 2 - T / 2, 0, H / 2), (T, D, H))                                    # hai tường bên (tường chung)
+    box(w, (W / 2 + T / 2, 0, H / 2), (T, D, H))
+    # tường trước: lỗ cửa đi (x DOOR_X0..DOOR_X1) và lỗ cửa sổ (x WIN_X0..WIN_X1, z WIN_Z0..WIN_Z1)
+    y = -D / 2 - TF / 2
+    xl = -W / 2 - T
+    for (a, b) in ((xl, DOOR_X0), (DOOR_X1, WIN_X0), (WIN_X1, W / 2 + T)):
+        box(w, ((a + b) / 2, y, H / 2), (b - a, TF, H))
+    box(w, ((DOOR_X0 + DOOR_X1) / 2, y, (DOOR_H + H) / 2), (DOOR_X1 - DOOR_X0, TF, H - DOOR_H))
+    box(w, ((WIN_X0 + WIN_X1) / 2, y, WIN_Z0 / 2), (WIN_X1 - WIN_X0, TF, WIN_Z0))
+    box(w, ((WIN_X0 + WIN_X1) / 2, y, (WIN_Z1 + H) / 2), (WIN_X1 - WIN_X0, TF, H - WIN_Z1))
+    box(p.bm("GachLat"), ((DOOR_X0 + DOOR_X1) / 2, y, -0.05), (DOOR_X1 - DOOR_X0, TF, 0.1))      # nền lối đi qua tường
+    # gạch ốp chân tường cao 10 cm (chừa cửa đi)
     g = p.bm("GachChan", bevel=0.003)
     box(g, (0, D / 2 - 0.006, 0.05), (W, 0.012, 0.1))
     box(g, (W / 2 - 0.006, 0, 0.05), (0.012, D, 0.1))
     box(g, (-W / 2 + 0.006, 0, 0.05), (0.012, D, 0.1))
-    for sx in (-1, 1):
-        box(g, (sx * (W / 2 + DOOR_W / 2) / 2, -D / 2 + 0.006, 0.05), (W / 2 - DOOR_W / 2, 0.012, 0.1))
-    # cửa sổ: khung sắt xanh, kính mờ 2 cánh, song sắt dọc ở trong, bậu xi măng
-    s = p.bm("SatXanh", bevel=0.004)
-    xi = -W / 2 + 0.02
-    for yy in (WIN_Y0, WIN_Y1):
-        box(s, (-W / 2 - 0.05, yy, (WIN_Z0 + WIN_Z1) / 2), (0.06, 0.04, WIN_Z1 - WIN_Z0))
-    for zz in (WIN_Z0, WIN_Z1, (WIN_Z0 + WIN_Z1) / 2):
-        box(s, (-W / 2 - 0.05, (WIN_Y0 + WIN_Y1) / 2, zz), (0.06, WIN_Y1 - WIN_Y0, 0.04))
-    box(s, (-W / 2 - 0.05, (WIN_Y0 + WIN_Y1) / 2, (WIN_Z0 + WIN_Z1) / 2), (0.06, 0.03, WIN_Z1 - WIN_Z0))
-    quad_uv(p.bm("KinhMo"), [(-W / 2 - 0.06, WIN_Y1, WIN_Z0), (-W / 2 - 0.06, WIN_Y0, WIN_Z0), (-W / 2 - 0.06, WIN_Y0, WIN_Z1), (-W / 2 - 0.06, WIN_Y1, WIN_Z1)])
+    box(g, ((-W / 2 + DOOR_X0) / 2, -D / 2 + 0.006, 0.05), (DOOR_X0 + W / 2, 0.012, 0.1))
+    box(g, ((DOOR_X1 + W / 2) / 2, -D / 2 + 0.006, 0.05), (W / 2 - DOOR_X1, 0.012, 0.1))
+    # khung cửa đi (thép sơn xanh, mép trong lỗ cửa); cánh cửa là mảnh cắt từ mặt tiền Tripo (nha_tro_cua.glb)
+    s = p.bm("SatXanh", bevel=0.003)
+    for xx in (DOOR_X0 + 0.02, DOOR_X1 - 0.02):
+        box(s, (xx, -D / 2 - 0.08, DOOR_H / 2), (0.04, 0.16, DOOR_H))
+    box(s, ((DOOR_X0 + DOOR_X1) / 2, -D / 2 - 0.08, DOOR_H - 0.02), (DOOR_X1 - DOOR_X0, 0.16, 0.04))
+    # cửa sổ mặt tiền: khung sắt xanh, hai cánh kính trong mở hé, song sắt hoa phía ngoài, bậu xi măng
+    yo = -D / 2 - TF + 0.06                                                              # song sắt sát mặt ngoài tường
+    for xx in (WIN_X0, WIN_X1):
+        box(s, (xx, -D / 2 - 0.08, (WIN_Z0 + WIN_Z1) / 2), (0.05, 0.16, WIN_Z1 - WIN_Z0))
+    for zz in (WIN_Z0, WIN_Z1):
+        box(s, ((WIN_X0 + WIN_X1) / 2, -D / 2 - 0.08, zz), (WIN_X1 - WIN_X0, 0.16, 0.05))
     sd = p.bm("SatDen")
-    n = 9
+    n = 7
     for i in range(n):
-        yy = WIN_Y0 + 0.06 + i * (WIN_Y1 - WIN_Y0 - 0.12) / (n - 1)
-        cyl(sd, (xi - 0.03, yy, (WIN_Z0 + WIN_Z1) / 2), 0.008, WIN_Z1 - WIN_Z0, seg=8)
-    for zz in (WIN_Z0 + 0.15, WIN_Z1 - 0.15):
-        box(sd, (xi - 0.03, (WIN_Y0 + WIN_Y1) / 2, zz), (0.012, WIN_Y1 - WIN_Y0, 0.025))
-    box(p.bm("TranXiMang"), (-W / 2 + 0.06, (WIN_Y0 + WIN_Y1) / 2, WIN_Z0 - 0.02), (0.14, WIN_Y1 - WIN_Y0 + 0.1, 0.04))
-    # rèm vải treo trên thanh sắt, kéo lệch một bên (nếp gấp sóng)
-    cyl(sd, (-W / 2 + 0.09, (WIN_Y0 + WIN_Y1) / 2, WIN_Z1 + 0.12), 0.01, WIN_Y1 - WIN_Y0 + 0.5, seg=8, rot=(math.pi / 2, 0, 0))
+        xx = WIN_X0 + 0.07 + i * (WIN_X1 - WIN_X0 - 0.14) / (n - 1)
+        cyl(sd, (xx, yo, (WIN_Z0 + WIN_Z1) / 2), 0.009, WIN_Z1 - WIN_Z0, seg=8)
+    for zz in (WIN_Z0 + 0.2, (WIN_Z0 + WIN_Z1) / 2, WIN_Z1 - 0.2):
+        box(sd, ((WIN_X0 + WIN_X1) / 2, yo, zz), (WIN_X1 - WIN_X0, 0.015, 0.02))
+    kt = p.bm("KinhTrong")
+    hw_ = (WIN_X1 - WIN_X0) / 2
+    for (hx, sgn) in ((WIN_X0, 1), (WIN_X1, -1)):                                         # hai cánh mở hé vào trong
+        a = math.radians(35)
+        x0, y0 = hx + sgn * 0.02, -D / 2 + 0.02
+        x1, y1 = x0 + sgn * math.cos(a) * hw_, y0 + math.sin(a) * hw_
+        quad_uv(kt, [(x0, y0, WIN_Z0 + 0.04), (x1, y1, WIN_Z0 + 0.04), (x1, y1, WIN_Z1 - 0.04), (x0, y0, WIN_Z1 - 0.04)])
+        box(s, ((x0 + x1) / 2, (y0 + y1) / 2, WIN_Z0 + 0.06), (hw_, 0.03, 0.04), rot=(0, 0, sgn * a))
+        box(s, ((x0 + x1) / 2, (y0 + y1) / 2, WIN_Z1 - 0.06), (hw_, 0.03, 0.04), rot=(0, 0, sgn * a))
+    box(p.bm("TranXiMang"), ((WIN_X0 + WIN_X1) / 2, -D / 2 + 0.05, WIN_Z0 - 0.02), (WIN_X1 - WIN_X0 + 0.1, 0.12, 0.04))
+    # rèm vải trên thanh sắt, kéo gọn hai bên cửa sổ
+    cyl(sd, ((WIN_X0 + WIN_X1) / 2, -D / 2 + 0.08, WIN_Z1 + 0.12), 0.01, WIN_X1 - WIN_X0 + 0.5, seg=8, rot=(0, math.pi / 2, 0))
     rm = p.bm("Rem", ang=60)
-    for (y0, y1) in ((WIN_Y0 - 0.25, WIN_Y0 + 0.12), (WIN_Y1 - 0.05, WIN_Y1 + 0.25)):
+    for (x0, x1) in ((WIN_X0 - 0.25, WIN_X0 + 0.1), (WIN_X1 - 0.1, WIN_X1 + 0.25)):
         cols = 10
         vs = []
         for i in range(cols + 1):
-            yy = y0 + (y1 - y0) * i / cols
-            xx = -W / 2 + 0.09 + 0.03 * math.sin(i * math.pi)
-            vs.append((rm.verts.new((xx, yy, WIN_Z1 + 0.1)), rm.verts.new((xx + 0.01, yy, WIN_Z0 - 0.15))))
+            xx = x0 + (x1 - x0) * i / cols
+            yy = -D / 2 + 0.09 + 0.03 * math.sin(i * math.pi)
+            vs.append((rm.verts.new((xx, yy, WIN_Z1 + 0.1)), rm.verts.new((xx, yy + 0.01, WIN_Z0 - 0.15))))
         for i in range(cols):
-            rm.faces.new([vs[i][1], vs[i + 1][1], vs[i + 1][0], vs[i][0]])
-    # cửa ra vào: cánh cửa sắt sơn xanh rêu, ô kính mờ, tay nắm, ổ khóa
-    dy = -D / 2 - 0.02
-    c = p.bm("SatXanh", bevel=0.004)
-    box(c, (0, dy, DOOR_H / 2), (DOOR_W - 0.04, 0.04, DOOR_H - 0.02))
-    for zz in (0.6, 1.15, 1.75):
-        box(c, (0, dy + 0.025, zz), (DOOR_W - 0.16, 0.012, 0.03))
-    quad_uv(p.bm("KinhMo"), [(-0.32, dy + 0.03, 1.3), (0.32, dy + 0.03, 1.3), (0.32, dy + 0.03, 1.95), (-0.32, dy + 0.03, 1.95)])
-    box(p.bm("Inox", bevel=0.003), (0.38, dy + 0.06, 1.0), (0.12, 0.03, 0.03))
-    box(p.bm("Inox"), (0.38, dy + 0.035, 0.94), (0.05, 0.02, 0.09))
-    for sx in (-1, 1):
-        box(p.bm("SatXanh", bevel=0.003), (sx * (DOOR_W / 2 + 0.02), -D / 2 + 0.01, DOOR_H / 2), (0.04, 0.06, DOOR_H))
-    box(p.bm("SatXanh", bevel=0.003), (0, -D / 2 + 0.01, DOOR_H + 0.02), (DOOR_W + 0.08, 0.06, 0.04))
+            rm.faces.new([vs[i][0], vs[i + 1][0], vs[i + 1][1], vs[i][1]])
     # đèn tuýp trên tường sau, máng nhôm
     box(p.bm("Nhom", bevel=0.003), (0.0, D / 2 - 0.05, H - 0.32), (1.24, 0.07, 0.05))
     cyl(p.bm("DenTuyp"), (0.0, D / 2 - 0.09, H - 0.33), 0.014, 1.2, seg=12, rot=(0, math.pi / 2, 0))
-    # dây điện đi nổi: từ công tắc cạnh cửa lên trần, chạy dọc trần tới đèn và quạt trần
+    # dây điện đi nổi: công tắc cạnh cửa (bên tường x âm), lên trần, dọc trần tới đèn
     dd = p.bm("DayDien")
-    sw = (0.75, -D / 2 + 0.01, 1.3)
-    box(p.bm("NhuaTrangDuc", bevel=0.002), (sw[0], sw[1] + 0.01, sw[2]), (0.08, 0.02, 0.12))
-    box(dd, (0.75, -D / 2 + 0.012, (1.36 + H) / 2), (0.012, 0.012, H - 1.36))
-    box(dd, (0.75, 0.0, H - 0.008), (0.012, D, 0.012))
-    box(dd, ((0.75 + 0.0) / 2, D / 2 - 0.012, H - 0.12), (0.75, 0.012, 0.012))
-    box(p.bm("NhuaTrangDuc", bevel=0.002), (-2.5, D / 2 - 0.012, 0.3), (0.08, 0.02, 0.12))   # ổ cắm cạnh giường
-    box(p.bm("NhuaTrangDuc", bevel=0.002), (1.4, D / 2 - 0.012, 0.3), (0.08, 0.02, 0.12))    # ổ cắm sau bàn máy
-    # quạt trần cũ: ty treo, bầu motor, 3 cánh
-    q = p.bm("NhuaTrangDuc", sub=1)
-    cyl(p.bm("Inox"), (0, -0.2, H - 0.2), 0.012, 0.4, seg=8)
-    cyl(q, (0, -0.2, H - 0.45), 0.12, 0.12, seg=20, r2=0.09)
-    for k in range(3):
-        a = k * 2 * math.pi / 3
-        box(p.bm("NhuaKem", bevel=0.004), (math.cos(a) * 0.45, -0.2 + math.sin(a) * 0.45, H - 0.46), (0.68, 0.13, 0.008), rot=(0.06, 0, a))
-    # lịch treo tường, áp phích, gương nhỏ
-    quad_uv(p.bm("Lich"), [(0.95, D / 2 - 0.01, 1.35), (1.35, D / 2 - 0.01, 1.35), (1.35, D / 2 - 0.01, 1.95), (0.95, D / 2 - 0.01, 1.95)])
-    quad_uv(p.bm("ApPhich"), [(W / 2 - 0.01, 1.35, 1.25), (W / 2 - 0.01, 0.75, 1.25), (W / 2 - 0.01, 0.75, 2.05), (W / 2 - 0.01, 1.35, 2.05)])
-    box(p.bm("NhuaKem", bevel=0.004), (-1.0, -D / 2 + 0.015, 1.5), (0.34, 0.02, 0.48))
-    quad_uv(p.bm("Guong"), [(-1.14, -D / 2 + 0.027, 1.3), (-0.86, -D / 2 + 0.027, 1.3), (-0.86, -D / 2 + 0.027, 1.7), (-1.14, -D / 2 + 0.027, 1.7)])
-    # móc treo quần áo cạnh cửa
-    box(p.bm("NhuaKem", bevel=0.003), (1.25, -D / 2 + 0.02, 1.7), (0.7, 0.025, 0.06))
+    sx_ = -1.4
+    box(p.bm("NhuaTrangDuc", bevel=0.002), (sx_, -D / 2 + 0.02, 1.3), (0.08, 0.02, 0.12))
+    box(dd, (sx_, -D / 2 + 0.012, (1.36 + H) / 2), (0.012, 0.012, H - 1.36))
+    box(dd, (sx_, 0.0, H - 0.008), (0.012, D, 0.012))
+    box(dd, ((sx_ + 0.0) / 2, D / 2 - 0.012, H - 0.12), (-sx_, 0.012, 0.012))
+    box(p.bm("NhuaTrangDuc", bevel=0.002), (-1.0, D / 2 - 0.012, 0.3), (0.08, 0.02, 0.12))     # ổ cắm cạnh giường
+    box(p.bm("NhuaTrangDuc", bevel=0.002), (W / 2 - 0.012, -0.9, 0.3), (0.02, 0.08, 0.12))    # ổ cắm sau bàn máy
+    # lịch treo tường sau, áp phích trên bàn máy (tường x dương), gương nhỏ giữa cửa đi và cửa sổ
+    quad_uv(p.bm("Lich"), [(0.75, D / 2 - 0.01, 1.35), (1.15, D / 2 - 0.01, 1.35), (1.15, D / 2 - 0.01, 1.95), (0.75, D / 2 - 0.01, 1.95)])
+    quad_uv(p.bm("ApPhich"), [(W / 2 - 0.01, -0.1, 1.35), (W / 2 - 0.01, -0.7, 1.35), (W / 2 - 0.01, -0.7, 2.15), (W / 2 - 0.01, -0.1, 2.15)])
+    box(p.bm("NhuaKem", bevel=0.004), (0.245, -D / 2 + 0.015, 1.5), (0.34, 0.02, 0.48))
+    quad_uv(p.bm("Guong"), [(0.105, -D / 2 + 0.027, 1.3), (0.385, -D / 2 + 0.027, 1.3), (0.385, -D / 2 + 0.027, 1.7), (0.105, -D / 2 + 0.027, 1.7)])
+    # móc treo quần áo trên tường x âm, sau tầm cánh cửa quét
+    box(p.bm("NhuaKem", bevel=0.003), (-W / 2 + 0.02, -0.15, 1.75), (0.025, 0.7, 0.06))
     for k, (mn, ln) in enumerate((("QuanAoXam", 0.75), ("QuanAoXanh", 0.6), ("QuanAoHong", 0.7))):
-        xx = 1.0 + k * 0.25
-        box(p.bm(mn, bevel=0.01), (xx, -D / 2 + 0.06, 1.68 - ln / 2), (0.32, 0.05, ln), rot=(0.05, 0, R.uniform(-0.05, 0.05)))
+        yy = -0.4 + k * 0.25
+        box(p.bm(mn, bevel=0.01), (-W / 2 + 0.06, yy, 1.73 - ln / 2), (0.05, 0.32, ln), rot=(0, 0.05, R.uniform(-0.05, 0.05)))
     done(p)
 
 
@@ -197,12 +200,13 @@ def pt_ban_may():
     cốc, ly mì; cây máy tính để bên phải dưới sàn."""
     p = Prop("pt_ban_may")
     Lw, Dd, Hh = 1.2, 0.6, 0.75
-    g = p.bm("MDF", bevel=0.003)
-    box(g, (0, 0, Hh - 0.0125), (Lw, Dd, 0.025))
-    for sx in (-1, 1):
-        box(g, (sx * (Lw / 2 - 0.015), 0, (Hh - 0.025) / 2), (0.025, Dd - 0.02, Hh - 0.025))
-    box(g, (0, Dd / 2 - 0.02, 0.45), (Lw - 0.05, 0.015, 0.5))
-    box(g, (0.2, -0.05, Hh - 0.12), (0.55, 0.45, 0.015))                    # khay bàn phím? (ngăn kéo nông)
+    if not DO_TRIPO:      # thân bàn gỗ ép: dùng mô hình Tripo tp_ban_may (main.gd), ở đây chỉ còn đồ trên bàn
+        g = p.bm("MDF", bevel=0.003)
+        box(g, (0, 0, Hh - 0.0125), (Lw, Dd, 0.025))
+        for sx in (-1, 1):
+            box(g, (sx * (Lw / 2 - 0.015), 0, (Hh - 0.025) / 2), (0.025, Dd - 0.02, Hh - 0.025))
+        box(g, (0, Dd / 2 - 0.02, 0.45), (Lw - 0.05, 0.015, 0.5))
+        box(g, (0.2, -0.05, Hh - 0.12), (0.55, 0.45, 0.015))                    # khay bàn phím
     # màn hình LCD 19" viền dày, chân đế tròn
     v = p.bm("VoMay", bevel=0.004)
     mw, mh = 0.43, 0.29
@@ -372,11 +376,12 @@ def pt_quat():
 def pt_ke_nhua():
     """tủ nhựa 4 ngăn kéo 0,45 x 0,4 x 0,9 (đặt đầu giường), trên có đèn bàn, sạc điện thoại"""
     p = Prop("pt_ke_nhua")
-    n = p.bm("NhuaTrangDuc", bevel=0.004)
-    box(n, (0, 0, 0.45), (0.45, 0.4, 0.9))
-    for k in range(4):
-        box(p.bm("NhuaKem", bevel=0.004), (0, -0.204, 0.13 + k * 0.215), (0.4, 0.01, 0.19))
-        box(p.bm("NhuaXam", bevel=0.002), (0, -0.212, 0.18 + k * 0.215), (0.1, 0.012, 0.02))
+    if not DO_TRIPO:      # thân tủ nhựa: dùng mô hình Tripo tp_tu_nhua, ở đây chỉ còn đèn bàn
+        n = p.bm("NhuaTrangDuc", bevel=0.004)
+        box(n, (0, 0, 0.45), (0.45, 0.4, 0.9))
+        for k in range(4):
+            box(p.bm("NhuaKem", bevel=0.004), (0, -0.204, 0.13 + k * 0.215), (0.4, 0.01, 0.19))
+            box(p.bm("NhuaXam", bevel=0.002), (0, -0.212, 0.18 + k * 0.215), (0.1, 0.012, 0.02))
     cyl(p.bm("NhuaDen"), (0.1, 0.05, 0.91), 0.06, 0.02, seg=16)
     cyl(p.bm("NhuaDen"), (0.1, 0.05, 1.05), 0.008, 0.28, seg=8, rot=(0.25, 0, 0))
     rows = lathe(p.bm("NhuaTrangDuc"), [(0.0, 0.0), (0.06, 0.0), (0.1, 0.09), (0.0, 0.09)], seg=16, cap_bottom=False)
@@ -407,5 +412,7 @@ def pt_do_san():
     done(p)
 
 
-pt_phong(); pt_giuong(); pt_ban_may(); pt_ghe_nhua(); pt_ghe_dau(); pt_tu_vai(); pt_bep(); pt_ban_an(); pt_quat(); pt_ke_nhua(); pt_binh_nuoc(); pt_do_san()
+pt_phong(); pt_giuong(); pt_ban_may(); pt_ghe_nhua(); pt_ghe_dau(); pt_bep(); pt_ke_nhua(); pt_binh_nuoc(); pt_do_san()
+if not DO_TRIPO:
+    pt_tu_vai(); pt_ban_an(); pt_quat()
 result = {"log": LOG}

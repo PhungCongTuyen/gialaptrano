@@ -840,7 +840,7 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 		[-1.8, -0.33, 0.27, 0.39, 0.0, 3.0],                  # cửa xếp đang mở (gập bên trái)
 		[-XIN, -XIN + 0.5, 0.53, 0.97, 0.0, 0.66],            # bàn thờ thần tài
 		[-0.88, -0.32, 1.27, 1.83, 0.0, 0.9],                 # ghế bành của bà
-		[XIN - 0.48, XIN, 0.55, 1.85, 0.0, 1.3],              # tủ tivi + tivi
+		[XIN - 0.5, XIN, 0.55, 1.85, 0.0, 1.3],               # tủ tivi + tivi CRT
 		[-XIN, -XIN + 0.6, 2.4, 4.2, 0.0, 1.1],               # trường kỷ
 		[-0.88, -0.22, 2.8, 3.8, 0.0, 0.5],                   # bàn trà
 		[-XIN, -XIN + 0.6, 5.3, 5.9, 0.0, 1.5],               # tủ lạnh
@@ -905,7 +905,7 @@ func _nha_model(root: Node3D, path: String, cx: float, hw: float, D: float) -> D
 	n.set_meta("den2", den2)
 	# Toạ độ từ tools/blender/nha_chu_tro.py (Blender (x, y, z) -> Godot (x, z, -y)): ghế bà, màn hình tivi
 	return {"root": root, "local": Vector3(cx, 0, D / 2.0), "width": hw, "node": n,
-		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.48, 0.98, -1.2), "cua": Vector3(0.0, 1.3, -0.18),
+		"ghe": Vector3(-0.6, 0.0, -1.55), "tv": Vector3(1.25, 1.0, -1.2), "cua": Vector3(0.0, 1.3, -0.18),
 		"cua_xep": cua, "cx": cx, "f": f, "chan_cau_thang": Vector3(0.45, 0.0, -3.0)}
 
 
@@ -959,10 +959,15 @@ func _nha_tro_model(root: Node3D, path: String, cx: float, hw: float, D: float) 
 	if tripo:
 		khoi = [
 			[Vector3(hw, 4.6, sau), Vector3(cx, 2.3, f - sau / 2.0)],
-			[Vector3(0.95, 0.15, 0.45), Vector3(cx - 0.25, 0.075, f + 0.225)],      # bậc thềm trước cửa
+			[Vector3(1.4, 0.15, 0.45), Vector3(cx - 0.545, 0.075, f + 0.225)],      # bậc thềm trước cửa
 			[Vector3(1.2, 0.5, 0.8), Vector3(cx - 1.32, 0.25, f + 0.4)],            # thùng xốp hành + ghế nhựa
 			[Vector3(0.54, 0.5, 0.46), Vector3(cx + 1.15, 0.25, f + 0.23)],         # xô
 		]
+		if ResourceLoader.exists("res://models/nha/nha_tro_cua.glb"):
+			# đi liền mạch vào phòng trọ (main.gd _build_room): bỏ khối thân nhà phía trước, chỉ giữ phần sau phòng
+			# (sâu 6,65 m trở vào) và phần mái trên trần phòng (trần cao 3,45 m); tường phòng có va chạm riêng
+			khoi[0] = [Vector3(hw, 4.6, sau - 7.15), Vector3(cx, 2.3, f - 7.15 - (sau - 7.15) / 2.0)]
+			khoi.append([Vector3(hw, 1.05, 7.15), Vector3(cx, 4.075, f - 3.575)])
 	for k in khoi:
 		var b: StaticBody3D = StaticBody3D.new()
 		var cs: CollisionShape3D = CollisionShape3D.new()
@@ -1136,7 +1141,7 @@ func _nha_fix(n: Node) -> void:
 
 func _nha_mat(nm: String, goc: Material) -> Material:
 	var t: StandardMaterial3D = null
-	var tri: Dictionary = {"VuaVang": ["vua_vang", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
+	var tri: Dictionary = {"VuaVang": ["vua_vang_nhat", 2.0, 0.9], "XiMang": ["xi_mang", 2.0, 0.95], "SonXanhGo": ["son_xanh_go", 0.6, 0.65],
 		"TranVoi": ["tran_voi", 1.5, 0.95], "TuongTrong": ["voi_vang_trong", 2.0, 0.92],
 		"VoiBep": ["voi_xanh_bep", 2.0, 0.9], "GachMenBep": ["gach_men_bep", 1.0, 0.18], "RemHoa": ["rem_hoa", 0.35, 0.95], "DaMai": ["xi_mang", 0.8, 0.45]}
 	var uvt: Dictionary = {"BatSoc": ["bat_soc", Vector3(0.5, 1, 1)], "GachHoa": ["gach_hoa", Vector3.ONE], "BienChoThue": ["bien_cho_thue", Vector3.ONE], "TranhDo": ["tranh_do", Vector3.ONE],
@@ -1266,6 +1271,19 @@ func _nha_mat(nm: String, goc: Material) -> Material:
 			t.emission = Color(0.22, 0.22, 0.22)   # đèn trong hộp: sáng vừa đủ đọc chữ, không cháy trắng
 			t.emission_energy_multiplier = 0.0
 			sign_mats.append(t)
+	elif nm == "NhaTroMatTien":
+		# mặt tiền nhà trọ (Tripo, đã khoét cửa: tools/blender/nha_tro_khoet_cua.py): màu / pháp tuyến / nhám-kim loại
+		t = StandardMaterial3D.new()
+		t.albedo_texture = load("res://textures/nha_tro/nha_tro_mt_mau.png")
+		t.normal_enabled = true
+		t.normal_texture = load("res://textures/nha_tro/nha_tro_mt_phap.png")
+		t.roughness_texture = load("res://textures/nha_tro/nha_tro_mt_nham.png")
+		t.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		t.metallic_texture = t.roughness_texture
+		t.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		t.metallic = 1.0
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	elif nm == "LuaGa":
 		# lửa ga xanh trên bếp: main.gd chỉ hiện khi bà đang nấu
 		t = StandardMaterial3D.new()

@@ -5,7 +5,7 @@ extends Node3D
 const AnhSang = preload("res://scripts/anh_sang.gd")
 const OLD_ORIGIN: Vector3 = Vector3(300, 0, 0)
 const NEW_ORIGIN: Vector3 = Vector3(400, 0, 0)
-const OLD_SIZE: Vector3 = Vector3(6, 2.8, 5)
+const OLD_SIZE: Vector3 = Vector3(3.7, 3.3, 6.0)   # phòng trọ nằm trong căn nhà trọ A14 (đi liền mạch)
 const NEW_SIZE: Vector3 = Vector3(10, 3.2, 8)
 const OFFICE_ORIGIN: Vector3 = Vector3(500, 0, 0)
 const OFFICE_SIZE: Vector3 = Vector3(12, 3.0, 9)
@@ -42,7 +42,10 @@ var linh: Node3D
 ## Đồng hồ chỉ chạy khi đã vào game thật (sau intro và mở đầu ngày 1)
 var game_live: bool = false
 var guong_pt: Node3D = null   # gương trong phòng trọ
-var nha_ba: Dictionary = {}    # nhà bà chủ trọ (town._nha_model): node, ghế, tivi, cửa
+var nha_ba: Dictionary = {}
+var pt_root: Node3D = null        # gốc phòng trọ (trong căn nhà trọ A14), null nếu dùng phòng riêng ngoài bản đồ
+var cua_tro: Dictionary = {}      # cánh cửa nhà trọ: node, thân va chạm, mở/đóng
+var _pt_trong: bool = false    # nhà bà chủ trọ (town._nha_model): node, ghế, tivi, cửa
 var bui_cay_node: Node3D = null
 var bui_nguoi: Node3D = null
 var bui_nguoi2: Node3D = null
@@ -175,9 +178,11 @@ func _process(delta: float) -> void:
 		_kiem_tra_cau_thang(delta)
 		_poll_state()
 	_quay_quat_nha_ba(delta)
+	_quay_quat_phong(delta)
+	_cap_nhat_cua_tro(delta)
 	# trong phòng trọ: môi trường trong nhà (tường kín, chỉ đèn tuýp + nắng qua cửa sổ)
 	if not intro_trong_nha and env_pt != null and world_env != null:
-		var in_pt: bool = in_room and player.global_position.distance_to(OLD_ORIGIN) < 8.0
+		var in_pt: bool = _trong_phong_tro() if pt_root != null else (in_room and player.global_position.distance_to(OLD_ORIGIN) < 8.0)
 		var want_env: Environment = env_pt if in_pt else env
 		if world_env.environment != want_env:
 			world_env.environment = want_env
@@ -836,6 +841,13 @@ func _map_building(b: Dictionary) -> void:
 		if kind == "photo":
 			_dung_quan_photo(info)
 		return
+	if info.has("node") and kind == "door_old":
+		nha_minh = info["node"]
+		if ResourceLoader.exists("res://models/nha/nha_tro_cua.glb"):
+			# nhà trọ: cửa thật mở ra phố (cánh cửa tạo trong _build_room), không có vùng bấm chắn lối vào
+			door_spots[kind] = {"pos": root.to_global(Vector3(dl.x, 1.0, dl.z + 1.5)), "yaw": yaw + PI}
+			_xu_ly_hai_ben(info, root, yaw)
+			return
 	# vùng tương tác vô hình ngay mặt tiền căn chính
 	var door: StaticBody3D = StaticBody3D.new()
 	var cs: CollisionShape3D = CollisionShape3D.new()
@@ -850,8 +862,12 @@ func _map_building(b: Dictionary) -> void:
 	door_spots[kind] = {"pos": root.to_global(Vector3(dl.x, 1.0, dl.z + 1.5)), "yaw": yaw + PI}
 	if info.has("node") and kind == "door_old":
 		nha_minh = info["node"]
+	_xu_ly_hai_ben(info, root, yaw)
+
+
+## Nhà bà chủ trọ ngay bên trái nhà trọ: chỗ bà đứng trước cửa, bụi cây, tivi, quạt, bếp.
+func _xu_ly_hai_ben(info: Dictionary, root: Node3D, yaw: float) -> void:
 	if info.has("trai"):
-		# nhà bà chủ trọ ngay bên trái: chỗ bà đứng trước cửa
 		var tl: Vector3 = info["trai"]["local"]
 		door_spots["nha_chu_tro"] = {"pos": root.to_global(Vector3(tl.x, 1.0, tl.z + 1.1)), "yaw": yaw + PI}
 		nha_ba = info["trai"]
@@ -862,7 +878,15 @@ func _map_building(b: Dictionary) -> void:
 func _build_room(origin: Vector3, sz: Vector3, nice: bool) -> void:
 	var root: Node3D = Node3D.new()
 	root.position = origin
-	add_child(root)
+	if not nice and nha_minh != null and ResourceLoader.exists("res://models/nha/nha_tro_cua.glb"):
+		# phòng trọ nằm ngay trong căn nhà trọ ngoài phố: tường trước sát sau mặt tiền (mặt tường z -0,33),
+		# sàn cao 0,15 m (bậc thềm). Toạ độ phòng: +Z là phía mặt tiền.
+		root.position = Vector3(0, 0.15, -0.34 - 0.62 - sz.z / 2.0)   # tường trước dày 0,62 lấp khối mặt tiền
+		nha_minh.add_child(root)
+		pt_root = root
+		_tao_cua_tro()
+	else:
+		add_child(root)
 	var w: float = sz.x
 	var h: float = sz.y
 	var d: float = sz.z
@@ -959,6 +983,141 @@ func _pt(parent: Node3D, name: String, pos: Vector3, yaw: float = 0.0, collide: 
 	return n
 
 
+## Đồ Tripo trong phòng trọ (models/phong_tro/<tp>.glb, gốc tâm đáy, mặt trước +Z như các mô hình pt_*):
+## va chạm lấy theo PT_COLS[cols] (để "" nếu mô hình pt_* đi kèm đã có va chạm).
+func _pt_tripo(parent: Node3D, cols: String, tp: String, pos: Vector3, yaw: float = 0.0) -> Node3D:
+	var g: Node3D = Node3D.new()
+	g.position = pos
+	g.rotation.y = yaw
+	parent.add_child(g)
+	if _gan_mo_hinh_tripo(g, tp, tp, Vector3.ZERO, ".png", false, "phong_tro", "phong_tro", tp == "tp_ban_an") == null:
+		g.queue_free()
+		return _pt(parent, cols, pos, yaw) if cols != "" else null
+	if PT_COLS.has(cols):
+		for c in PT_COLS[cols]:
+			var body: StaticBody3D = StaticBody3D.new()
+			var cs: CollisionShape3D = CollisionShape3D.new()
+			var sh: BoxShape3D = BoxShape3D.new()
+			sh.size = c[0]
+			cs.shape = sh
+			cs.position = c[1]
+			body.add_child(cs)
+			g.add_child(body)
+	return g
+
+
+## Cánh cửa nhà trọ: mảnh cắt từ mặt tiền Tripo (tools/blender/nha_tro_khoet_cua.py), gốc ở bản lề (x -1,09 phía nhà
+## bà Năm, mặt tường z -0,33), mở vào trong phòng (+90°). Bấm E ở cả hai phía; đi qua là vào / ra phòng, không chuyển cảnh.
+func _tao_cua_tro() -> void:
+	var g: Node3D = Node3D.new()
+	g.position = Vector3(-1.09, 0.0, -0.33)        # bản lề sát mép tường lỗ cửa
+	nha_minh.add_child(g)
+	var m: Node3D = (load("res://models/nha/nha_tro_cua.glb") as PackedScene).instantiate()
+	g.add_child(m)
+	town._nha_fix(m)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var st: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var bx: BoxShape3D = BoxShape3D.new()
+	bx.size = Vector3(1.07, 2.7, 0.08)
+	cs.shape = bx
+	cs.position = Vector3(0.545, 1.65, 0.0)
+	st.add_child(cs)
+	g.add_child(st)
+	_mark(st, "cua_tro", "Mở cửa")
+	cua_tro = {"node": g, "than": st, "mo": false}
+
+
+func _dong_mo_cua_tro() -> void:
+	if cua_tro.is_empty():
+		return
+	cua_tro["mo"] = not bool(cua_tro["mo"])
+
+
+## Mỗi khung hình: xoay cánh cửa tới góc muốn, và vào / ra phòng theo vị trí người chơi.
+func _cap_nhat_cua_tro(delta: float) -> void:
+	if cua_tro.is_empty():
+		return
+	var g: Node3D = cua_tro["node"]
+	var muon: float = deg_to_rad(92.0) if bool(cua_tro["mo"]) else 0.0
+	if not is_equal_approx(g.rotation.y, muon):
+		g.rotation.y = move_toward(g.rotation.y, muon, delta * 2.4)
+		(cua_tro["than"] as Node).set_meta("label", "Đóng cửa" if bool(cua_tro["mo"]) else "Mở cửa")
+	if intro_trong_nha or player == null:
+		return
+	var trong: bool = _trong_phong_tro()
+	if trong != _pt_trong:
+		_pt_trong = trong
+		in_room = trong
+
+
+func _trong_phong_tro() -> bool:
+	if pt_root == null or player == null:
+		return false
+	var lp: Vector3 = pt_root.to_local(player.global_position)
+	return absf(lp.x) < OLD_SIZE.x / 2.0 + 0.05 and lp.z > -OLD_SIZE.z / 2.0 - 0.05 and lp.z < OLD_SIZE.z / 2.0 and lp.y < 4.5
+
+
+## Toạ độ / hướng nhìn trong phòng trọ -> toàn cục (phòng nằm trong căn nhà ngoài phố, có thể xoay theo dãy phố).
+func _pt_g(p: Vector3) -> Vector3:
+	return pt_root.to_global(p) if pt_root != null else OLD_ORIGIN + p
+
+
+func _pt_yaw(y: float) -> float:
+	return y + (pt_root.global_rotation.y if pt_root != null else 0.0)
+
+
+## Quạt cây phòng trọ: cùng mô hình với quạt nhà bà Năm (models/nha/quat_cay_than / _dau / _canh), cánh quay,
+## đầu lắc qua lại khi mình ở trong phòng.
+var quat_phong: Dictionary = {}
+
+func _quat_phong(parent: Node3D, pos: Vector3, yaw: float) -> void:
+	var g: Node3D = Node3D.new()
+	g.position = pos
+	g.rotation.y = yaw
+	parent.add_child(g)
+	var phan: Array = []
+	for e in [["quat_cay_than", g, Vector3.ZERO], ["quat_cay_dau", null, Vector3(0, 1.05, 0)], ["quat_cay_canh", null, Vector3(0, 0.1, 0.05)]]:
+		var path: String = "res://models/nha/" + str(e[0]) + ".glb"
+		if not ResourceLoader.exists(path):
+			return
+		var m: Node3D = (load(path) as PackedScene).instantiate()
+		m.position = e[2]
+		(e[1] if e[1] != null else phan[phan.size() - 1]).add_child(m)
+		town._nha_fix(m)
+		phan.append(m)
+	var body: StaticBody3D = StaticBody3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var sh: BoxShape3D = BoxShape3D.new()
+	sh.size = Vector3(0.36, 1.3, 0.36)
+	cs.shape = sh
+	cs.position = Vector3(0, 0.65, 0)
+	body.add_child(cs)
+	g.add_child(body)
+	quat_phong = {"dau": phan[1], "canh": phan[2], "t": 0.0}
+	# quạt trần giữa phòng (Blender phòng (0; -0,2), trần cao 2,8 m): thân + cánh của quạt trần nhà bà Năm
+	var tran: Node3D = parent
+	for e2 in [["quat_tran_than", Vector3(0, 2.8, 0.2)], ["quat_tran_canh", Vector3(0, 2.8 - 0.36, 0.2)]]:
+		var p2: String = "res://models/nha/" + str(e2[0]) + ".glb"
+		if ResourceLoader.exists(p2):
+			var m2: Node3D = (load(p2) as PackedScene).instantiate()
+			m2.position = e2[1]
+			tran.add_child(m2)
+			town._nha_fix(m2)
+			quat_phong[str(e2[0])] = m2
+
+
+func _quay_quat_phong(delta: float) -> void:
+	if quat_phong.is_empty() or not in_room or not is_instance_valid(quat_phong["dau"]):
+		return
+	quat_phong["t"] = float(quat_phong["t"]) + delta
+	(quat_phong["canh"] as Node3D).rotate_object_local(Vector3(0, 0, 1), -delta * 22.0)
+	(quat_phong["dau"] as Node3D).rotation.y = 0.55 * sin(float(quat_phong["t"]) * 0.55)
+	if quat_phong.has("quat_tran_canh"):
+		(quat_phong["quat_tran_canh"] as Node3D).rotate_object_local(Vector3.UP, -delta * 7.0)
+
+
 ## Texture phòng trọ theo tên vật liệu: gạch, tường ố, ga hoa, rèm, vải tủ (chiếu tam phẳng theo thế giới),
 ## màn hình game, lịch, áp phích (theo UV), đèn tuýp tự sáng.
 func _pt_fix(n: Node) -> void:
@@ -981,12 +1140,18 @@ func _pt_fix(n: Node) -> void:
 					if ResourceLoader.exists(PT_TEX + str(e[0]) + ".png"):
 						t.albedo_texture = load(PT_TEX + str(e[0]) + ".png")
 					t.uv1_triplanar = true
-					t.uv1_world_triplanar = true
+					t.uv1_world_triplanar = false     # theo toạ độ phòng: phòng nằm trong nhà ngoài phố, có thể xoay
 					t.uv1_scale = Vector3.ONE / float(e[1])
 					t.roughness = float(e[2])
 					t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					if nm == "Rem":
 						t.cull_mode = BaseMaterial3D.CULL_DISABLED
+					if nm == "TuongVang":
+						# trần phòng mới cao 3,3 m: ảnh tuong_vang có dải bẩn chân tường bị lặp lên giữa tường ->
+						# dùng vôi vàng đều màu (như nhà bà Năm), nhuộm cũ hơn một chút
+						t.albedo_texture = load("res://textures/nha_chu_tro/voi_vang_trong.png")
+						t.albedo_color = Color(0.97, 0.93, 0.84)
+						t.uv1_scale = Vector3.ONE / 2.0
 				elif UVT.has(nm):
 					t = StandardMaterial3D.new()
 					var tex: Texture2D = load(PT_TEX + str(UVT[nm]) + ".png") if ResourceLoader.exists(PT_TEX + str(UVT[nm]) + ".png") else null
@@ -1017,57 +1182,64 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	var h: float = sz.y
 	var d: float = sz.z
 	_pt(root, "pt_phong", Vector3.ZERO, 0.0, false)
+	set_meta("phong_tro_root", root)      # cho bài test chụp ảnh lấy toạ độ phòng
 	# gương nhỏ cạnh cửa: phản chiếu thật (scripts/guong.gd), đặt sát trước mặt kính trong model
 	guong_pt = preload("res://scripts/guong.gd").new()
-	guong_pt.position = Vector3(-1.0, 1.5, d / 2.0 - 0.031)
+	guong_pt.position = Vector3(0.245, 1.5, d / 2.0 - 0.031)
 	guong_pt.rotation.y = PI
 	root.add_child(guong_pt)
-	# va chạm vỏ phòng (tường, sàn, trần)
+	# va chạm vỏ phòng (tường, sàn, trần); tường trước chừa lỗ cửa đi x -1,09..0 (cao 2,85)
 	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, -0.1, 0))
 	_vp_col(root, Vector3(w + 1, 0.2, d + 1), Vector3(0, h + 0.15, 0))
 	_vp_col(root, Vector3(w + 1, h, 0.3), Vector3(0, h / 2.0, -d / 2.0 - 0.15))
-	_vp_col(root, Vector3(w + 1, h, 0.3), Vector3(0, h / 2.0, d / 2.0 + 0.15))
+	_vp_col(root, Vector3(w / 2.0 + 0.5 - 1.09, h, 0.62), Vector3((-w / 2.0 - 0.5 - 1.09) / 2.0, h / 2.0, d / 2.0 + 0.31))
+	_vp_col(root, Vector3(w / 2.0 + 0.5, h, 0.62), Vector3((w / 2.0 + 0.5) / 2.0, h / 2.0, d / 2.0 + 0.31))
+	_vp_col(root, Vector3(1.09, h - 2.85, 0.62), Vector3(-0.545, (2.85 + h) / 2.0, d / 2.0 + 0.31))
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(-w / 2.0 - 0.15, h / 2.0, 0))
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(w / 2.0 + 0.15, h / 2.0, 0))
-	# đồ đạc
-	var giuong: Node3D = _pt(root, "pt_giuong", Vector3(-2.0, 0, -1.75))
-	_pt(root, "pt_ke_nhua", Vector3(-0.68, 0, -2.25))
-	_pt(root, "pt_quat", Vector3(-0.55, 0, -1.2), -PI / 2.0 - 0.3)
-	var ban_may: Node3D = _pt(root, "pt_ban_may", Vector3(1.75, 0, -2.2))
-	_pt(root, "pt_ghe_nhua", Vector3(1.7, 0, -1.55), PI + 0.15)
-	_pt(root, "pt_tu_vai", Vector3(2.75, 0, 0.15), -PI / 2.0)
-	var bep: Node3D = _pt(root, "pt_bep", Vector3(-2.7, 0, 1.5))
-	_pt(root, "pt_binh_nuoc", Vector3(-2.75, 0, 0.72))
-	_pt(root, "pt_ban_an", Vector3(2.0, 0, 1.2))
-	_pt(root, "pt_ghe_dau", Vector3(2.0, 0, 0.62))
-	_pt(root, "pt_ghe_dau", Vector3(1.45, 0, 1.75), 0.4)
-	_pt(root, "pt_do_san", Vector3(-0.85, 0, 2.15), 0.2, false)
+	# đồ đạc (bố cục docs/GHI_CHU_DU_AN.md mục 7: đứng trong phòng nhìn ra phố, cửa đi bên phải, cửa sổ bên trái)
+	var giuong: Node3D = _pt(root, "pt_giuong", Vector3(-0.85, 0, -2.2))
+	# tủ nhựa, thân bàn máy, tủ vải, bàn inox: mô hình Tripo (tools/blender/tripo_nhap.py); pt_ke_nhua / pt_ban_may
+	# chỉ còn đồ đặt bên trên (đèn bàn; màn hình, bàn phím, cây máy...). Quạt cây dùng chung mô hình với nhà bà Năm.
+	_pt(root, "pt_ke_nhua", Vector3(0.47, 0, -2.65))
+	_pt_tripo(root, "", "tp_tu_nhua", Vector3(0.47, 0, -2.65))
+	_quat_phong(root, Vector3(0.85, 0, -1.85), -PI / 2.0 - 0.2)
+	var ban_may: Node3D = _pt(root, "pt_ban_may", Vector3(1.55, 0, 0.4), -PI / 2.0)
+	_pt_tripo(root, "", "tp_ban_may", Vector3(1.55, 0, 0.4), -PI / 2.0)
+	_pt(root, "pt_ghe_nhua", Vector3(0.95, 0, 0.4), PI / 2.0 + 0.1)
+	_pt_tripo(root, "pt_tu_vai", "tp_tu_vai", Vector3(1.625, 0, -2.05), -PI / 2.0)
+	var bep: Node3D = _pt(root, "pt_bep", Vector3(-1.55, 0, 1.1))
+	_pt(root, "pt_binh_nuoc", Vector3(-1.7, 0, 0.25))
+	_pt_tripo(root, "pt_ban_an", "tp_ban_an", Vector3(0.97, 0, 2.58))
+	# hai ghế đẩu nhựa cạnh bàn ăn (dưới cửa sổ): cùng mô hình ghế quán trà đá ngoài phố (models/ban_ghe)
+	if not town._place_model(root, "res://models/ban_ghe/ghe_nhua_xanh.glb", Vector3(0.27, 0, 2.58), 0.15):
+		_pt(root, "pt_ghe_dau", Vector3(0.27, 0, 2.58))
+	if not town._place_model(root, "res://models/ban_ghe/ghe_nhua_do.glb", Vector3(1.67, 0, 2.58), 0.4):
+		_pt(root, "pt_ghe_dau", Vector3(1.67, 0, 2.58), 0.4)
+	_pt(root, "pt_do_san", Vector3(-0.55, 0, 2.3), 0.2, false)
 	# vùng tương tác (thân vô hình, giữ nguyên tên/meta như phòng cũ)
-	var bed: StaticBody3D = _box(root, Vector3(2.0, 0.52, 1.4), Vector3(-2.0, 0.26, -1.75), Color.WHITE)
+	var bed: StaticBody3D = _box(root, Vector3(2.0, 0.52, 1.4), Vector3(-0.85, 0.26, -2.2), Color.WHITE)
 	_an_hinh(bed)
 	_mark(bed, "bed", "Giường (ngủ, kết thúc ngày)")
 	bed.set_meta("vien", giuong)
-	var desk: StaticBody3D = _box(root, Vector3(1.2, 0.78, 0.6), Vector3(1.75, 0.39, -2.2), Color.WHITE)
+	var desk: StaticBody3D = _box(root, Vector3(0.6, 0.78, 1.2), Vector3(1.55, 0.39, 0.4), Color.WHITE)
 	_an_hinh(desk)
 	_mark(desk, "desk", "Máy tính")
 	_gan_cham_than(desk, Vector3(0, 0.95, 0))
 	ban_may_tinh.append(desk)
 	desk.set_meta("vien", ban_may)
 	_make_wife(root, Vector3(0, 0.8, -0.2))
-	(wives[wives.size() - 1] as Node3D).set_meta("bed_pos", Vector3(-2.1, 0.6, -1.45))
-	var tray: StaticBody3D = _box(root, Vector3(0.6, 0.12, 0.4), Vector3(2.0, 0.76, 1.2), Color(0.95, 0.85, 0.6))
+	(wives[wives.size() - 1] as Node3D).set_meta("bed_pos", Vector3(-0.95, 0.6, -1.9))
+	var tray: StaticBody3D = _box(root, Vector3(0.6, 0.12, 0.4), Vector3(0.97, 0.76, 2.58), Color(0.95, 0.85, 0.6))
 	_glow(tray, Color(0.9, 0.7, 0.35))
 	_mark(tray, "dinner", "Ăn cơm vợ nấu")
 	tray.visible = false
 	tray.collision_layer = 0
 	trays.append(tray)
-	var kitchen: StaticBody3D = _box(root, Vector3(0.6, 0.92, 1.2), Vector3(-2.7, 0.46, 1.5), Color.WHITE)
+	var kitchen: StaticBody3D = _box(root, Vector3(0.6, 0.92, 1.2), Vector3(-1.55, 0.46, 1.1), Color.WHITE)
 	_an_hinh(kitchen)
 	_mark(kitchen, "kitchen", "Góc bếp (uống nước, nấu mì)")
 	kitchen.set_meta("vien", bep)
-	var door: StaticBody3D = _box(root, Vector3(1.0, 2.1, 0.12), Vector3(0, 1.05, d / 2.0 - 0.06), Color.WHITE)
-	_an_hinh(door)
-	_mark(door, "door_exit", "Ra ngoài phố")
 	# ánh sáng: đèn tuýp trắng lạnh trên tường sau + hắt trần, đèn màn hình máy tính
 	var tuyp: SpotLight3D = SpotLight3D.new()
 	tuyp.position = Vector3(0, h - 0.36, -d / 2.0 + 0.15)
@@ -1087,7 +1259,7 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	fill.light_color = Color(0.95, 0.96, 1.0)
 	root.add_child(fill)
 	var scr: OmniLight3D = OmniLight3D.new()
-	scr.position = Vector3(1.7, 1.05, -1.9)
+	scr.position = Vector3(1.35, 1.05, 0.4)
 	scr.omni_range = 1.6
 	scr.light_energy = 0.4
 	scr.light_color = Color(0.6, 0.85, 0.7)
@@ -2864,6 +3036,7 @@ func _tao_tv_quat_nha_ba() -> void:
 	tm.uv1_scale = Vector3(-1, 1, 1)      # UV của mặt màn hình chạy ngược chiều ngang: lật lại cho hình không bị ngược
 	tm.uv1_offset = Vector3(1, 0, 0)
 	tm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	tm.cull_mode = BaseMaterial3D.CULL_DISABLED      # tấm phẳng một lớp: write_glb có thể lật pháp tuyến
 	nha_ba["tv_vp"] = vp
 	nha_ba["tv_ct"] = ct
 	nha_ba["tv_mat"] = tm
@@ -2876,6 +3049,10 @@ func _tao_tv_quat_nha_ba() -> void:
 	dl.visible = false
 	n.add_child(dl)
 	nha_ba["tv_den"] = dl
+	# thân tivi CRT (mô hình Tripo, gốc ở đáy giữa) đặt trên mặt tủ tivi: Blender (1,5; 1,2; 0,6)
+	_gan_mo_hinh_tripo(n, "tivi_tripo", "tivi", Vector3(1.5, 0.6, -1.2), ".png")
+	# mặt tiền tầng 2, tầng 3, mái: gian giữa của mô hình Tripo, đã đặt sẵn theo toạ độ nhà (tools: _tam/tripo)
+	_gan_mo_hinh_tripo(n, "mat_tien_ba_tripo", "mat_tien", Vector3.ZERO, ".jpg", true)
 	# quạt cây: đầu quạt trên đỉnh cột (Blender (0,15; 2,0; 1,05)), cánh ở tâm trục
 	var dau: Node3D = (load("res://models/nha/quat_cay_dau.glb") as PackedScene).instantiate()
 	dau.position = Vector3(0.15, 1.05, -2.0)
@@ -2895,6 +3072,34 @@ func _tao_tv_quat_nha_ba() -> void:
 	nha_ba["quat_toc"] = 0.0
 	nha_ba["quat_bat"] = false
 	_tao_bep_nha_ba(n)
+
+
+## Mô hình làm bằng Tripo (models/nha/<ten>.glb, xuất lại qua write_glb vì Godot không đọc lưới nén meshopt):
+## texture màu / pháp tuyến / nhám-kim loại (kênh G nhám, B kim loại) ở textures/nha_chu_tro/<tex>_*.
+func _gan_mo_hinh_tripo(n: Node3D, ten: String, tex: String, pos: Vector3, duoi: String, hai_mat: bool = false,
+		nhom: String = "nha", nhom_tex: String = "nha_chu_tro", kim_loai: bool = true) -> Node3D:
+	if not ResourceLoader.exists("res://models/" + nhom + "/" + ten + ".glb"):
+		return null
+	var m: Node3D = (load("res://models/" + nhom + "/" + ten + ".glb") as PackedScene).instantiate()
+	m.position = pos
+	n.add_child(m)
+	var T: String = "res://textures/" + nhom_tex + "/" + tex + "_"
+	var mt: StandardMaterial3D = StandardMaterial3D.new()
+	mt.albedo_texture = load(T + "mau" + duoi)
+	mt.normal_enabled = true
+	mt.normal_texture = load(T + "phap" + duoi)
+	mt.roughness_texture = load(T + "nham" + duoi)
+	mt.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	mt.metallic_texture = mt.roughness_texture
+	mt.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	mt.metallic = 1.0 if kim_loai else 0.0      # vải, nhựa, gỗ: Tripo hay đánh dấu nhầm là kim loại (bóng loá)
+	mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if hai_mat:
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED     # vỏ mô hình đã cắt: mặt cắt hở không bị nhìn xuyên
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		(mi as MeshInstance3D).material_override = mt
+	return m
 
 
 ## Bếp nhà bà (tools/blender/nha_chu_tro.py bep / cua_bep): cánh cửa gỗ xoay quanh bản lề (Blender (0,8; 6,58)),
@@ -4284,6 +4489,8 @@ func _collect_start() -> void:
 
 func _collect_door() -> void:
 	var spot: Dictionary = door_spots["door_old" if not GameState.new_house else "door_new"]
+	if not cua_tro.is_empty() and not GameState.new_house:
+		cua_tro["mo"] = true
 	var yaw: float = float(spot["yaw"])
 	player.teleport(spot["pos"], yaw)
 	player.set_pitch(0.02)
@@ -4663,7 +4870,10 @@ func _enter_room(new_h: bool) -> void:
 	var spot: Dictionary = door_spots["door_new" if new_h else "door_old"]
 	exit_pos = spot["pos"]
 	exit_yaw = float(spot["yaw"])
-	player.teleport(origin + Vector3(0, 1.0, sz.z / 2.0 - 1.4), 0.0)
+	if not new_h and pt_root != null:
+		player.teleport(_pt_g(Vector3(-0.55, 1.0, 2.0)), _pt_yaw(0.0))   # ngay sau cửa, nhìn vào phòng
+	else:
+		player.teleport(origin + Vector3(0, 1.0, sz.z / 2.0 - 1.4), 0.0)
 	in_room = true
 
 
@@ -5083,7 +5293,10 @@ func _day1_to_pc() -> void:
 func _day1_at_pc() -> void:
 	var origin: Vector3 = NEW_ORIGIN if GameState.new_house else OLD_ORIGIN
 	var sz: Vector3 = NEW_SIZE if GameState.new_house else OLD_SIZE
-	player.teleport(origin + Vector3(sz.x / 2.0 - 1.2, 1.0, -sz.z / 2.0 + 2.0), 0.0)
+	if not GameState.new_house and pt_root != null:
+		player.teleport(_pt_g(Vector3(0.85, 1.0, 0.4)), _pt_yaw(-PI / 2.0))     # trước bàn máy (tường bên trái)
+	else:
+		player.teleport(origin + Vector3(sz.x / 2.0 - 1.2, 1.0, -sz.z / 2.0 + 2.0), 0.0)
 	player.set_pitch(-0.3)
 	_say("Tôi (độc thoại)", "Chắc mình ở nhà lướt web để tìm việc vặt trong lúc tìm công việc mới vậy.", _day1_begin, "day1_02b")
 
@@ -5094,16 +5307,18 @@ func _day1_begin() -> void:
 
 ## Vợ đi làm về: mở cửa bước vào, đi tới đứng trước mặt (cách ~1,5 m) rồi mới nói, nhắc tiền nhà
 func _day1_wife_home() -> void:
-	var origin: Vector3 = OLD_ORIGIN
 	var w: Node3D = wives[0]
 	var d: float = OLD_SIZE.z
-	player.teleport(origin + Vector3(0.2, 1.0, -0.6), PI)
+	player.teleport(_pt_g(Vector3(-0.2, 1.0, 0.4)), _pt_yaw(PI))      # giữa phòng, nhìn ra cửa
 	player.set_pitch(-0.05)
+	if not cua_tro.is_empty():
+		cua_tro["mo"] = true
+		(cua_tro["node"] as Node3D).rotation.y = deg_to_rad(92.0)
 	w.visible = true
-	w.position = Vector3(0.0, 0.8, d / 2.0 - 0.45)     # vừa bước qua cửa
+	w.position = Vector3(-0.55, 0.8, d / 2.0 - 0.45)     # vừa bước qua cửa
 	w.rotation = Vector3.ZERO      # mặt hướng vào phòng (-Z)
 	_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, false)
-	_npc_di(w, [Vector3(0.1, 0.8, 1.2), Vector3(0.3, 0.8, 0.95)], 1.05, func():
+	_npc_di(w, [Vector3(-0.45, 0.8, 1.7), Vector3(-0.3, 0.8, 1.25)], 1.05, func():
 		_npc_quay_ve(w, player.global_position)
 		_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, true)
 		_say("Vợ", "Tiền nhà tháng này sắp phải đóng rồi, mà giờ không có tiền thì chúng mình làm sao đây?", _day1_knock, "day1_03"))
@@ -5114,8 +5329,10 @@ func _day1_knock() -> void:
 	var w: Node3D = wives[0]
 	hud.play_sfx("res://sfx/knock.wav")
 	_npc_nhin(w.get_meta("npc") if w.has_meta("npc") else null, false)
-	var cua: Vector3 = OLD_ORIGIN + Vector3(0.0, 1.5, OLD_SIZE.z / 2.0)
-	_npc_di(w, [Vector3(1.05, 0.8, 0.55)], 1.2, func(): _npc_quay_ve(w, cua))
+	var cua: Vector3 = _pt_g(Vector3(-0.55, 1.5, OLD_SIZE.z / 2.0))
+	if not cua_tro.is_empty():
+		cua_tro["mo"] = false        # vợ vào rồi khép cửa; tiếng đập cửa từ ngoài
+	_npc_di(w, [Vector3(0.35, 0.8, 1.4)], 1.2, func(): _npc_quay_ve(w, cua))
 	player._look_at_point(cua, 0.6)
 	_say("Tôi (nghĩ thầm)", "Ai mà đập cửa mạnh thế này?", _day1_door, "day1_04")
 
@@ -5160,6 +5377,8 @@ func _day1_door() -> void:
 
 func _day1_door_mid() -> void:
 	var spot: Dictionary = door_spots["door_old"]
+	if not cua_tro.is_empty() and not GameState.new_house:
+		cua_tro["mo"] = true
 	player.teleport(spot["pos"], float(spot["yaw"]))
 	player.set_pitch(0.02)
 	_chu_no_doi_dien()
@@ -5324,6 +5543,8 @@ func _on_interact(t: Node) -> void:
 				_menu_rent()
 		"door_exit":
 			hud.transition(_exit_room)
+		"cua_tro":
+			_dong_mo_cua_tro()
 		"cua_bep":
 			_dong_mo_cua_bep()
 		"desk":
@@ -5624,7 +5845,10 @@ func _stream_2300() -> void:
 	w.rotation = Vector3(0, 0, PI / 2.0)
 	var origin: Vector3 = NEW_ORIGIN if GameState.new_house else OLD_ORIGIN
 	var sz: Vector3 = NEW_SIZE if GameState.new_house else OLD_SIZE
-	player.teleport(origin + Vector3(sz.x / 2.0 - 1.2, 1.0, -sz.z / 2.0 + 1.6), PI / 2.0)
+	if not GameState.new_house and pt_root != null:
+		player.teleport(_pt_g(Vector3(0.85, 1.0, 0.4)), _pt_yaw(0.58))    # ở bàn máy, nhìn về giường
+	else:
+		player.teleport(origin + Vector3(sz.x / 2.0 - 1.2, 1.0, -sz.z / 2.0 + 1.6), PI / 2.0)
 	var t: String = "Anh ơi nghỉ đi, em không ngủ được đâu, sáng quá."
 	hud.show_menu("Vợ (từ trên giường)  ·  23:00", t, [
 		{"label": "Tắt stream", "cb": _stream_off},

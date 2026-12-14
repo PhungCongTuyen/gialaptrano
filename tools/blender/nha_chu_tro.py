@@ -14,6 +14,9 @@ import bpy, bmesh, math, random
 from mathutils import Vector, Matrix, Euler
 
 R = random.Random(47)
+# Mặt tiền tầng 2, tầng 3 và mái dùng mô hình Tripo riêng (models/nha/mat_tien_ba_tripo.glb, Godot ghép vào);
+# False thì dựng lại mặt tiền cũ bằng khối Blender bên dưới.
+MAT_TIEN_TRIPO = globals().get("MAT_TIEN_TRIPO", True)
 M.update({
     "VuaVang": mat("VuaVang", (0.86, 0.66, 0.26), 0.9),
     "XiMang": mat("XiMang", (0.6, 0.59, 0.56), 0.95),
@@ -435,12 +438,13 @@ def nha_chu_tro():
     box(xm, (0, DEP - 0.1, F3 / 2), (W, 0.2, F3))
     box(xm, (0, DEP / 2, F3 + 0.08), (W, DEP, 0.16))
 
-    # ---------------- hai trụ áp tường mặt tiền + chân trụ, đầu trụ
+    # ---------------- hai trụ áp tường mặt tiền + chân trụ, đầu trụ (mặt tiền Tripo: trụ chỉ tới hết tầng trệt)
+    ZTRU = F1 if MAT_TIEN_TRIPO else F3
     for sd in (-1, 1):
         x = sd * (HW - TR / 2)
-        box(vv, (x, 0.15, F3 / 2), (TR, 0.3, F3))
+        box(vv, (x, 0.15, ZTRU / 2), (TR, 0.3, ZTRU))
         box(kem, (x, 0.13, 0.25), (TR + 0.06, 0.36, 0.5))                  # chân trụ
-        for zf in (F1, F2):
+        for zf in ((F1,) if MAT_TIEN_TRIPO else (F1, F2)):
             box(kem, (x, 0.1, zf - 0.35), (TR + 0.08, 0.4, 0.12))           # mũ trụ mỗi tầng
 
     # ---------------- TẦNG TRỆT: phòng khách nhìn qua cửa xếp (sâu 6 m), cầu thang lên tầng ở bên phải
@@ -594,9 +598,9 @@ def nha_chu_tro():
     box(p.bm("GoNau", bevel=0.006), (tvx, TVY, 0.3), (0.45, 1.3, 0.6))
     for k in (-1, 1):
         box(p.bm("SatDen"), (tvx - 0.23, TVY + k * 0.32, 0.3), (0.01, 0.02, 0.18))
-    box(p.bm("SatDen", bevel=0.008), (tvx + 0.02, TVY, 0.98), (0.07, 1.0, 0.6))
-    quad_uv(p.bm("ManHinhTV"), [(tvx - 0.019, TVY - 0.47, 0.71), (tvx - 0.019, TVY + 0.47, 0.71), (tvx - 0.019, TVY + 0.47, 1.25), (tvx - 0.019, TVY - 0.47, 1.25)])   # cách mặt vỏ 4 mm
-    box(p.bm("SatDen"), (tvx + 0.02, TVY, 0.64), (0.2, 0.3, 0.04))
+    # thân tivi CRT 29 inch là mô hình Tripo riêng (models/nha/tivi_tripo.glb, Godot đặt lên mặt tủ); ở đây chỉ còn
+    # tấm màn hình mỏng sát mặt kính để Godot chiếu chương trình (vật liệu ManHinhTV)
+    quad_uv(p.bm("ManHinhTV"), [(tvx - 0.252, TVY - 0.3, 0.8), (tvx - 0.252, TVY + 0.3, 0.8), (tvx - 0.252, TVY + 0.3, 1.21), (tvx - 0.252, TVY - 0.3, 1.21)])
     box(p.bm("NhuaTrang"), (tvx, TVY - 0.45, 0.64), (0.12, 0.05, 0.03))       # điều khiển
     # bộ trường kỷ gỗ dọc tường trái + bàn trà, ấm chén, phích nước
     tk = p.bm("GoNau", bevel=0.008)
@@ -738,6 +742,9 @@ def nha_chu_tro():
     chau_cay(p, xL + 0.25, -0.35, 0.0, 0.2, 0.45)
     chau_cay(p, xR - 0.25, -0.35, 0.0, 0.18, 0.4, "LaVang")
 
+    if MAT_TIEN_TRIPO:
+        done(p)
+        return
     # ---------------- TẦNG 2 (F1): ban công đua, lan can con tiện, hai bộ cửa chớp
     phao(kem, F1, 0.0, 0.25)
     BC = -0.95                                                                # mép ngoài ban công
@@ -895,6 +902,12 @@ def quat_cay():
         tb(ln, [(math.cos(a) * R0, YT + 0.03, Z + math.sin(a) * R0), (math.cos(a) * R0, YS, Z + math.sin(a) * R0)], 0.003, seg=4, caps=False)
     cyl(p.bm("NhuaXanhDuong"), (0, YT - 0.008, Z), 0.035, 0.012, seg=16, rot=(math.pi / 2, 0, 0))   # logo giữa lồng
     done(p)
+    # thân quạt (đế tròn + cột), gốc ở tâm đế: dùng cho quạt cây phòng trọ (nhà bà thì thân nằm trong lưới nhà)
+    p = Prop("quat_cay_than")
+    qc = p.bm("NhuaTrang", bevel=0.005)
+    cyl(qc, (0, 0, 0.02), 0.16, 0.04, seg=16)
+    tb(qc, [(0, 0, 0.04), (0, 0, 1.05)], 0.018, seg=8)
+    done(p)
     # cánh quạt: 3 cánh nhựa xanh hình bầu, xoắn nhẹ
     p = Prop("quat_cay_canh")
     cn = p.bm("CanhQuat", bevel=0.002)
@@ -902,6 +915,11 @@ def quat_cay():
         a = 2 * math.pi * k / 3
         ell(cn, (math.cos(a) * 0.1, 0, math.sin(a) * 0.1), (0.085, 0.005, 0.055), seg=14, rings=6, rot=(0.35, -a, 0))
     cyl(p.bm("NhuaXanhDuong"), (0, 0, 0), 0.032, 0.04, seg=14, rot=(math.pi / 2, 0, 0))
+    done(p)
+    # thân quạt trần (cần treo + bầu motor), gốc ở điểm treo trên trần: dùng cho phòng trọ (nhà bà thì nằm trong lưới nhà)
+    p = Prop("quat_tran_than")
+    tb(p.bm("SatDen"), [(0, 0, 0.0), (0, 0, -0.3)], 0.012, seg=6)
+    cyl(p.bm("NhuaTrang"), (0, 0, -0.34), 0.1, 0.1, seg=16)
     done(p)
     # cánh quạt trần gỗ (tâm bầu motor, quay quanh trục Z)
     p = Prop("quat_tran_canh")
