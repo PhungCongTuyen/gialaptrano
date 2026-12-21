@@ -11,7 +11,7 @@ import bpy, math
 from mathutils import Matrix, Vector
 
 
-def nhap_tripo(R, SRC, TEN, NHOM, NHOM_TEX, KICH, XOAY=0.0, CO_TEX=1024):
+def nhap_tripo(R, SRC, TEN, NHOM, NHOM_TEX, KICH, XOAY=0.0, CO_TEX=1024, NGHIENG=0.0):
     """KICH = (rộng X, sâu Y, cao Z); số 0 = không ép trục đó: khi có số 0 thì co giãn ĐỀU theo các trục đã cho
     (giữ đúng tỉ lệ mô hình, hợp với đồ nhỏ)."""
     old = bpy.context.window.scene
@@ -25,6 +25,9 @@ def nhap_tripo(R, SRC, TEN, NHOM, NHOM_TEX, KICH, XOAY=0.0, CO_TEX=1024):
     me.transform(o.matrix_world)
     o.matrix_world = Matrix.Identity(4)
     o.parent = None
+    # NGHIENG: lật quanh trục Y trước (vd. -pi/2 đặt nằm một mô hình Tripo dựng đứng, mặt +X -> lên trên)
+    if NGHIENG:
+        me.transform(Matrix.Rotation(NGHIENG, 4, 'Y'))
     # mặt trước +X -> -Y, rồi xoay thêm
     me.transform(Matrix.Rotation(-math.pi / 2 + XOAY, 4, 'Z'))
     vs = [v.co for v in me.vertices]
