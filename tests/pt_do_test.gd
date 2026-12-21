@@ -101,7 +101,7 @@ func _ready() -> void:
 		(tr as Node3D).visible = true
 	for e in [["a_ban_may", Vector3(0.55, 0, 0.45), Vector3(1.6, 0.9, 0.4)], ["b_ban_may_rong", Vector3(0.2, 0, 1.4), Vector3(1.6, 0.6, 0.1)],
 			["c_bep", Vector3(-0.35, 0, 1.0), Vector3(-1.55, 0.7, 1.2)], ["d_mam_com", Vector3(0.97, 0, 1.75), Vector3(0.97, 0.7, 2.58)], ["f_mam_gan", Vector3(0.97, 0, 2.05), Vector3(0.97, 0.75, 2.58)],
-			["e_binh_nuoc", Vector3(-0.5, 0, 0.0), Vector3(-1.7, 0.6, 0.3)]]:
+			["g_giuong", Vector3(0.55, 0, -0.9), Vector3(-0.85, 0.4, -2.2)], ["e_binh_nuoc", Vector3(-0.5, 0, 0.0), Vector3(-1.7, 0.6, 0.3)]]:
 		await nhin_g(e[1], e[2])
 		for tr in m.trays:
 			(tr as Node3D).visible = true

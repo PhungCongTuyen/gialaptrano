@@ -1199,7 +1199,7 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(-w / 2.0 - 0.15, h / 2.0, 0))
 	_vp_col(root, Vector3(0.3, h, d + 1), Vector3(w / 2.0 + 0.15, h / 2.0, 0))
 	# đồ đạc (bố cục docs/GHI_CHU_DU_AN.md mục 7: đứng trong phòng nhìn ra phố, cửa đi bên phải, cửa sổ bên trái)
-	var giuong: Node3D = _pt(root, "pt_giuong", Vector3(-0.85, 0, -2.2))
+	var giuong: Node3D = _pt_tripo(root, "pt_giuong", "tp_giuong", Vector3(-0.85, 0, -2.2))
 	# tủ nhựa, thân bàn máy, tủ vải, bàn inox: mô hình Tripo (tools/blender/tripo_nhap.py); pt_ke_nhua / pt_ban_may
 	# chỉ còn đồ đặt bên trên (đèn bàn; màn hình, bàn phím, cây máy...). Quạt cây dùng chung mô hình với nhà bà Năm.
 	_pt(root, "pt_ke_nhua", Vector3(0.47, 0, -2.65))

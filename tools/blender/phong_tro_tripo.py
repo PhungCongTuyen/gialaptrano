@@ -10,8 +10,10 @@ DO_PT = [
     ("webcam", (0.095, 0, 0), 512), ("coc", (0, 0, 0.1), 512), ("o_cam", (0.32, 0, 0), 512),
     ("bep_ga", (0.34, 0, 0), 1024), ("noi_com", (0, 0, 0.25), 1024), ("am", (0, 0, 0.25), 512),
     ("ro_bat", (0, 0, 0.3), 1024), ("binh_ga", (0, 0, 0.58), 1024), ("mam_com", (0.55, 0, 0), 2048),
-    ("binh_nuoc", (0, 0, 0.95), 1024),
+    ("binh_nuoc", (0, 0, 0.95), 1024), ("giuong", (2.0, 1.4, 0), 2048),
 ]
+# góc xoay thêm (giường: giữ đầu giường ở -X như pt_giuong)
+XOAY_PT = {"giuong": 1.5708}
 import os
 CHI = globals().get("PT_CHI")
 LOG_PT = []
@@ -19,5 +21,5 @@ for ten, kich, co, *ng in DO_PT:
     if CHI and ten not in CHI: continue
     src = R + "_tam/tripo/pt/" + ten + ".glb"
     if not os.path.exists(src): LOG_PT.append(ten + ": thieu"); continue
-    tri = nhap_tripo(R, src, "tp_" + ten, "phong_tro", "phong_tro", kich, 0.0, co, ng[0] if ng else 0.0)
+    tri = nhap_tripo(R, src, "tp_" + ten, "phong_tro", "phong_tro", kich, XOAY_PT.get(ten, 0.0), co, ng[0] if ng else 0.0)
     LOG_PT.append("tp_%s: %s" % (ten, tri))
