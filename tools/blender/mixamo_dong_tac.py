@@ -4,6 +4,7 @@
 # xương + các hoạt ảnh (rãnh NLA đặt tên tiếng Việt). Godot nạp làm thư viện hoạt ảnh "mx" cho mọi NPC (main.gd).
 # Cách chuyển: mỗi xương lấy phép quay so với tư thế nghỉ trong không gian thế giới của Mixamo, áp lên tư thế nghỉ
 # của xương tương ứng (bù khác biệt chữ T / chữ A); hông lấy thêm độ dời, co theo tỉ lệ chiều cao hông.
+# Khung xương MetaHuman: MX_TARGET = R + "models/nguoi/ba_nam_mh.glb"; MX_OUT = R + "models/nguoi/dong_tac_mh.glb" (tên xương MetaHuman trùng bảng MAP)
 # Chạy: R = ".../gialaptrano/"; exec(open(R + "tools/blender/mixamo_dong_tac.py").read())
 import bpy, os, math
 from mathutils import Matrix, Quaternion, Vector
@@ -33,6 +34,13 @@ for s, t in (("Left", "_l"), ("Right", "_r")):
             MAP["%sHand%s%d" % (s, f_m, k)] = "%s_0%d%s" % (f_t, k, t)
 
 NGUOC = {v: [k] for k, v in MAP.items()}
+TIEP = {"pelvis": "spine_01", "spine_01": "spine_02", "spine_02": "spine_03", "spine_03": "neck_01", "neck_01": "head"}
+for _s in ("_l", "_r"):
+    TIEP.update({"clavicle" + _s: "upperarm" + _s, "upperarm" + _s: "lowerarm" + _s, "lowerarm" + _s: "hand" + _s, "hand" + _s: "middle_01" + _s,
+                 "thigh" + _s: "calf" + _s, "calf" + _s: "foot" + _s, "foot" + _s: "ball" + _s})
+    for _f in ("thumb", "index", "middle", "ring", "pinky"):
+        TIEP.update({"%s_01%s" % (_f, _s): "%s_02%s" % (_f, _s), "%s_02%s" % (_f, _s): "%s_03%s" % (_f, _s)})
+TRUOC = {v: k for k, v in TIEP.items()}
 old = bpy.context.window.scene
 sc = bpy.data.scenes.get("MX") or bpy.data.scenes.new("MX")
 bpy.context.window.scene = sc
@@ -42,7 +50,7 @@ for o in list(sc.objects):
 for a in list(bpy.data.actions):
     if a.users == 0:
         bpy.data.actions.remove(a)
-bpy.ops.import_scene.gltf(filepath=R + "models/nguoi/chu_tro.glb")
+bpy.ops.import_scene.gltf(filepath=globals().get("MX_TARGET", R + "models/nguoi/chu_tro.glb"))
 arm = [o for o in sc.objects if o.type == 'ARMATURE'][0]
 for o in list(sc.objects):
     if o.type != 'ARMATURE':
@@ -87,13 +95,27 @@ def chuyen(path, ten):
     # tư thế nghỉ của người MPFB là chữ A, Mixamo là chữ T: xoay hướng nghỉ của từng xương đích cho trùng hướng
     # xương nguồn lúc nghỉ, rồi mới áp phép quay của động tác (không thì tay lệch đúng bằng góc chữ A / chữ T)
     RtT = {}
+    # hướng xương = từ đầu xương tới đầu xương kế tiếp trong chuỗi (không dùng tail: khung xương nhập từ FBX của UE có tail tuỳ ý)
+    ht = {bn: AW @ TB[bn].head_local for bn in NGUOC if bn in TB}
+    hs = {bn: MW @ MB[ks[0]].head_local for bn, ks in NGUOC.items() if ks[0] in MB}
+    def _huong(h, bn):
+        n = TIEP.get(bn)
+        if n and n in h and bn in h:
+            v = h[n] - h[bn]
+        elif bn in h and TRUOC.get(bn) in h:
+            v = h[bn] - h[TRUOC[bn]]
+        else:
+            return None
+        return v.normalized() if v.length > 1e-9 else None
     for bn, ks in NGUOC.items():
         if ks[0] not in MB or bn not in TB:
             continue
-        bt = TB[bn]
-        bs = MB[ks[0]]
-        dt = (AW.to_3x3() @ (bt.tail_local - bt.head_local)).normalized()
-        ds = (MW.to_3x3() @ (bs.tail_local - bs.head_local)).normalized()
+        dt = _huong(ht, bn)
+        ds = _huong(hs, bn)
+        if dt is None or ds is None:
+            bt = TB[bn]; bs = MB[ks[0]]
+            dt = (AW.to_3x3() @ (bt.tail_local - bt.head_local)).normalized()
+            ds = (MW.to_3x3() @ (bs.tail_local - bs.head_local)).normalized()
         RtT[bn] = dt.rotation_difference(ds) @ Rt[bn]
     def _yaw(f):
         sc.frame_set(f)
@@ -124,6 +146,15 @@ def chuyen(path, ten):
             Ps = MW @ sp.matrix
             dq = Y @ Ps.to_quaternion() @ Rs[src[0]].to_quaternion().inverted()
             want_w = dq @ RtT.get(bn, Rt[bn])
+            if NGA and bn in THAN_TREN and ten.startswith(("di", "dung", "quay", "re_", "chay", "nhin", "noi_", "vay")):
+                # bù thân ngả sau (khung xương MetaHuman): nghiêng cả thân trên về trước quanh trục ngang của nhân vật
+                want_w = Quaternion((1.0, 0.0, 0.0), math.radians(NGA + (NGA_DAU if bn == "head" else 0.0))) @ want_w
+            if DUI and bn.startswith("thigh_") and ten.startswith(("di", "dung", "quay", "re_", "chay", "nhin", "noi_", "vay")):
+                # kéo cả hai đùi về sau quanh khớp hông (bù dáng chân bước hơi lệch về trước)
+                want_w = Quaternion((1.0, 0.0, 0.0), math.radians(DUI)) @ want_w
+            if TAY and bn in TAY_DAU and ten.startswith(("di", "dung", "quay", "re_", "chay", "nhin")):
+                # khép hai tay sát thân (bù tay bè ra ngoài khi chuyển sang khung MetaHuman): quay cả chuỗi tay quanh trục trước-sau
+                want_w = Quaternion((0.0, 1.0, 0.0), math.radians(TAY * TAY_DAU[bn])) @ want_w
             Ra = AWr.inverted() @ want_w
             pos = goc.translation
             if bn == "pelvis":
@@ -156,6 +187,26 @@ def chuyen(path, ten):
     LOG.append("%s: %d khung" % (ten, f1 - f0 + 1))
 
 
+# MX_NGA: độ nghiêng thêm về trước của thân trên (0 = giữ nguyên); MX_NGA_DAU: độ chỉnh riêng cho đầu
+NGA = globals().get("MX_NGA", 0.0); NGA_DAU = globals().get("MX_NGA_DAU", 0.0)
+DUI = globals().get("MX_DUI", 0.0)
+TAY = globals().get("MX_TAY", 0.0)
+TAY_DAU = {}     # xương thuộc chuỗi tay -> dấu (+1 tay bên +X, -1 tay bên -X)
+for _b in TB:
+    _p = _b
+    while _p:
+        if _p.name in ("upperarm_l", "upperarm_r"):
+            TAY_DAU[_b.name] = 1.0 if TB[_p.name].head_local.x > 0 else -1.0
+            break
+        _p = _p.parent
+THAN_TREN = set()
+for _b in TB:
+    _p = _b
+    while _p:
+        if _p.name == "spine_01":
+            THAN_TREN.add(_b.name)
+            break
+        _p = _p.parent
 REF = None
 _p_ref = DT + "Breathing Idle.fbx"
 if os.path.exists(_p_ref):
@@ -178,7 +229,7 @@ for pb in arm.pose.bones:
 bpy.ops.object.select_all(action='DESELECT')
 arm.select_set(True)
 bpy.context.view_layer.objects.active = arm
-OUT_MX = R + "models/nguoi/dong_tac_mx.glb"
+OUT_MX = globals().get("MX_OUT", R + "models/nguoi/dong_tac_mx.glb")
 bpy.ops.export_scene.gltf(filepath=OUT_MX, export_format='GLB', use_selection=True, use_active_scene=True, export_animations=True,
                           export_animation_mode='NLA_TRACKS', export_skins=True, export_morph=False, export_def_bones=False)
 bpy.context.window.scene = old

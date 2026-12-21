@@ -1655,6 +1655,8 @@ const TRIPO_DOI_MAU = preload("res://shaders/tripo_doi_mau.gdshader")
 ## Model Tripo cho nhân viên nam văn phòng, ưu tiên theo thứ tự (tripo_nv_nam2: model tĩnh tự gắn xương,
 ## tools/blender/tripo_nhan_vat.lam; tripo_nv_nam: model đã rig trên Tripo)
 const NV_NAM_TRIPO: Array = ["tripo_nv_nam2", "tripo_nv_nam"]
+## Giám đốc: "tripo_giam_doc" (Tripo, chân thực hơn) hoặc "giam_doc_mpfb" (MPFB thử nghiệm: chớp mắt, nhép miệng)
+var giam_doc_model: String = "tripo_giam_doc"
 
 
 func _nv_nam_tripo() -> String:
@@ -1789,6 +1791,10 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 	outer.add_child(m)
 	_npc_mats(m, name, tp, tp_key)
 	AnhSang.loai_khoi_gi(m)
+	if name.ends_with("_mh"):
+		# người MetaHuman (tools/blender/metahuman_nhan_vat.py): 3 mức chi tiết theo khoảng cách + thư viện động tác dùng chung
+		NpcMh.dat_lod(m)
+		NpcMh.gan_dong_tac(m)
 	var sks: Array = m.find_children("*", "Skeleton3D", true, false)
 	if sks.size() > 0:
 		var nh: SkeletonModifier3D = NPC_NHIN.new()
@@ -1804,8 +1810,9 @@ func _npc(parent: Node3D, name: String, pos: Vector3, yaw: float, anim: String, 
 			if lib != null:
 				ap.add_animation_library("mx", lib)
 		outer.set_meta("anim", ap)
-		if ap.has_animation(anim):
-			ap.play(anim)
+		var ten_a: String = anim if ap.has_animation(anim) else "mx/" + anim
+		if ap.has_animation(ten_a):
+			ap.play(ten_a)
 			ap.seek(seek if seek >= 0.0 else randf() * ap.current_animation_length, true)
 	return outer
 
@@ -1968,6 +1975,12 @@ func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: Stri
 					# da: tán xạ dưới bề mặt, bóng nhẹ, lỗ chân lông (lớp chi tiết dùng chung với tay)
 					c.albedo_color = Color(0.97, 0.85, 0.74)
 					c.roughness = 0.55
+					if c.roughness_texture != null:
+						# da nướng sẵn chi tiết (giam_doc_mpfb: màu, nhám, pháp tuyến 4K): giữ nguyên màu ảnh
+						c.albedo_color = Color(0.95, 0.9, 0.88)
+						c.subsurf_scatter_strength = 0.2
+						c.roughness = 1.0
+						c.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 					c.metallic_specular = 0.4
 					c.subsurf_scatter_enabled = true
 					c.subsurf_scatter_strength = 0.35
@@ -1987,7 +2000,12 @@ func _npc_mats(n: Node, who: String = "", tp_over: Dictionary = {}, tp_key: Stri
 					c.albedo_color = TOC_MAU.get(who, TOC_DEN)
 					c.roughness = 0.42
 					c.metallic_specular = 0.55
-				elif nm.find("low-poly") >= 0 or nm.find("high-poly") >= 0:
+				elif nm.find("high-poly") >= 0:
+					# mắt high-poly (UV riêng, ảnh mống nâu của MPFB): chỉ chỉnh độ ẩm, giữ ảnh gốc
+					c.albedo_color = Color(0.82, 0.8, 0.78)
+					c.roughness = 0.25
+					c.metallic_specular = 0.5
+				elif nm.find("low-poly") >= 0:
 					# mắt: tròng nâu đen, lòng trắng không gân đỏ (textures/nguoi/mat_nau_dam.png)
 					if ResourceLoader.exists("res://textures/nguoi/mat_nau_dam.png"):
 						c.albedo_texture = load("res://textures/nguoi/mat_nau_dam.png")
@@ -2558,7 +2576,9 @@ func _build_boss_room() -> void:
 	boss_paper.remove_meta("interact")
 	_giay_model(boss_paper, "to_giay")
 	# giám đốc: thân + đầu (gật/ngẩng)
-	boss_npc = _npc(root, "tripo_giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
+	boss_npc = _npc(root, giam_doc_model, Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
+	if boss_npc == null:
+		boss_npc = _npc(root, "tripo_giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
 	if boss_npc == null:
 		boss_npc = _npc(root, "giam_doc", Vector3(0, 0, -2.2), PI, "ngoi_cui", 0.0)
 	_npc_face(boss_npc, "Giám đốc", {"browDownLeft": 0.35, "browDownRight": 0.35, "mouthFrownLeft": 0.15, "mouthFrownRight": 0.15, "mouthPressLeft": 0.2, "mouthPressRight": 0.2})
@@ -6519,7 +6539,13 @@ func _talk_npc(t: Node) -> void:
 		text = str(pool.pick_random()) if pool.size() > 0 else "Chào cậu."
 	if t is Node3D and not t.has_meta("ngoi"):
 		var to_p: Vector3 = player.global_position - (t as Node3D).global_position
-		(t as Node3D).rotation.y = atan2(-to_p.x, -to_p.z)
+		# người chơi ở lệch ít so với hướng mặt (trong ~50°) và NPC có động tác quay đầu thì chỉ quay đầu;
+		# đứng sau lưng / lệch nhiều mới xoay cả người (xoay mượt)
+		var lech: float = wrapf(atan2(-to_p.x, -to_p.z) - (t as Node3D).global_rotation.y, -PI, PI)
+		var chi_quay_dau: bool = t.has_meta("npc") and (t.get_meta("npc") as Node3D).has_meta("nhin") and absf(lech) <= deg_to_rad(50.0)
+		if not chi_quay_dau:
+			var tw_q: Tween = create_tween()
+			tw_q.tween_property(t, "rotation:y", (t as Node3D).rotation.y + lech, 0.45).set_trans(Tween.TRANS_SINE)
 		_walk_anim(t as Node3D, false)
 	if t is Node3D:
 		if t.has_meta("npc"):
