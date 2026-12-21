@@ -52,6 +52,8 @@ M.update({
 # Đồ làm bằng Tripo (tủ vải, bàn inox, thân bàn máy, thân tủ nhựa), quạt cây và quạt trần dùng chung với nhà bà Năm:
 # main.gd đặt các mô hình đó; True thì không dựng lại phần tương ứng ở đây.
 DO_TRIPO = globals().get("DO_TRIPO", True)
+# đồ nhỏ (dàn máy tính hiện đại, đồ bếp, bình nước, mâm cơm) cũng làm bằng Tripo (tools/blender/tripo_nhap.py)
+TRIPO_DO_NHO = globals().get("TRIPO_DO_NHO", True)
 
 # Phòng trọ nằm TRONG căn nhà trọ A14 ngoài phố (đi liền mạch, không chuyển cảnh): 3,7 x 6,0 m, trần 3,3 m.
 # Toạ độ phòng: gốc tâm sàn, tường trước (mặt tiền) ở y = -D/2. x âm = bên trái khi nhìn TỪ PHỐ = bên phải khi đứng
@@ -201,59 +203,61 @@ def pt_ban_may():
             box(g, (sx * (Lw / 2 - 0.015), 0, (Hh - 0.025) / 2), (0.025, Dd - 0.02, Hh - 0.025))
         box(g, (0, Dd / 2 - 0.02, 0.45), (Lw - 0.05, 0.015, 0.5))
         box(g, (0.2, -0.05, Hh - 0.12), (0.55, 0.45, 0.015))                    # khay bàn phím
-    # màn hình LCD 19" viền dày, chân đế tròn
-    v = p.bm("VoMay", bevel=0.004)
-    mw, mh = 0.43, 0.29
-    cz = Hh + 0.08 + mh / 2
-    box(v, (-0.05, 0.12, cz), (mw + 0.04, 0.05, mh + 0.05))
-    box(v, (-0.05, 0.16, cz - 0.02), (0.22, 0.05, 0.16))
-    cyl(v, (-0.05, 0.12, Hh + 0.04), 0.022, 0.08, seg=12)
-    cyl(v, (-0.05, 0.1, Hh + 0.008), 0.11, 0.016, seg=24)
-    quad_uv(p.bm("ManHinhGame"), [(-0.05 - mw / 2, 0.094, cz - mh / 2), (-0.05 + mw / 2, 0.094, cz - mh / 2), (-0.05 + mw / 2, 0.094, cz + mh / 2), (-0.05 - mw / 2, 0.094, cz + mh / 2)])
-    box(p.bm("DenLed"), (0.16, 0.094, cz - mh / 2 - 0.012), (0.006, 0.004, 0.004))
-    # webcam kẹp trên màn hình, mic để bàn
-    box(p.bm("NhuaDen", bevel=0.004), (-0.05, 0.12, cz + mh / 2 + 0.045), (0.09, 0.03, 0.03))
-    cyl(p.bm("KinhMat"), (-0.05, 0.103, cz + mh / 2 + 0.045), 0.009, 0.004, seg=12, rot=(math.pi / 2, 0, 0))
-    cyl(p.bm("NhuaDen"), (0.33, 0.05, Hh + 0.005), 0.05, 0.01, seg=16)
-    cyl(p.bm("Inox"), (0.33, 0.05, Hh + 0.09), 0.006, 0.17, seg=8)
-    cyl(p.bm("NhuaDen", sub=1), (0.33, 0.03, Hh + 0.2), 0.022, 0.08, seg=14, rot=(0.4, 0, 0))
-    # bàn phím, chuột + lót chuột, loa
-    box(p.bm("NhuaDen", bevel=0.003), (-0.08, -0.15, Hh + 0.015), (0.44, 0.15, 0.02), rot=(0.05, 0, 0))
-    kb = p.bm("NhuaXam")
-    for r in range(5):
-        for k in range(15):
-            box(kb, (-0.08 - 0.2 + k * 0.0285, -0.205 + r * 0.028, Hh + 0.028 + r * 0.0014), (0.022, 0.022, 0.008))
-    box(p.bm("NhuaDen"), (0.27, -0.16, Hh + 0.002), (0.22, 0.18, 0.003))
-    ell(p.bm("NhuaDen", sub=1), (0.27, -0.16, Hh + 0.016), (0.032, 0.055, 0.016), seg=14, rings=8)
-    for sx in (-1, 1):
-        box(p.bm("NhuaDen", bevel=0.006), (-0.05 + sx * 0.36, 0.14, Hh + 0.09), (0.09, 0.09, 0.17))
-        cyl(p.bm("NhuaXam"), (-0.05 + sx * 0.36, 0.093, Hh + 0.1), 0.03, 0.004, seg=16, rot=(math.pi / 2, 0, 0))
-    # tai nghe trùm tai đặt trên bàn
-    hp = p.bm("NhuaDen", sub=1)
-    for sx in (-1, 1):
-        cyl(hp, (-0.42 + sx * 0.08, -0.12, Hh + 0.025), 0.045, 0.035, seg=18)
-    tb(hp, [(-0.5, -0.12, Hh + 0.04), (-0.48, -0.12, Hh + 0.1), (-0.42, -0.12, Hh + 0.13), (-0.36, -0.12, Hh + 0.1), (-0.34, -0.12, Hh + 0.04)], 0.008, seg=8)
-    # cốc sứ, ly mì ăn dở
-    rows = lathe(p.bm("CocSu"), [(0.0, 0.0), (0.04, 0.0), (0.042, 0.1), (0.038, 0.1), (0.036, 0.008), (0.0, 0.008)], seg=20)
-    _move(rows, (-0.42, 0.12, Hh))
-    rows = lathe(p.bm("MiLy"), [(0.0, 0.0), (0.035, 0.0), (0.05, 0.1), (0.047, 0.1), (0.033, 0.006), (0.0, 0.006)], seg=20)
-    _move(rows, (0.45, 0.17, Hh))
+    if not TRIPO_DO_NHO:      # đồ trên bàn, cây máy, ổ cắm: mô hình Tripo hiện đại (main.gd _do_phong_tro_tripo)
+        # màn hình LCD 19" viền dày, chân đế tròn
+        v = p.bm("VoMay", bevel=0.004)
+        mw, mh = 0.43, 0.29
+        cz = Hh + 0.08 + mh / 2
+        box(v, (-0.05, 0.12, cz), (mw + 0.04, 0.05, mh + 0.05))
+        box(v, (-0.05, 0.16, cz - 0.02), (0.22, 0.05, 0.16))
+        cyl(v, (-0.05, 0.12, Hh + 0.04), 0.022, 0.08, seg=12)
+        cyl(v, (-0.05, 0.1, Hh + 0.008), 0.11, 0.016, seg=24)
+        quad_uv(p.bm("ManHinhGame"), [(-0.05 - mw / 2, 0.094, cz - mh / 2), (-0.05 + mw / 2, 0.094, cz - mh / 2), (-0.05 + mw / 2, 0.094, cz + mh / 2), (-0.05 - mw / 2, 0.094, cz + mh / 2)])
+        box(p.bm("DenLed"), (0.16, 0.094, cz - mh / 2 - 0.012), (0.006, 0.004, 0.004))
+        # webcam kẹp trên màn hình, mic để bàn
+        box(p.bm("NhuaDen", bevel=0.004), (-0.05, 0.12, cz + mh / 2 + 0.045), (0.09, 0.03, 0.03))
+        cyl(p.bm("KinhMat"), (-0.05, 0.103, cz + mh / 2 + 0.045), 0.009, 0.004, seg=12, rot=(math.pi / 2, 0, 0))
+        cyl(p.bm("NhuaDen"), (0.33, 0.05, Hh + 0.005), 0.05, 0.01, seg=16)
+        cyl(p.bm("Inox"), (0.33, 0.05, Hh + 0.09), 0.006, 0.17, seg=8)
+        cyl(p.bm("NhuaDen", sub=1), (0.33, 0.03, Hh + 0.2), 0.022, 0.08, seg=14, rot=(0.4, 0, 0))
+        # bàn phím, chuột + lót chuột, loa
+        box(p.bm("NhuaDen", bevel=0.003), (-0.08, -0.15, Hh + 0.015), (0.44, 0.15, 0.02), rot=(0.05, 0, 0))
+        kb = p.bm("NhuaXam")
+        for r in range(5):
+            for k in range(15):
+                box(kb, (-0.08 - 0.2 + k * 0.0285, -0.205 + r * 0.028, Hh + 0.028 + r * 0.0014), (0.022, 0.022, 0.008))
+        box(p.bm("NhuaDen"), (0.27, -0.16, Hh + 0.002), (0.22, 0.18, 0.003))
+        ell(p.bm("NhuaDen", sub=1), (0.27, -0.16, Hh + 0.016), (0.032, 0.055, 0.016), seg=14, rings=8)
+        for sx in (-1, 1):
+            box(p.bm("NhuaDen", bevel=0.006), (-0.05 + sx * 0.36, 0.14, Hh + 0.09), (0.09, 0.09, 0.17))
+            cyl(p.bm("NhuaXam"), (-0.05 + sx * 0.36, 0.093, Hh + 0.1), 0.03, 0.004, seg=16, rot=(math.pi / 2, 0, 0))
+        # tai nghe trùm tai đặt trên bàn
+        hp = p.bm("NhuaDen", sub=1)
+        for sx in (-1, 1):
+            cyl(hp, (-0.42 + sx * 0.08, -0.12, Hh + 0.025), 0.045, 0.035, seg=18)
+        tb(hp, [(-0.5, -0.12, Hh + 0.04), (-0.48, -0.12, Hh + 0.1), (-0.42, -0.12, Hh + 0.13), (-0.36, -0.12, Hh + 0.1), (-0.34, -0.12, Hh + 0.04)], 0.008, seg=8)
+        # cốc sứ, ly mì ăn dở
+        rows = lathe(p.bm("CocSu"), [(0.0, 0.0), (0.04, 0.0), (0.042, 0.1), (0.038, 0.1), (0.036, 0.008), (0.0, 0.008)], seg=20)
+        _move(rows, (-0.42, 0.12, Hh))
+        rows = lathe(p.bm("MiLy"), [(0.0, 0.0), (0.035, 0.0), (0.05, 0.1), (0.047, 0.1), (0.033, 0.006), (0.0, 0.006)], seg=20)
+        _move(rows, (0.45, 0.17, Hh))
     # dây cáp chạy xuống sau bàn
     dd = p.bm("DayDen")
     for xx in (-0.1, 0.0, 0.3):
         tb(dd, [(xx, 0.2, Hh), (xx + 0.05, 0.27, Hh - 0.05), (xx + 0.1, 0.28, 0.3), (xx + 0.3, 0.25, 0.02)], 0.005, seg=6)
-    # cây máy tính cũ (đứng cạnh chân bàn bên phải, dưới sàn)
-    cx = Lw / 2 + 0.16
-    box(p.bm("VoMay", bevel=0.006), (cx, 0.0, 0.215), (0.19, 0.44, 0.42))
-    box(p.bm("NhuaDen", bevel=0.004), (cx, -0.225, 0.215), (0.19, 0.015, 0.42))
-    for zz in (0.36, 0.33):
-        box(p.bm("NhuaXam", bevel=0.002), (cx, -0.234, zz), (0.15, 0.006, 0.025))                  # khay ổ đĩa
-    cyl(p.bm("Inox"), (cx, -0.236, 0.27), 0.013, 0.006, seg=16, rot=(math.pi / 2, 0, 0))         # nút nguồn
-    box(p.bm("DenLed"), (cx + 0.05, -0.236, 0.27), (0.008, 0.004, 0.004))
-    for i in range(6):
-        box(p.bm("SatDen"), (cx, -0.234, 0.08 + i * 0.022), (0.14, 0.005, 0.008))                 # khe gió
-    # ổ cắm nối dài trên sàn
-    box(p.bm("NhuaTrangDuc", bevel=0.004), (0.15, 0.2, 0.02), (0.32, 0.06, 0.04))
+    if not TRIPO_DO_NHO:
+        # cây máy tính cũ (đứng cạnh chân bàn bên phải, dưới sàn)
+        cx = Lw / 2 + 0.16
+        box(p.bm("VoMay", bevel=0.006), (cx, 0.0, 0.215), (0.19, 0.44, 0.42))
+        box(p.bm("NhuaDen", bevel=0.004), (cx, -0.225, 0.215), (0.19, 0.015, 0.42))
+        for zz in (0.36, 0.33):
+            box(p.bm("NhuaXam", bevel=0.002), (cx, -0.234, zz), (0.15, 0.006, 0.025))                  # khay ổ đĩa
+        cyl(p.bm("Inox"), (cx, -0.236, 0.27), 0.013, 0.006, seg=16, rot=(math.pi / 2, 0, 0))         # nút nguồn
+        box(p.bm("DenLed"), (cx + 0.05, -0.236, 0.27), (0.008, 0.004, 0.004))
+        for i in range(6):
+            box(p.bm("SatDen"), (cx, -0.234, 0.08 + i * 0.022), (0.14, 0.005, 0.008))                 # khe gió
+        # ổ cắm nối dài trên sàn
+        box(p.bm("NhuaTrangDuc", bevel=0.004), (0.15, 0.2, 0.02), (0.32, 0.06, 0.04))
     done(p)
 
 
@@ -313,28 +317,29 @@ def pt_bep():
     box(g, (-Dd / 2 + 0.01, 0, Hh / 2), (0.02, Lw, Hh))
     box(g, (0, 0, 0.35), (Dd, Lw - 0.06, 0.02))
     box(g, (0, 0, 0.04), (Dd, Lw - 0.06, 0.02))
-    # bếp ga mini
-    box(p.bm("SatDen", bevel=0.006), (0.02, -0.3, Hh + 0.05), (0.34, 0.28, 0.1))
-    cyl(p.bm("SatDen"), (0.02, -0.3, Hh + 0.105), 0.07, 0.01, seg=16)
-    rows = lathe(p.bm("NoiNhom"), [(0.0, 0.0), (0.11, 0.0), (0.12, 0.11), (0.115, 0.11), (0.105, 0.006), (0.0, 0.006)], seg=24)
-    _move(rows, (0.02, -0.3, Hh + 0.11))
-    cyl(p.bm("SatDen"), (0.15, -0.3, Hh + 0.17), 0.008, 0.12, seg=8, rot=(0, math.pi / 2, 0))
-    # nồi cơm điện
-    rows = lathe(p.bm("NhuaTrangDuc", sub=1), [(0.0, 0.0), (0.13, 0.0), (0.14, 0.12), (0.13, 0.2), (0.07, 0.24), (0.0, 0.245)], seg=24)
-    _move(rows, (0.0, 0.1, Hh))
-    box(p.bm("DenLed"), (0.13, 0.1, Hh + 0.1), (0.01, 0.02, 0.01))
-    # ấm siêu tốc (chính là "bình nước" để uống)
-    rows = lathe(p.bm("Inox"), [(0.0, 0.0), (0.085, 0.0), (0.09, 0.05), (0.08, 0.2), (0.05, 0.24), (0.0, 0.245)], seg=20)
-    _move(rows, (0.05, 0.42, Hh + 0.02))
-    cyl(p.bm("NhuaDen"), (0.05, 0.42, Hh + 0.01), 0.095, 0.02, seg=20)
-    # rổ bát úp, đũa ống
-    rows = lathe(p.bm("NhuaXanhDuong"), [(0.0, 0.0), (0.16, 0.0), (0.2, 0.1), (0.19, 0.1), (0.155, 0.01), (0.0, 0.01)], seg=24)
-    _move(rows, (0.0, -0.3, 0.37))
-    for k in range(3):
-        ell(p.bm("SuTrang", sub=1), (0.0 + (k - 1) * 0.08, -0.3, 0.42), (0.06, 0.06, 0.03), seg=14, rings=6)
-    # bình ga dưới kệ
-    rows = lathe(p.bm("NhuaDo"), [(0.0, 0.0), (0.14, 0.0), (0.15, 0.05), (0.15, 0.4), (0.12, 0.46), (0.04, 0.48), (0.0, 0.48)], seg=20)
-    _move(rows, (0.0, 0.3, 0.05))
+    if not TRIPO_DO_NHO:      # bếp ga, nồi cơm, ấm, rổ bát, bình ga: mô hình Tripo (main.gd)
+        # bếp ga mini
+        box(p.bm("SatDen", bevel=0.006), (0.02, -0.3, Hh + 0.05), (0.34, 0.28, 0.1))
+        cyl(p.bm("SatDen"), (0.02, -0.3, Hh + 0.105), 0.07, 0.01, seg=16)
+        rows = lathe(p.bm("NoiNhom"), [(0.0, 0.0), (0.11, 0.0), (0.12, 0.11), (0.115, 0.11), (0.105, 0.006), (0.0, 0.006)], seg=24)
+        _move(rows, (0.02, -0.3, Hh + 0.11))
+        cyl(p.bm("SatDen"), (0.15, -0.3, Hh + 0.17), 0.008, 0.12, seg=8, rot=(0, math.pi / 2, 0))
+        # nồi cơm điện
+        rows = lathe(p.bm("NhuaTrangDuc", sub=1), [(0.0, 0.0), (0.13, 0.0), (0.14, 0.12), (0.13, 0.2), (0.07, 0.24), (0.0, 0.245)], seg=24)
+        _move(rows, (0.0, 0.1, Hh))
+        box(p.bm("DenLed"), (0.13, 0.1, Hh + 0.1), (0.01, 0.02, 0.01))
+        # ấm siêu tốc (chính là "bình nước" để uống)
+        rows = lathe(p.bm("Inox"), [(0.0, 0.0), (0.085, 0.0), (0.09, 0.05), (0.08, 0.2), (0.05, 0.24), (0.0, 0.245)], seg=20)
+        _move(rows, (0.05, 0.42, Hh + 0.02))
+        cyl(p.bm("NhuaDen"), (0.05, 0.42, Hh + 0.01), 0.095, 0.02, seg=20)
+        # rổ bát úp, đũa ống
+        rows = lathe(p.bm("NhuaXanhDuong"), [(0.0, 0.0), (0.16, 0.0), (0.2, 0.1), (0.19, 0.1), (0.155, 0.01), (0.0, 0.01)], seg=24)
+        _move(rows, (0.0, -0.3, 0.37))
+        for k in range(3):
+            ell(p.bm("SuTrang", sub=1), (0.0 + (k - 1) * 0.08, -0.3, 0.42), (0.06, 0.06, 0.03), seg=14, rings=6)
+        # bình ga dưới kệ
+        rows = lathe(p.bm("NhuaDo"), [(0.0, 0.0), (0.14, 0.0), (0.15, 0.05), (0.15, 0.4), (0.12, 0.46), (0.04, 0.48), (0.0, 0.48)], seg=20)
+        _move(rows, (0.0, 0.3, 0.05))
     done(p)
 
 
@@ -406,7 +411,9 @@ def pt_do_san():
     done(p)
 
 
-pt_phong(); pt_giuong(); pt_ban_may(); pt_ghe_nhua(); pt_ghe_dau(); pt_bep(); pt_ke_nhua(); pt_binh_nuoc(); pt_do_san()
+pt_phong(); pt_giuong(); pt_ban_may(); pt_ghe_nhua(); pt_ghe_dau(); pt_bep(); pt_ke_nhua(); pt_do_san()
+if not TRIPO_DO_NHO:
+    pt_binh_nuoc()
 if not DO_TRIPO:
     pt_tu_vai(); pt_ban_an(); pt_quat()
 result = {"log": LOG}

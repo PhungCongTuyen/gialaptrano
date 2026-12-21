@@ -12,6 +12,8 @@ from mathutils import Matrix, Vector
 
 
 def nhap_tripo(R, SRC, TEN, NHOM, NHOM_TEX, KICH, XOAY=0.0, CO_TEX=1024):
+    """KICH = (rộng X, sâu Y, cao Z); số 0 = không ép trục đó: khi có số 0 thì co giãn ĐỀU theo các trục đã cho
+    (giữ đúng tỉ lệ mô hình, hợp với đồ nhỏ)."""
     old = bpy.context.window.scene
     sc = bpy.data.scenes.get("TripoNhap") or bpy.data.scenes.new("TripoNhap")
     bpy.context.window.scene = sc
@@ -22,13 +24,19 @@ def nhap_tripo(R, SRC, TEN, NHOM, NHOM_TEX, KICH, XOAY=0.0, CO_TEX=1024):
     me = o.data
     me.transform(o.matrix_world)
     o.matrix_world = Matrix.Identity(4)
+    o.parent = None
     # mặt trước +X -> -Y, rồi xoay thêm
     me.transform(Matrix.Rotation(-math.pi / 2 + XOAY, 4, 'Z'))
     vs = [v.co for v in me.vertices]
     mn = Vector([min(v[i] for v in vs) for i in range(3)])
     mx = Vector([max(v[i] for v in vs) for i in range(3)])
     c = (mn + mx) / 2
-    S = Matrix.Diagonal((KICH[0] / (mx.x - mn.x), KICH[1] / (mx.y - mn.y), KICH[2] / (mx.z - mn.z), 1))
+    if 0 in KICH or 0.0 in KICH:
+        tl = [KICH[i] / (mx[i] - mn[i]) for i in range(3) if KICH[i]]
+        s = sum(tl) / len(tl)
+        S = Matrix.Diagonal((s, s, s, 1))
+    else:
+        S = Matrix.Diagonal((KICH[0] / (mx.x - mn.x), KICH[1] / (mx.y - mn.y), KICH[2] / (mx.z - mn.z), 1))
     me.transform(S @ Matrix.Translation(Vector((-c.x, -c.y, -mn.z))))
     me.update()
     mat = me.materials[0]

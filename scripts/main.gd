@@ -1210,7 +1210,9 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	_pt(root, "pt_ghe_nhua", Vector3(0.95, 0, 0.4), PI / 2.0 + 0.1)
 	_pt_tripo(root, "pt_tu_vai", "tp_tu_vai", Vector3(1.625, 0, -2.05), -PI / 2.0)
 	var bep: Node3D = _pt(root, "pt_bep", Vector3(-1.55, 0, 1.1))
-	_pt(root, "pt_binh_nuoc", Vector3(-1.7, 0, 0.25))
+	if _pt_do(root, "tp_binh_nuoc", Vector3(-1.7, 0, 0.25), PI / 2.0) == null:
+		_pt(root, "pt_binh_nuoc", Vector3(-1.7, 0, 0.25))
+	_do_phong_tro_tripo(root)
 	_pt_tripo(root, "pt_ban_an", "tp_ban_an", Vector3(0.97, 0, 2.58))
 	# hai ghế đẩu nhựa cạnh bàn ăn (dưới cửa sổ): cùng mô hình ghế quán trà đá ngoài phố (models/ban_ghe)
 	if not town._place_model(root, "res://models/ban_ghe/ghe_nhua_xanh.glb", Vector3(0.27, 0, 2.58), 0.15):
@@ -1268,9 +1270,11 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 	env_pt = AnhSang.env_trong_nha("phong_tro")
 	gi_rooms.append(AnhSang.gi_phong(root, sz, 1.1))
 	AnhSang.phan_chieu(root, sz, Color(0.55, 0.55, 0.5))
-	# mâm cơm vợ nấu: mâm nhôm, bát cơm, đĩa rau, bát canh (thay khối phát sáng)
+	# mâm cơm vợ nấu: mô hình Tripo (mâm nhôm, bát cơm, rau muống xào, bát canh, thịt kho); thiếu thì dựng khối đơn giản
 	_an_hinh(tray)
 	(tray.get_child(0) as MeshInstance3D).material_override = null
+	if _pt_do(tray, "tp_mam_com", Vector3(0, -0.06, 0), 0.0, false) != null:
+		return
 	var mam: MeshInstance3D = MeshInstance3D.new()
 	var cm: CylinderMesh = CylinderMesh.new()
 	cm.top_radius = 0.26
@@ -1298,6 +1302,43 @@ func _build_phong_tro(root: Node3D, sz: Vector3) -> void:
 		bm2.roughness = 0.4
 		bw.material_override = bm2
 		tray.add_child(bw)
+
+
+## Một món đồ nhỏ Tripo trong phòng trọ (models/phong_tro/tp_*.glb, gốc tâm đáy, mặt trước +Z), không va chạm.
+## kim_loai: dùng kênh kim loại của texture (đồ inox, nhôm); để false cho nhựa, vải, sứ.
+func _pt_do(parent: Node3D, tp: String, pos: Vector3, yaw: float = 0.0, kim_loai: bool = false) -> Node3D:
+	var g: Node3D = Node3D.new()
+	g.position = pos
+	g.rotation.y = yaw
+	parent.add_child(g)
+	if _gan_mo_hinh_tripo(g, tp, tp, Vector3.ZERO, ".png", false, "phong_tro", "phong_tro", kim_loai) == null:
+		g.queue_free()
+		return null
+	return g
+
+
+## Dàn máy tính hiện đại trên bàn (màn hình 27", bàn phím cơ, chuột, tai nghe, mic, webcam, cốc; case kính dưới sàn,
+## ổ cắm) và đồ góc bếp (bếp ga mini, nồi cơm điện, ấm siêu tốc, rổ bát, bình ga): mô hình Tripo
+## (tools/blender/phong_tro_tripo.py). Toạ độ theo bàn máy (1,55; 0,4) quay -90° và kệ bếp (-1,55; 1,1) như phong_tro.py.
+func _do_phong_tro_tripo(root: Node3D) -> void:
+	var ban: Node3D = Node3D.new()
+	ban.position = Vector3(1.55, 0, 0.4)
+	ban.rotation.y = -PI / 2.0
+	root.add_child(ban)
+	var H: float = 0.75
+	for e in [["tp_man_hinh", Vector3(-0.05, H, -0.14), 0.0], ["tp_webcam", Vector3(-0.05, H + 0.46, -0.15), 0.0],
+			["tp_ban_phim", Vector3(-0.08, H, 0.12), 0.0], ["tp_chuot", Vector3(0.3, H, 0.13), 0.0],
+			["tp_tai_nghe", Vector3(-0.45, H, 0.06), 0.4], ["tp_mic", Vector3(0.38, H, -0.1), -0.3],
+			["tp_coc", Vector3(-0.44, H, -0.16), 0.6], ["tp_case_pc", Vector3(0.78, 0, -0.02), 0.0],
+			["tp_o_cam", Vector3(0.15, 0, -0.2), 0.0]]:
+		_pt_do(ban, e[0], e[1], e[2])
+	var bep: Node3D = Node3D.new()
+	bep.position = Vector3(-1.55, 0, 1.1)
+	root.add_child(bep)
+	for e in [["tp_bep_ga", Vector3(0.02, 0.9, 0.3), true], ["tp_noi_com", Vector3(0.0, 0.9, -0.1), false],
+			["tp_am", Vector3(0.05, 0.9, -0.42), true], ["tp_ro_bat", Vector3(0.0, 0.36, 0.25), false],
+			["tp_binh_ga", Vector3(0.05, 0, 0.85), true]]:
+		_pt_do(bep, e[0], e[1], PI / 2.0, e[2])
 
 
 ## Ẩn phần hình của thân tương tác (chỉ giữ va chạm + meta).
