@@ -11,6 +11,13 @@
 # Godot tự tách texture từ glb nhân vật MPFB khi nhập
 models/nguoi/*.png
 models/nguoi/*.png.import
+models/nguoi/*.webp
+models/nguoi/*.webp.import
 models/nguoi/*.blend
 _tam/
 _cap_nhat/
+
+# model gốc Poly Haven (tải lại bằng tools/tai_vat_lieu.py)
+models/ph/
+textures/ph/troi.hdr
+__pycache__/

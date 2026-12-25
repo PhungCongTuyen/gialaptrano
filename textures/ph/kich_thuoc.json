@@ -1,0 +1,154 @@
+{
+"asphalt_02": [
+3.0,
+3.0
+],
+"concrete_pavement": [
+1.8,
+1.8
+],
+"asphalt_04": [
+4.04,
+4.04
+],
+"pavement_05": [
+3.45,
+3.45
+],
+"concrete_pavers": [
+1.92,
+1.92
+],
+"yellow_plaster": [
+2.0,
+2.0
+],
+"grey_plaster_02": [
+1.0,
+1.0
+],
+"worn_mossy_plasterwall": [
+1.8,
+1.8
+],
+"painted_plaster_wall": [
+2.0,
+2.0
+],
+"white_plaster_02": [
+1.0,
+1.0
+],
+"plastered_wall_03": [
+4.0,
+4.0
+],
+"peeling_painted_wall": [
+1.8,
+1.8
+],
+"concrete_wall_006": [
+2.0,
+2.0
+],
+"concrete_floor_worn_001": [
+3.0,
+3.0
+],
+"blue_plaster_weathered": [
+2.0,
+2.0
+],
+"damaged_plaster": [
+1.85,
+1.85
+],
+"concrete_floor_02": [
+2.0,
+2.0
+],
+"large_red_bricks": [
+2.0,
+2.0
+],
+"corrugated_iron_02": [
+2.7,
+2.7
+],
+"rusty_corrugated_iron": [
+2.0,
+2.0
+],
+"worn_corrugated_iron": [
+1.8,
+1.8
+],
+"rusty_metal_shutter": [
+1.9,
+1.9
+],
+"painted_metal_shutter": [
+2.0,
+2.0
+],
+"green_metal_rust": [
+1.0,
+1.0
+],
+"rusty_metal_02": [
+1.0,
+1.0
+],
+"interior_tiles": [
+1.9,
+1.9
+],
+"blue_metal_plate": [
+2.5,
+2.5
+],
+"floor_tiles_08": [
+1.5,
+1.5
+],
+"floor_tiles_06": [
+3.0,
+3.0
+],
+"long_white_tiles": [
+1.27,
+1.27
+],
+"marble_01": [
+1.5,
+1.5
+],
+"granite_tile": [
+2.3,
+2.3
+],
+"dark_wood": [
+2.0,
+2.0
+],
+"terrazzo_tiles": [
+2.0,
+2.0
+],
+"wood_table_001": [
+1.5,
+1.5
+],
+"plywood": [
+0.5,
+0.5
+],
+"laminate_floor_02": [
+1.7,
+1.7
+],
+"wood_cabinet_worn_long": [
+1.0,
+0.5
+]
+}

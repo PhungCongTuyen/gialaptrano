@@ -1,34 +1,34 @@
-// Lá cây: cắt viền theo alpha, đung đưa theo gió, sáng xuyên khi ngược nắng.
-// Màu đỉnh: RGB = độ sáng (trong tán tối, ngoài tán sáng), A = mức đung đưa (gốc cành lá 0 -> ngọn 1).
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
+uniform sampler2D mau : source_color, filter_linear_mipmap_anisotropic;
+uniform vec3 nhuom = vec3(0.62, 0.78, 0.5);
+varying float v;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform vec3 tint : source_color = vec3(0.92, 1.0, 0.9);
-uniform float alpha_cut = 0.45;
-uniform float wind_strength = 0.07;   // rung lá
-uniform float sway_strength = 0.06;   // cả tán lắc
-uniform float wind_speed = 1.4;
-uniform vec3 backlight_col : source_color = vec3(0.32, 0.42, 0.12);
+uniform vec4 o_nha[16];      // các dãy nhà (x0, z0, x1, z1): lá lọt vào trong thì bỏ
+varying vec3 wp_nha;
 
 void vertex() {
-	vec3 np = NODE_POSITION_WORLD;
-	float t = TIME * wind_speed + np.x * 0.37 + np.z * 0.21;
-	float w = COLOR.a;
-	vec3 flutter = vec3(sin(t * 1.9 + VERTEX.x * 1.7 + VERTEX.z * 0.9),
-			sin(t * 2.6 + VERTEX.y * 2.3) * 0.6,
-			cos(t * 1.6 + VERTEX.z * 1.3 + VERTEX.x * 0.5)) * wind_strength * w;
-	float hgt = clamp((VERTEX.y - 2.5) / 6.0, 0.0, 1.0);
-	vec3 sway = vec3(sin(t * 0.45), 0.0, cos(t * 0.38)) * sway_strength * hgt;
-	VERTEX += flutter + sway;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float cao = smoothstep(0.2, 1.0, VERTEX.y * 0.25);
+	VERTEX.x += sin(TIME * 1.3 + w.x * 0.7 + w.z) * 0.014 * cao + sin(TIME * 3.1 + w.y * 5.0 + w.x * 3.0) * 0.004;
+	VERTEX.z += cos(TIME * 1.1 + w.z * 0.6) * 0.012 * cao;
+	v = fract(sin(dot(floor(w * 1.7), vec3(12.9, 78.2, 37.7))) * 43758.5);
+	wp_nha = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec4 c = texture(albedo_tex, UV);
-	ALBEDO = c.rgb * COLOR.rgb * tint;
-	ALPHA = c.a;
-	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
-	ROUGHNESS = 0.78;
-	SPECULAR = 0.25;
-	BACKLIGHT = backlight_col * clamp(COLOR.r, 0.3, 1.2);
+	for (int i = 0; i < 16; i++) {
+		vec4 o = o_nha[i];
+		if (wp_nha.x > o.x && wp_nha.x < o.z && wp_nha.z > o.y && wp_nha.z < o.w) {
+			discard;
+		}
+	}
+	vec4 t = texture(mau, UV);
+	ALPHA = t.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.42;
+	ALBEDO = t.rgb * nhuom * mix(0.75, 1.15, v);
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.12;
+	BACKLIGHT = t.rgb * vec3(0.28, 0.36, 0.10);
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 }

@@ -1,0 +1,801 @@
+{
+ "ghi_chu": "Logic tình huống ngày 1-3 (giữ từ bản cũ). Bản gốc đầy đủ: logic/goc. Ngày 4 trở đi: chờ kịch bản mới.",
+ "chung": {
+  "gio_thuc_day": "06:00",
+  "ngay_1_bat_dau": "07:00",
+  "canh_bao_ve_nha": "23:30",
+  "tu_dong_ngu": "00:00",
+  "ngoai_duong_luc_0h_mat": "5% tiền mặt",
+  "1_giay_that_bang_phut_game": 1.5,
+  "tien_dau": 3000000,
+  "no_dau": 100000000,
+  "han_no_ngay": 60,
+  "tinh_cam_dau": 60,
+  "chi_so": [
+   "Độ no",
+   "Nước",
+   "Tiền",
+   "Tình cảm"
+  ],
+  "no_giam_moi_gio": 5,
+  "nuoc_giam_moi_gio": 7,
+  "vo": {
+   "di_lam": "07:00",
+   "ve": "18:00",
+   "ngu": "23:00",
+   "noi_chuyen_toi_da_moi_ngay": 3,
+   "moi_lan_tinh_cam": 3,
+   "nau_com_xac_suat": 0.6
+  },
+  "duong_pho": {
+   "dong": "07:00-18:00",
+   "thua": "18:00-23:00",
+   "vang_co_tran_lot": "23:00-07:00"
+  }
+ },
+ "ngay_1": [
+  {
+   "buoc": 1,
+   "noi": "phong_tro",
+   "ai": "Tôi (độc thoại)",
+   "cau": "Bị đuổi việc rồi... Phải làm gì để trả hết số nợ này đây?",
+   "ma": "day1_01"
+  },
+  {
+   "buoc": 2,
+   "noi": "phong_tro.ban_may_tinh",
+   "ai": "Tôi (độc thoại)",
+   "cau": "Chắc mình ở nhà lướt web để tìm việc vặt trong lúc tìm công việc mới vậy.",
+   "ma": "day1_02b"
+  },
+  {
+   "buoc": 3,
+   "noi": "phong_tro.cua",
+   "dien": "Vợ về: mở cửa, vào, khép cửa, đi tới trước mặt",
+   "ai": "Vợ",
+   "cau": "Tiền nhà tháng này sắp phải đóng rồi, mà giờ không có tiền thì chúng mình làm sao đây?",
+   "ma": "day1_03"
+  },
+  {
+   "buoc": 4,
+   "noi": "phong_tro.cua",
+   "dien": "Tiếng đập cửa, vợ lùi sang một bên",
+   "ai": "Tôi (nghĩ thầm)",
+   "cau": "Ai mà đập cửa mạnh thế này?",
+   "ma": "day1_04"
+  },
+  {
+   "buoc": 5,
+   "noi": "truoc_nha_tro",
+   "ai": "Chủ nợ",
+   "cau": "Còn 2 tháng nữa phải đóng hết số tiền 100 triệu. Lo mà trả đi, không thì mày và vợ mày tới công chuyện với tao.",
+   "ma": "day1_05"
+  },
+  {
+   "buoc": 6,
+   "noi": "truoc_nha_tro",
+   "chon": [
+    {
+     "cau": "Em biết rồi, anh đi về đi, đừng đập nữa. Em sẽ trả đủ cho anh trong vòng 2 tháng.",
+     "co": "creditor_polite",
+     "dap": {
+      "ai": "Chủ nợ",
+      "cau": "Mày nên giữ lời hứa thì tốt hơn.",
+      "ma": "day1_06"
+     }
+    },
+    {
+     "cau": "Biến mẹ về đi, tao khắc trả, lèo nhèo.",
+     "co": "creditor_rude",
+     "no_them": 10000000,
+     "nguy_hiem": 10,
+     "dap": {
+      "ai": "Chủ nợ",
+      "cau": "Á à, mày thích thái độ với tao à? Nhớ đấy.",
+      "ma": "day1_07"
+     }
+    }
+   ]
+  },
+  {
+   "buoc": 7,
+   "noi": "phong_tro",
+   "dien": "Thẻ NGÀY 1, chơi tự do"
+  }
+ ],
+ "ngay_2": [
+  {
+   "buoc": 1,
+   "noi": "phong_tro",
+   "dien": "Thức dậy 06:00, có thể có sự kiện buổi sáng, 07:00 vợ đi làm. Chơi tự do: hỏi việc các quán, stream, bới đồ."
+  }
+ ],
+ "ngay_3": [
+  {
+   "buoc": 1,
+   "noi": "phong_tro.ban_may_tinh",
+   "dien": "App Việc Quanh Đây có tin việc đầu tiên (quán photocopy anh Thắng)"
+  },
+  {
+   "buoc": 2,
+   "noi": "quan_photo",
+   "dien": "Đến đúng khung giờ, làm 1 trong 4 việc: sắp kho, scan, dán banner, cắt giấy. Trễ giờ thì dời sang hôm sau."
+  },
+  {
+   "buoc": 3,
+   "noi": "phong_tro.ban_may_tinh",
+   "dien": "Buổi stream đầu tiên từ ngày 3: donate đầu tiên của kênh 10.000đ",
+   "co": "first_donate_shown"
+  }
+ ],
+ "stream": {
+  "toi_da_gio_ngay": 8,
+  "gio_vang": "20:00-23:00",
+  "ngay_1_2": {
+   "nguoi_xem": [
+    0,
+    1
+   ],
+   "thu_nhap": 0
+  },
+  "cau_som": [
+   "Giờ này ai rảnh mà xem stream. Tối hẵng lên sóng.",
+   "Sáng bảnh mắt ra stream thì có mà nói chuyện với không khí. Đợi tối đã.",
+   "Kênh mới tinh, giờ hành chính lên sóng chỉ có mình mình xem. Tám giờ tối hẵng mở.",
+   "Người ta đang đi làm cả, giờ này mở stream ai xem. Tối nay vậy."
+  ],
+  "cau_khuya": [
+   "Khuya lắm rồi, giờ mới lên sóng thì vừa chào xong đã phải off. Ngủ thôi.",
+   "Gần nửa đêm rồi. Mai còn phải đi tìm việc, ngủ sớm đi."
+  ],
+  "chat_che": [
+   "\"Mic như gọi từ dưới hầm lên vậy\"",
+   "\"Chơi gà thế này thì đi bán vé số đi anh\"",
+   "\"Kênh có 1 người xem là tôi, đang tính thoát\"",
+   "\"Webcam đâu, hay mặt xấu quá không dám bật\"",
+   "\"Lag như mạng nhà bà tôi\"",
+   "\"Nói gì mà buồn ngủ thế, tôi out đây\"",
+   "\"Streamer gì mà im như thóc\"",
+   "\"Lại thêm một ông thất nghiệp lên mạng làm streamer\"",
+   "\"Ủa, đang stream hay đang ngủ gật vậy\"",
+   "\"Chơi game này mà thua con bot, nể\""
+  ]
+ },
+ "viec_lam": {
+  "mo_tu_ngay": 3,
+  "quan": [
+   {
+    "id": "photo",
+    "ten": "Quán photocopy anh Thắng",
+    "chu": "Anh Thắng",
+    "vi_tri": "Dãy A, cạnh nhà mình",
+    "tu_choi": [
+     "Anh có thằng em họ phụ rồi em ạ. Có gì cần người anh đăng lên mạng, em chịu khó để ý nhé.",
+     "Hôm nay thì chưa em ơi. Anh đang tính đăng tin tuyển người làm thời vụ, vài hôm nữa em xem trên mạng."
+    ],
+    "viec": [
+     {
+      "id": "photo_kho",
+      "ten": "Bưng bê, sắp kho",
+      "mo_ta": "Xe hàng về đầu giờ sáng: bê từng thùng giấy, mực in, ghim, băng dính, banner từ vỉa hè vào kho, xếp lên đúng kệ đến khi đầy. Thùng nặng, xếp xong là về.",
+      "co_mat": [
+       450,
+       510
+      ],
+      "ket_thuc": 1020,
+      "thuong": [
+       1000000,
+       2000000
+      ],
+      "san_sang": true
+     },
+     {
+      "id": "photo_scan",
+      "ten": "Scan hồ sơ",
+      "mo_ta": "Scan 20 bộ hồ sơ cho khách. Việc nhẹ, cần cẩn thận.",
+      "co_mat": [
+       480,
+       900
+      ],
+      "gio_lam": 120,
+      "thuong": [
+       1000000,
+       2000000
+      ],
+      "ket_thuc": 1080,
+      "san_sang": true
+     },
+     {
+      "id": "photo_banner",
+      "ten": "Dán banner lên khung",
+      "mo_ta": "Bôi keo, căng và ghim 10 tấm banner lên khung gỗ nhiều hình dạng.",
+      "co_mat": [
+       480,
+       840
+      ],
+      "gio_lam": 180,
+      "thuong": [
+       1000000,
+       2000000
+      ],
+      "ket_thuc": 1080,
+      "san_sang": true
+     },
+     {
+      "id": "photo_cat",
+      "ten": "Cắt giấy theo yêu cầu",
+      "mo_ta": "Cắt 10 tập giấy đúng tỉ lệ khách đặt. Cắt hỏng thì trừ tiền giấy.",
+      "co_mat": [
+       480,
+       960
+      ],
+      "gio_lam": 90,
+      "thuong": [
+       1000000,
+       2000000
+      ],
+      "ket_thuc": 1080,
+      "san_sang": true
+     }
+    ]
+   },
+   {
+    "id": "com",
+    "ten": "Quán cơm chú Hưng",
+    "chu": "Chú Hưng",
+    "viec": [],
+    "tu_choi": [
+     "Quán chú bé tí, vợ chồng chú làm còn thừa tay. Thôi, mai mà chưa có ai phụ rửa bát thì chú gọi cháu.",
+     "Chưa cần người cháu ạ. Mà cháu ăn gì chưa, ngồi xuống chú xới cho bát cơm."
+    ]
+   },
+   {
+    "id": "pho",
+    "ten": "Quán phở gia truyền",
+    "chu": "Chủ quán phở",
+    "viec": [],
+    "tu_choi": [
+     "Phở nhà tôi cha truyền con nối, người ngoài không đứng bếp được đâu cậu ạ.",
+     "Hôm nay đủ người bưng bê rồi. Cậu để lại số, có gì tôi báo."
+    ]
+   },
+   {
+    "id": "vang",
+    "ten": "Tiệm vàng Kim Hoa",
+    "chu": "Em Ngọc",
+    "viec": [],
+    "tu_choi": [
+     "Tiệm vàng tuyển người phải có người bảo lãnh anh ạ. Em nói với chủ rồi, có gì em báo anh.",
+     "Dạo này vàng lên xuống thất thường, tiệm đang cắt bớt người chứ không tuyển thêm anh ạ."
+    ]
+   },
+   {
+    "id": "linh_kien",
+    "ten": "Cửa hàng linh kiện máy tính",
+    "chu": "Chủ cửa hàng",
+    "viec": [],
+    "tu_choi": [
+     "Anh biết sửa máy à? Hôm nay thì chưa, đơn ít lắm. Mai mà nhiều máy anh gọi.",
+     "Thợ anh đủ rồi. Nhưng cứ để lại số, cuối tuần hay có máy dồn."
+    ]
+   },
+   {
+    "id": "bida",
+    "ten": "CLB bida",
+    "chu": "Chủ CLB",
+    "viec": [],
+    "tu_choi": [
+     "Trông bàn thì có thằng cháu tao rồi. Mày rảnh thì vào làm vài cơ, tao lấy rẻ.",
+     "Chưa cần ai. Mà đừng có dính vào mấy bàn đỏ đen trong kia, nghe chưa."
+    ]
+   }
+  ],
+  "chi_duong": [
+   {
+    "cu_dan": "bay",
+    "quan": "photo",
+    "cau": "Cháu đang tìm việc à? Ra quán photo đầu dãy hỏi thằng Thắng xem. Dạo này nó in ấn nhiều, hay kêu thiếu người bê vác lắm."
+   },
+   {
+    "cu_dan": "hai",
+    "quan": "com",
+    "cau": "Tìm việc hả? Qua quán cơm chú Hưng hỏi thử, giờ trưa quán đông, chắc cần người phụ."
+   },
+   {
+    "cu_dan": "hoa",
+    "quan": "pho",
+    "cau": "Cô nghe nói quán phở đầu phố đang thiếu người bưng bê đấy. Cháu qua hỏi xem."
+   },
+   {
+    "cu_dan": "khoa",
+    "quan": "linh_kien",
+    "cau": "Anh cũng mới nghỉ việc đây. Cửa hàng linh kiện máy tính dãy dưới hay nhận thợ sửa máy, ông thử hỏi xem."
+   },
+   {
+    "cu_dan": "ngoc",
+    "quan": "vang",
+    "cau": "Anh hỏi việc à? Để em hỏi chủ tiệm vàng xem, anh ghé tiệm em nói chuyện nhé."
+   }
+  ]
+ },
+ "boi_do": {
+  "moi_ngay": "Bới thùng rác đầu ngõ và cạnh cột điện (điểm 'Thùng rác n' trong map/khu_vuc.json), 5 giây mỗi lần",
+  "ket_qua": {
+   "trash": {
+    "nothing": 25,
+    "money": 35,
+    "item": 28,
+    "poop": 12
+   },
+   "leaves": {
+    "nothing": 35,
+    "money": 38,
+    "item": 12,
+    "poop": 15
+   }
+  },
+  "tien": [
+   [
+    1000,
+    22
+   ],
+   [
+    2000,
+    20
+   ],
+   [
+    5000,
+    18
+   ],
+   [
+    10000,
+    14
+   ],
+   [
+    20000,
+    10
+   ],
+   [
+    50000,
+    7
+   ],
+   [
+    100000,
+    4
+   ],
+   [
+    200000,
+    2
+   ],
+   [
+    500000,
+    3
+   ]
+  ]
+ },
+ "su_kien_buoi_sang": [
+  {
+   "id": "donate_big",
+   "title": "Donate lớn đêm qua",
+   "text": "Mở máy lên, bạn thấy một người lạ đã donate một khoản khá lớn kèm lời nhắn: \"Cố lên anh ơi.\"",
+   "weight": 6,
+   "choices": [
+    {
+     "label": "Xúc động, cảm ơn",
+     "effects": {
+      "money": [
+       300000,
+       1000000
+      ],
+      "mood": 6
+     },
+     "result": "Bạn đọc lại tin nhắn ba lần."
+    }
+   ],
+   "min_followers": 10
+  },
+  {
+   "id": "wife_nag",
+   "title": "Vợ càm ràm",
+   "text": "Vợ nhìn bạn từ trên xuống: \"Anh stream đến mấy giờ vậy? Tiền đâu chưa thấy, người thì xanh lét.\"",
+   "weight": 8,
+   "choices": [
+    {
+     "label": "Xin lỗi, hứa ngủ sớm",
+     "effects": {
+      "wife": 3,
+      "mood": -2
+     },
+     "result": "Cô ấy thở dài nhưng nét mặt dịu lại."
+    },
+    {
+     "label": "Cãi lại: \"Em có biết anh đang cố vì ai không?\"",
+     "effects": {
+      "wife": -8,
+      "mood": -3
+     },
+     "result": "Cả hai im lặng suốt bữa sáng."
+    },
+    {
+     "label": "Im lặng",
+     "effects": {
+      "wife": -3
+     },
+     "result": "Bạn cúi xuống ăn. Cô ấy đặt mạnh cái chén."
+    }
+   ]
+  },
+  {
+   "id": "wife_breakfast",
+   "title": "Bữa sáng của vợ",
+   "text": "Sáng nay vợ dậy sớm nấu cháo. Cô ấy không nói gì, chỉ đặt tô cháo trước mặt bạn.",
+   "weight": 5,
+   "choices": [
+    {
+     "label": "Ăn thật chậm và cảm ơn",
+     "effects": {
+      "wife": 2,
+      "health": 5,
+      "mood": 5,
+      "hunger": 40
+     },
+     "result": "Một tô cháo đơn giản mà ấm hơn cả tuần qua."
+    }
+   ]
+  },
+  {
+   "id": "creditor_text",
+   "title": "Tin nhắn chủ nợ",
+   "text": "Điện thoại rung: \"Cuối tháng anh nhớ giữ lời nhé. Em không thích nhắc lần hai.\"",
+   "weight": 6,
+   "choices": [
+    {
+     "label": "Trả lời lịch sự, hẹn đúng mốc",
+     "effects": {
+      "danger": -3,
+      "mood": -2
+     },
+     "result": "Họ chỉ thả một cái \"👍\". Lạnh sống lưng."
+    },
+    {
+     "label": "Phớt lờ",
+     "effects": {
+      "danger": 6
+     },
+     "result": "Bạn tắt thông báo. Nhưng nỗi lo thì không tắt được."
+    }
+   ]
+  },
+  {
+   "id": "viewer_hate",
+   "title": "Viewer chửi",
+   "text": "Một nick lạ xuất hiện trong chat đêm qua, chửi bạn là \"streamer rác, lo mà đi xin việc đi\". Nhiều người bắt đầu hùa theo.",
+   "weight": 6,
+   "choices": [
+    {
+     "label": "Mặc kệ",
+     "effects": {
+      "mood": -3
+     },
+     "result": "Bạn tắt thông báo chat. Vẫn lăn tăn."
+    },
+    {
+     "label": "Cãi lại trên chat",
+     "effects": {
+      "mood": 2,
+      "followers": -3
+     },
+     "result": "Hả giận một lúc, nhưng vài người bỏ theo dõi."
+    },
+    {
+     "label": "Khóa chat, ban nick",
+     "effects": {
+      "mood": -1,
+      "followers": -1
+     },
+     "result": "Chat sạch hơn, bạn cũng đỡ mệt."
+    }
+   ],
+   "min_followers": 5
+  },
+  {
+   "id": "pc_glitch",
+   "title": "Máy tính lỗi",
+   "text": "Máy bật lên với tiếng quạt như máy bay cất cánh. Màn hình chớp vài lần rồi lên hình, nhưng bạn biết nó đang yếu đi.",
+   "weight": 7,
+   "choices": [
+    {
+     "label": "Tự vệ sinh, tra keo tản nhiệt",
+     "effects": {
+      "pc_dur": -5,
+      "health": -3
+     },
+     "result": "Hết nửa buổi sáng, máy tạm ổn."
+    },
+    {
+     "label": "Nhờ chủ quán sửa",
+     "effects": {
+      "pc_dur": 20,
+      "money": -300000
+     },
+     "result": "Chủ quán gật gù: \"Máy này sắp đi rồi anh.\"",
+     "requires_money": 300000
+    }
+   ]
+  },
+  {
+   "id": "neighbor_noise",
+   "title": "Hàng xóm phàn nàn",
+   "text": "Cô hàng xóm gõ cửa: \"Em ơi, tối nào cũng la hét giữa khuya thì ai ngủ được?\"",
+   "weight": 5,
+   "choices": [
+    {
+     "label": "Xin lỗi, hứa giảm âm lượng",
+     "effects": {
+      "mood": -2,
+      "wife": 1
+     },
+     "result": "Cô ấy gật đầu."
+    },
+    {
+     "label": "Mặc kệ",
+     "effects": {
+      "wife": -4
+     },
+     "result": "Vợ nghe hết và nhìn bạn rất lâu."
+    }
+   ],
+   "needs": {
+    "new_house": false
+   }
+  },
+  {
+   "id": "clip_viral",
+   "title": "Clip được chia sẻ",
+   "text": "Có người cắt một đoạn stream của bạn đăng lên mạng. Lượt xem tăng liên tục suốt đêm.",
+   "weight": 4,
+   "choices": [
+    {
+     "label": "Đăng thêm clip tiếp",
+     "effects": {
+      "followers": [
+       20,
+       60
+      ],
+      "mood": 5
+     },
+     "result": "Hàng chục người lạ bắt đầu theo dõi bạn."
+    }
+   ],
+   "min_followers": 3
+  },
+  {
+   "id": "sick",
+   "title": "Đau đầu vì thức khuya",
+   "text": "Đầu bạn như bị ai siết chặt. Bạn đã ngủ quá ít trong nhiều ngày.",
+   "weight": 5,
+   "choices": [
+    {
+     "label": "Mua thuốc uống (100k)",
+     "effects": {
+      "health": 5,
+      "money": -100000
+     },
+     "result": "Đỡ hơn một chút.",
+     "requires_money": 100000
+    },
+    {
+     "label": "Chịu đựng",
+     "effects": {
+      "health": -5
+     },
+     "result": "Bạn chống cằm gõ bàn phím cả sáng."
+    }
+   ]
+  },
+  {
+   "id": "power_cut",
+   "title": "Mất điện cả khu",
+   "text": "Đang ngủ thì quạt ngừng quay. Cả khu mất điện, máy tính tắt ngúm.",
+   "weight": 3,
+   "choices": [
+    {
+     "label": "Ra quán cà phê ngồi chờ",
+     "effects": {
+      "mood": -5,
+      "money": -50000
+     },
+     "result": "Bạn nhìn màn hình đen mà thở dài."
+    }
+   ]
+  },
+  {
+   "id": "sponsor",
+   "title": "Nhãn hàng nhỏ mời quảng cáo",
+   "text": "Một cửa hàng nhắn bạn nhận quảng cáo sản phẩm trong stream. Lời mời nghe hơi \"lùa gà\", nhưng tiền thì thật.",
+   "weight": 4,
+   "choices": [
+    {
+     "label": "Nhận (1,5 triệu)",
+     "effects": {
+      "money": 1500000,
+      "mood": -2
+     },
+     "result": "Bạn đọc kịch bản quảng cáo, thấy hơi ngượng."
+    },
+    {
+     "label": "Từ chối",
+     "effects": {
+      "mood": 1
+     },
+     "result": "Bạn không muốn bán thứ mình không tin."
+    }
+   ],
+   "min_followers": 150
+  },
+  {
+   "id": "rain",
+   "title": "Trời mưa như trút",
+   "text": "Cả ngày mưa. Bạn ngồi nhìn mưa qua ô cửa, nghĩ về những con số trong đầu.",
+   "weight": 3,
+   "choices": [
+    {
+     "label": "Ngồi nhìn mưa",
+     "effects": {
+      "mood": -3
+     },
+     "result": "Mưa tạnh thì tâm trạng cũng chưa tạnh."
+    }
+   ]
+  },
+  {
+   "id": "anti_fan",
+   "title": "Anti-fan bôi nhọ",
+   "text": "Có một tài khoản đăng lại những câu nói ngớ ngẩn của bạn, kèm lời mỉa mai.",
+   "weight": 3,
+   "choices": [
+    {
+     "label": "Đăng clip đáp trả",
+     "effects": {
+      "followers": 10,
+      "mood": -3,
+      "wife": -2
+     },
+     "result": "Có người thương hại, có người xem cho vui. Lượt xem tăng."
+    },
+    {
+     "label": "Im lặng cho qua",
+     "effects": {
+      "followers": [
+       -15,
+       -5
+      ],
+      "mood": -6
+     },
+     "result": "Bạn mất vài người theo dõi."
+    }
+   ],
+   "min_followers": 40
+  },
+  {
+   "id": "spicy_challenge",
+   "title": "Thử thách ăn cay",
+   "text": "Cộng đồng thách bạn ăn mì siêu cay trên stream. Có người hứa donate nếu bạn làm được.",
+   "weight": 4,
+   "choices": [
+    {
+     "label": "Nhận thử thách",
+     "effects": {
+      "health": -8,
+      "followers": 20,
+      "money": 300000,
+      "mood": -2,
+      "thirst": -25
+     },
+     "result": "Nước mắt nước mũi chảy ròng, chat cười như điên."
+    },
+    {
+     "label": "Từ chối",
+     "effects": {
+      "mood": 1
+     },
+     "result": "Bạn giữ cái bao tử của mình."
+    }
+   ],
+   "min_followers": 20
+  },
+  {
+   "id": "neighbor_gift",
+   "title": "Hàng xóm cho đồ ăn",
+   "text": "Bà hàng xóm nhét túi nilon vào tay bạn: \"Nhà nấu dư, cầm lấy đi con.\"",
+   "weight": 3,
+   "choices": [
+    {
+     "label": "Cảm ơn và nhận",
+     "effects": {
+      "health": 4,
+      "mood": 3,
+      "hunger": 30
+     },
+     "result": "Bạn xúc động đến nỗi không biết nói gì."
+    }
+   ]
+  },
+  {
+   "id": "street_ambush",
+   "title": "Đàn em chủ nợ chặn đường",
+   "text": "Hai gã đứng chắn trước mặt bạn trong con hẻm. Một gã mỉm cười: \"Anh trả sớm cho đỡ phiền nhé.\"",
+   "weight": 7,
+   "choices": [
+    {
+     "label": "Đưa 1 triệu tượng trưng",
+     "effects": {
+      "money": -1000000,
+      "danger": -15
+     },
+     "result": "Họ cầm tiền, vỗ vai bạn rồi đi.",
+     "requires_money": 1000000
+    },
+    {
+     "label": "Bỏ chạy",
+     "effects": {
+      "health": -10,
+      "danger": 5
+     },
+     "result": "Bạn chạy thục mạng, ngã mấy lần."
+    },
+    {
+     "label": "Đánh trả",
+     "effects": {
+      "health": -25,
+      "danger": 10
+     },
+     "result": "Bạn đau điếng người. Họ cũng không vui."
+    }
+   ],
+   "needs": {
+    "danger_above": 60
+   }
+  },
+  {
+   "id": "lucky_ticket",
+   "title": "Vé số lẻ",
+   "text": "Lúc dọn bàn bạn thấy một tờ vé số lẻ cũ trong túi. Hóa ra vẫn chưa dò.",
+   "weight": 3,
+   "choices": [
+    {
+     "label": "Dò thử",
+     "effects": {
+      "money": [
+       0,
+       500000
+      ],
+      "mood": 2
+     },
+     "result": "Cũng chỉ là chút may mắn nhỏ nhoi."
+    }
+   ]
+  }
+ ],
+ "vo_noi_chuyen": [
+  "Vợ kể hôm nay sếp ở công ty lại bắt cả phòng họp tới tối. \"Em mệt quá, nhưng thôi, còn có việc là may rồi.\"",
+  "Vợ hỏi: \"Hôm nay stream có ai xem không anh?\" Rồi cô ấy cười khi bạn kể về một người xem tên lạ hoắc.",
+  "Vợ nhắc chuyện hồi hai người mới quen, lúc cả hai còn chưa có gì trong tay. \"Hồi đó nghèo mà vui anh nhỉ.\"",
+  "Vợ khoe đồng nghiệp cho một túi xoài. \"Mai em gọt cho anh ăn.\"",
+  "Vợ thở dài: \"Giá rau ngoài chợ lại lên rồi.\" Bạn chỉ biết gật đầu.",
+  "Vợ hỏi bạn có muốn về quê thăm bố mẹ khi mọi chuyện ổn hơn không.",
+  "Vợ kể cô bạn thân sắp cưới. \"Đám cưới mình hồi đó đơn giản ghê anh ha.\"",
+  "Vợ xoa vai cho bạn. \"Anh đừng gồng một mình, có gì cứ nói với em.\"",
+  "Vợ cằn nhằn nhẹ vì bạn để cốc mì ăn dở trên bàn máy tính.",
+  "Vợ hỏi đùa: \"Bao giờ anh nổi tiếng thì nhớ nhắc tên em trên stream nhé.\"",
+  "Vợ kể hôm nay xe buýt đông kinh khủng, cô ấy phải đứng suốt chặng đường.",
+  "Vợ im lặng một lúc rồi nói: \"Em tin anh làm được.\""
+ ],
+ "vo_di_lam": [
+  "Em đi làm đây, anh làm gì thì làm, giữ sức khỏe nhé.",
+  "Em đi làm đây. Anh nhớ ăn sáng, đừng ngồi máy cả ngày.",
+  "Em đi nhé. Tối em về, anh đừng thức khuya quá.",
+  "Em đi làm đây. Có gì thì nhắn em.",
+  "Em đi đây, anh nhớ khóa cửa. Giữ sức khỏe anh nhé."
+ ]
+}
