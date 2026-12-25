@@ -17,12 +17,13 @@ var _nang: Control
 var _muc_nang: int = 0
 var _fps: Label
 var _md: Control
-var _man_truoc: int
+var _luu: Control
+var _bao: Label
+var _vua_luu: bool = false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_man_truoc = CaiDat.gt["man_hinh"]
 	var le: MarginContainer = MarginContainer.new()
 	le.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for x in [["left", 72], ["right", 72], ["top", 52], ["bottom", 34]]:
@@ -89,7 +90,7 @@ func _ready() -> void:
 	g.color = K.VACH
 	g.custom_minimum_size.y = 1
 	v.add_child(g)
-	v.add_child(_cach(8))
+	v.add_child(_cach(10))
 	var f: HBoxContainer = HBoxContainer.new()
 	f.add_theme_constant_override("separation", 26)
 	v.add_child(f)
@@ -99,7 +100,13 @@ func _ready() -> void:
 	var x: Control = Control.new()
 	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.add_child(x)
-	f.add_child(K.nhan("Thay đổi có hiệu lực ngay và được tự lưu", 13, K.NHAT))
+	_bao = K.nhan("", 13, K.MO)
+	_bao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	f.add_child(_bao)
+	_luu = _goi_y("F", "Lưu thay đổi", _bam_luu)
+	_luu.chinh = true
+	_luu.tat = true
+	f.add_child(_luu)
 	CaiDat.doi.connect(_khi_doi)
 	mo(0)
 	modulate.a = 0.0
@@ -179,35 +186,59 @@ func _process(_d: float) -> void:
 	_fps.text = "%d khung hình/giây" % int(Engine.get_frames_per_second()) if THE[the][0] == "do_hoa" else ""
 
 
-## Đổi chế độ màn hình thì hỏi lại, phòng khi màn hình không hiện được.
-func _khi_doi(k: String) -> void:
-	if k != "man_hinh" or CaiDat.gt["man_hinh"] == _man_truoc or CaiDat._nhung():
-		return
-	var cu: int = _man_truoc
+func _khi_doi(_k: String) -> void:
+	var c: bool = CaiDat.co_doi()
+	_luu.tat = not c
+	_luu.queue_redraw()
+	_bao.text = "Có thay đổi chưa lưu" if c else ("Đã lưu" if _vua_luu else "")
+	_bao.add_theme_color_override("font_color", K.DEN if c else K.MO)
+	_vua_luu = false
+
+
+func _tra_tieu_diem() -> Callable:
 	var giu: Control = get_viewport().gui_get_focus_owner()
-	var ve: Callable = func() -> void:
+	return func() -> void:
 		if is_instance_valid(giu): giu.grab_focus()
-	HoiLai.hoi(self, "Giữ chế độ màn hình này?", "Nếu hình hiện bình thường, hãy giữ lại.", "Giữ lại", "Quay về cũ", func() -> void:
-		_man_truoc = CaiDat.gt["man_hinh"]
-		ve.call(), func() -> void:
+
+
+## Lưu rồi làm tiếp việc `sau`. Có đổi chế độ màn hình thì hỏi lại, phòng khi màn hình không hiện được.
+func _bam_luu(sau: Callable = Callable()) -> void:
+	if not CaiDat.co_doi():
+		return
+	var cu: int = CaiDat.da_luu["man_hinh"]
+	var hoi: bool = CaiDat.khac("man_hinh") and not CaiDat._nhung()
+	var ve: Callable = sau if sau.is_valid() else _tra_tieu_diem()
+	K.keu(self, "chon")
+	_vua_luu = true
+	CaiDat.luu()
+	if not hoi:
+		if sau.is_valid():
+			sau.call()
+		return
+	HoiLai.hoi(self, "Giữ chế độ màn hình này?", "Nếu hình hiện bình thường, hãy giữ lại.", "Giữ lại", "Quay về cũ", ve, func() -> void:
 		CaiDat.gt["man_hinh"] = cu
-		CaiDat._ap("man_hinh")
-		CaiDat.luu()
 		CaiDat.doi.emit("man_hinh")
+		CaiDat.luu()
 		ve.call(), false, 10.0)
 
 
 func _dat_lai() -> void:
-	var giu: Control = get_viewport().gui_get_focus_owner()
-	var ve: Callable = func() -> void:
-		if is_instance_valid(giu): giu.grab_focus()
-	HoiLai.hoi(self, "Đặt lại thẻ %s?" % THE[the][1], "Mọi mục trong thẻ này trở về giá trị ban đầu.", "Đặt lại", "Không", func() -> void:
-		_man_truoc = CaiDat.muc("man_hinh")["md"] if THE[the][0] == "do_hoa" else _man_truoc
+	var ve: Callable = _tra_tieu_diem()
+	HoiLai.hoi(self, "Đặt lại thẻ %s?" % THE[the][1], "Mọi mục trong thẻ này trở về giá trị ban đầu. Bấm Lưu thay đổi để giữ.", "Đặt lại", "Không", func() -> void:
 		CaiDat.mac_dinh(THE[the][0])
 		ve.call(), ve)
 
 
 func dong() -> void:
+	if CaiDat.co_doi():
+		HoiLai.hoi(self, "Lưu thay đổi?", "Bạn đã chỉnh một số mục nhưng chưa lưu.", "Lưu", "Ở lại", _bam_luu.bind(_thoat), _tra_tieu_diem(), false, 0.0, ["Không lưu", func() -> void:
+			CaiDat.bo()
+			_thoat()])
+	else:
+		_thoat()
+
+
+func _thoat() -> void:
 	K.keu(self, "lui")
 	dong_lai.emit()
 	queue_free()
@@ -220,6 +251,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.physical_keycode == KEY_R and _md.visible:
 			_dat_lai()
+		elif ev.physical_keycode == KEY_F:
+			_bam_luu()
 		elif ev.physical_keycode == KEY_Q or ev.physical_keycode == KEY_PAGEUP:
 			mo(the - 1)
 		elif ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_PAGEDOWN:
@@ -263,6 +296,8 @@ class _GoiY extends Control:
 	const K: GDScript = preload("res://scripts/giao_dien/kieu.gd")
 	var phim: String
 	var chu: String
+	var chinh: bool = false          ## nút chính: có khung, sáng lên khi bấm được
+	var tat: bool = false
 	var _tro: bool = false
 	func _init(p: String = "", t: String = "") -> void:
 		phim = p
@@ -275,14 +310,21 @@ class _GoiY extends Control:
 			_tro = false
 			queue_redraw())
 	func _ready() -> void:
-		custom_minimum_size = Vector2(_w() + 10.0 + K.chu(500).get_string_size(chu, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 30)
+		custom_minimum_size = Vector2((28.0 if chinh else 0.0) + _w() + 10.0 + K.chu(500).get_string_size(chu, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, 36 if chinh else 30)
 	func _w() -> float:
 		return maxf(26.0, K.chu(600).get_string_size(phim, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0)
 	func _draw() -> void:
+		if chinh:
+			var c: Color = Color(K.CHU, 0.34) if tat else K.NEN
+			draw_style_box(K.hop(Color(K.CHU, 0.05) if tat else (K.DEN.lightened(0.18) if _tro else K.DEN), 4), Rect2(Vector2.ZERO, size))
+			draw_style_box(K.hop(Color(c, 0.0), 4, Color(c, c.a * 0.55)), Rect2(14, 7, _w(), 22))
+			draw_string(K.chu(700), Vector2(14, 22.5), phim, HORIZONTAL_ALIGNMENT_CENTER, _w(), 12, c)
+			draw_string(K.chu(700), Vector2(_w() + 24.0, 23), chu, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
+			return
 		draw_style_box(K.hop(Color(K.CHU, 0.16 if _tro else 0.07), 4, Color(K.CHU, 0.30)), Rect2(0, 3, _w(), 24))
 		draw_string(K.chu(600), Vector2(0, 19.5), phim, HORIZONTAL_ALIGNMENT_CENTER, _w(), 12, K.CHU)
 		draw_string(K.chu(500), Vector2(_w() + 10.0, 20), chu, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, K.CHU if _tro else K.MO)
 	func _gui_input(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed and not tat:
 			accept_event()
 			bam.emit()

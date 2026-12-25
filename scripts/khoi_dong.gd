@@ -30,7 +30,8 @@ var _cho: Array = []
 var _giu: Array = []
 var _fps: Label
 var _nen: AudioStreamPlayer
-var _doi: bool = false
+var _den_nen: ColorRect         ## màn đen riêng của nền phố, nằm dưới menu nên chữ không bị che khi đổi góc máy
+var _da_cat: bool = false       ## vừa đổi góc máy: nền đang sáng dần lên
 
 
 func _ready() -> void:
@@ -39,6 +40,15 @@ func _ready() -> void:
 	CaiDat.cho_doi_cua_so = true
 	CaiDat.ap_tat_ca()
 	RenderingServer.set_default_clear_color(K.NEN)
+	var ln: CanvasLayer = CanvasLayer.new()
+	ln.layer = 5
+	add_child(ln)
+	_den_nen = ColorRect.new()
+	_den_nen.color = K.NEN
+	_den_nen.modulate.a = 0.0
+	_den_nen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_den_nen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ln.add_child(_den_nen)
 	_ui = CanvasLayer.new()
 	_ui.layer = 10
 	add_child(_ui)
@@ -173,14 +183,12 @@ func _process(dt: float) -> void:
 	_nen.volume_db = lerpf(_nen.volume_db, -7.0 if trang == CHINH else (-14.0 if trang == CHOI else -22.0), 1.0 - exp(-1.6 * dt))
 	if trang == CHINH:
 		_tc += dt
-		if _tc > 16.0 and not _doi:
-			_doi = true
-			await _tat_den(0.7)
+		if _tc >= 16.8:
 			_ic = (_ic + 1) % CANH.size()
 			_tc = 0.0
-			_doi = false
-			if trang == CHINH:
-				_mo_den(0.9)
+			_da_cat = true
+		var toi: float = maxf(smoothstep(16.0, 16.7, _tc), 1.0 - smoothstep(0.1, 1.1, _tc) if _da_cat else 0.0)
+		_den_nen.modulate.a = toi
 		var c: Array = CANH[_ic]
 		var u: float = clampf(_tc / 16.8, 0.0, 1.0)
 		_cam.global_position = c[0].lerp(c[1], u)
@@ -214,6 +222,8 @@ func _vao_che_do_nen() -> void:
 	bd.dat_gio(18.05)
 	_ic = 0
 	_tc = 0.0
+	_da_cat = false
+	_den_nen.modulate.a = 0.0
 	_cam.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -341,6 +351,7 @@ func _vao(chuan_bi: Callable) -> void:
 		_man.process_mode = Node.PROCESS_MODE_DISABLED
 	await _tat_den(0.5)
 	_bo_man()
+	_den_nen.modulate.a = 0.0
 	chuan_bi.call()
 	bd.nguoi.cam.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

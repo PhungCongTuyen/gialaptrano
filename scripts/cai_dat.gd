@@ -1,16 +1,17 @@
 extends Node
-## Cài đặt của người chơi (autoload "CaiDat"): định nghĩa từng mục, lưu vào user://cai_dat.cfg, áp dụng vào máy và vào bản đồ.
+## Cài đặt của người chơi (autoload "CaiDat"): định nghĩa từng mục, áp dụng vào máy và vào bản đồ.
+## dat() chỉ cho xem trước; luu() mới ghi vào user://cai_dat.cfg, bo() trả về lần lưu gần nhất.
 ## Thêm mục mới: thêm một dòng trong MUC rồi xử lý ở _ap().
 
 signal doi(khoa: String)
 
 const TEP: String = "user://cai_dat.cfg"
 ## kiểu: chon (gt = danh sách), truot (min, max, buoc, dv), bat; nang = ảnh hưởng tốc độ 0..3
-const MUC: Dictionary = {
+var MUC: Dictionary = {
 	"do_hoa": [
 		{"nhom": "Hiển thị"},
 		{"k": "man_hinh", "ten": "Chế độ màn hình", "kieu": "chon", "gt": ["Cửa sổ", "Không viền", "Toàn màn hình"], "md": 1, "nang": 0, "mt": "Không viền chuyển qua lại giữa các ứng dụng nhanh nhất. Toàn màn hình chiếm riêng màn hình, độ trễ thấp hơn một chút."},
-		{"k": "co_cua_so", "ten": "Kích thước cửa sổ", "kieu": "chon", "gt": ["1280 × 720", "1600 × 900", "1920 × 1080", "2560 × 1440"], "md": 1, "nang": 0, "can": ["man_hinh", 0], "mt": "Chỉ dùng khi chơi ở chế độ cửa sổ."},
+		{"k": "phan_giai", "ten": "Độ phân giải", "kieu": "chon", "gt": ["Tự động", "1280 × 720", "1366 × 768", "1600 × 900", "1920 × 1080", "2560 × 1440", "3840 × 2160"], "md": 0, "nang": 2, "mt": "Tự động là theo đúng màn hình của bạn. Chọn thấp hơn thì game nhẹ hơn, hình vẫn phủ kín màn hình, chữ và menu vẫn nét. Ở chế độ cửa sổ, đây là kích thước cửa sổ."},
 		{"k": "vsync", "ten": "Đồng bộ dọc", "kieu": "chon", "gt": ["Tắt", "Bật", "Thích ứng"], "md": 1, "nang": 0, "mt": "Chống xé hình khi xoay nhanh. Tắt đi thì chuột phản hồi nhanh hơn nhưng có thể thấy vệt cắt ngang."},
 		{"k": "fps", "ten": "Giới hạn khung hình", "kieu": "chon", "gt": ["30", "60", "90", "120", "144", "Không giới hạn"], "md": 5, "nang": 0, "mt": "Đặt mức thấp hơn để máy mát và đỡ ồn."},
 		{"k": "sang", "ten": "Độ sáng", "kieu": "truot", "min": 60, "max": 140, "buoc": 2, "dv": "%", "md": 100, "nang": 0, "mt": "Chỉnh sao cho góc tối trong nhà vẫn vừa đủ nhìn thấy."},
@@ -68,13 +69,22 @@ const GOI: Array = [
 	{"ti_le": 100, "phong": 0, "khu_rang": 2, "bong": 2, "gi": 2, "tam_xa": 2, "loc": 3, "ssao": 2, "ssr": true, "suong": 2, "loa": true},
 	{"ti_le": 100, "phong": 2, "khu_rang": 2, "bong": 3, "gi": 2, "tam_xa": 3, "loc": 3, "ssao": 2, "ssr": true, "suong": 2, "loa": true},
 ]
-var gt: Dictionary = {}
+var gt: Dictionary = {}                ## giá trị đang xem trước
+var da_luu: Dictionary = {}            ## giá trị đã lưu
+const CHO_LUU: Array = ["man_hinh", "phan_giai"]      ## chỉ áp dụng khi bấm lưu, tránh nháy cửa sổ lúc đang chọn
 var the_gioi: Node3D
 var cho_doi_cua_so: bool = false       ## chỉ màn hình khởi động mới được đổi cửa sổ (các bài kiểm tự động thì không)
 var _goc_nhin: Dictionary = {}
 
 
 func _init() -> void:
+	# bỏ các độ phân giải lớn hơn màn hình
+	var mh: Vector2i = _man_hinh()
+	var ds: Array = muc("phan_giai")["gt"]
+	if mh.x > 0:
+		for i in range(ds.size() - 1, 1, -1):
+			if _so(ds[i]).x > mh.x or _so(ds[i]).y > mh.y:
+				ds.remove_at(i)
 	for t in MUC:
 		for m in MUC[t]:
 			if m.has("k"):
@@ -87,6 +97,7 @@ func _init() -> void:
 					var v: Variant = c.get_value(t, m["k"])
 					if typeof(v) == typeof(m["md"]):
 						gt[m["k"]] = clampi(v, m.get("min", 0), m.get("max", m.get("gt", [0]).size() - 1)) if v is int else v
+	da_luu = gt.duplicate()
 
 
 func _ready() -> void:
@@ -120,9 +131,9 @@ func dat(k: String, v: Variant) -> void:
 	elif GOI[0].has(k):
 		gt["muc"] = _tim_goi()
 		doi.emit("muc")
-	_ap(k)
+	if not CHO_LUU.has(k):
+		_ap(k)
 	doi.emit(k)
-	luu()
 
 
 func _tim_goi() -> int:
@@ -141,12 +152,39 @@ func mac_dinh(the: String) -> void:
 			gt[m["k"]] = m["md"]
 	for m in MUC[the]:
 		if m.has("k"):
-			_ap(m["k"])
+			if not CHO_LUU.has(m["k"]):
+				_ap(m["k"])
 			doi.emit(m["k"])
-	luu()
+
+
+func khac(k: String) -> bool:
+	return gt[k] != da_luu[k]
+
+
+func co_doi() -> bool:
+	for k in gt:
+		if khac(k):
+			return true
+	return false
+
+
+## Bỏ mọi thay đổi chưa lưu.
+func bo() -> void:
+	for k in gt:
+		if khac(k):
+			gt[k] = da_luu[k]
+			if not CHO_LUU.has(k):
+				_ap(k)
+			doi.emit(k)
 
 
 func luu() -> void:
+	var cs: bool = khac("man_hinh") or khac("phan_giai")
+	da_luu = gt.duplicate()
+	if cs:
+		_ap("man_hinh")
+		_ap("ti_le")
+	doi.emit("")
 	var c: ConfigFile = ConfigFile.new()
 	for t in MUC:
 		for m in MUC[t]:
@@ -171,6 +209,24 @@ func ap_tat_ca() -> void:
 		_ap(k)
 
 
+func _man_hinh() -> Vector2i:
+	return DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+
+
+func _so(t: String) -> Vector2i:
+	var a: PackedStringArray = t.split(" × ")
+	return Vector2i(int(a[0]), int(a[1])) if a.size() == 2 else Vector2i.ZERO
+
+
+## Không viền / toàn màn hình: cửa sổ luôn bằng màn hình, nên độ phân giải đã lưu được đổi thành tỉ lệ dựng hình 3D.
+func _ti_phan_giai() -> float:
+	var c: Vector2i = _so(muc("phan_giai")["gt"][da_luu["phan_giai"]])
+	var mh: Vector2i = _man_hinh()
+	if da_luu["man_hinh"] == 0 or c == Vector2i.ZERO or mh.x <= 0 or _nhung():
+		return 1.0
+	return clampf(minf(float(c.x) / mh.x, float(c.y) / mh.y), 0.25, 1.0)
+
+
 func do_nhay() -> float:
 	return 0.0022 * pow(float(gt["nhay"]) / 35.0, 1.25)
 
@@ -192,7 +248,7 @@ func _ap(k: String) -> void:
 		return
 	var e: Environment = the_gioi.mt.environment if the_gioi != null else null
 	match k:
-		"man_hinh", "co_cua_so":
+		"man_hinh", "phan_giai":
 			if _nhung():
 				return
 			var c: int = gt["man_hinh"]
@@ -200,9 +256,9 @@ func _ap(k: String) -> void:
 			if w.mode != muon:
 				w.mode = muon as Window.Mode
 			if c == 0:
-				var s: PackedStringArray = str(muc("co_cua_so")["gt"][gt["co_cua_so"]]).split(" × ")
 				var o: Rect2i = DisplayServer.screen_get_usable_rect(w.current_screen)
-				w.size = Vector2i(mini(int(s[0]), o.size.x), mini(int(s[1]), o.size.y))
+				var s: Vector2i = _so(muc("phan_giai")["gt"][gt["phan_giai"]])
+				w.size = (o.size * 3 / 4) if s == Vector2i.ZERO else s.min(o.size)
 				w.position = o.position + (o.size - w.size) / 2
 		"vsync":
 			if not _nhung():
@@ -213,7 +269,7 @@ func _ap(k: String) -> void:
 		"ti_le", "phong", "khu_rang":
 			var fsr2: bool = gt["phong"] == 2
 			w.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][gt["phong"]]
-			w.scaling_3d_scale = float(gt["ti_le"]) / 100.0
+			w.scaling_3d_scale = clampf(float(gt["ti_le"]) / 100.0 * _ti_phan_giai(), 0.25, 1.0)
 			w.use_taa = gt["khu_rang"] == 2 and not fsr2
 			w.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if gt["khu_rang"] == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 			w.msaa_3d = Viewport.MSAA_DISABLED if fsr2 else ([0, 0, 0, Viewport.MSAA_2X, Viewport.MSAA_4X][gt["khu_rang"]] as Viewport.MSAA)

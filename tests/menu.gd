@@ -22,7 +22,8 @@ func _initialize() -> void:
 	var cd: Node = root.get_node("CaiDat")
 	var cu: Dictionary = cd.gt.duplicate()
 	cd.gt["man_hinh"] = 0
-	cd.gt["co_cua_so"] = 1
+	cd.gt["phan_giai"] = 3
+	cd.luu()
 	var co_luu: bool = FileAccess.file_exists("user://luu.json")
 	var luu_cu: String = FileAccess.get_file_as_string("user://luu.json") if co_luu else ""
 	var g: Node = load("res://scenes/khoi_dong.tscn").instantiate()
@@ -65,6 +66,8 @@ func _initialize() -> void:
 	await cho(20)
 	await chup("hoi")
 	await phim(KEY_ESCAPE)
+	await cho(6)
+	await phim(KEY_F)
 	await cho(6)
 	await phim(KEY_ESCAPE)
 	await cho(20)

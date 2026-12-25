@@ -40,7 +40,8 @@ func _initialize() -> void:
 	var cd: Node = root.get_node("CaiDat")
 	var cu: Dictionary = cd.gt.duplicate()
 	cd.gt["man_hinh"] = 0
-	cd.gt["co_cua_so"] = 0
+	cd.gt["phan_giai"] = 1
+	cd.luu()
 	var co_luu: bool = FileAccess.file_exists("user://luu.json")
 	var luu_cu: String = FileAccess.get_file_as_string("user://luu.json") if co_luu else ""
 	var g: Node = load("res://scenes/khoi_dong.tscn").instantiate()
@@ -75,6 +76,39 @@ func _initialize() -> void:
 	print("XONG_DT dao=%s nhay_doc=%.2f" % [cd.gt["dao_y"], n.nhay_doc])
 	await cho(20)
 	await chup("tuy_chon_dung")
+	await phim(KEY_ESCAPE)
+	await cho(20)
+	await chup("hoi_luu")
+	await phim(KEY_LEFT)
+	await phim(KEY_ENTER)
+	await cho(10)
+	print("XONG_DT khong luu -> tra ve: goc=%d fov=%.0f dao=%s" % [cd.gt["tam_mat"], n.cam.fov, cd.gt["dao_y"]])
+	await phim(KEY_ENTER)
+	await cho(20)
+	for i in 5: await phim(KEY_DOWN)
+	for i in 5: await phim(KEY_RIGHT)
+	await cho(5)
+	var tep: ConfigFile = ConfigFile.new()
+	tep.load("user://cai_dat.cfg")
+	print("XONG_DT truoc luu: chinh=%d tep=%d" % [cd.gt["tam_mat"], tep.get_value("do_hoa", "tam_mat")])
+	await phim(KEY_F)
+	await cho(5)
+	tep.load("user://cai_dat.cfg")
+	print("XONG_DT sau luu: tep=%d con doi=%s" % [tep.get_value("do_hoa", "tam_mat"), cd.co_doi()])
+	await chup("da_luu")
+	# đổi chế độ màn hình thật: chỉ đổi khi lưu, hết 10 giây thì quay về
+	cd.cho_doi_cua_so = true
+	for i in 5: await phim(KEY_UP)
+	await phim(KEY_RIGHT)
+	await cho(10)
+	print("XONG_DT chua luu: cua so mode=%d (0)" % root.mode)
+	await phim(KEY_F)
+	await cho(40)
+	print("XONG_DT da bam luu: mode=%d (3)" % root.mode)
+	await chup("hoi_man_hinh")
+	await create_timer(11.0, true).timeout
+	print("XONG_DT het gio: mode=%d (0) gt=%d" % [root.mode, cd.gt["man_hinh"]])
+	cd.cho_doi_cua_so = false
 	await phim(KEY_ESCAPE)
 	await cho(10)
 	print("XONG_DT van tam dung=%s trang=%d (3)" % [paused, g.trang])

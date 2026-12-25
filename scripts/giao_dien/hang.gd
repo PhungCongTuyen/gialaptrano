@@ -26,7 +26,7 @@ func _ready() -> void:
 		nhin.emit(m))
 	if m.has("k"):
 		CaiDat.doi.connect(func(k: String) -> void:
-			if k == m["k"] or (m.has("can") and k == m["can"][0]): queue_redraw())
+			if k == "" or k == m["k"] or (m.has("can") and k == m["can"][0]): queue_redraw())
 		_bat = 1.0 if m["kieu"] == "bat" and CaiDat.gt[m["k"]] else 0.0
 
 
@@ -56,6 +56,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(K.CHU, 0.055 * _t))
 	draw_rect(Rect2(0, 0, 2, size.y), Color(K.DEN, _t))
 	draw_string(f, Vector2(LE, nen), m["ten"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(K.MO.lerp(K.CHU, _t), K.MO.lerp(K.CHU, _t).a * kh))
+	if m.has("k") and CaiDat.khac(m["k"]):          # chấm báo mục này chưa lưu
+		draw_circle(Vector2(LE + f.get_string_size(m["ten"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 12.0, g), 3.0, K.DEN, true, -1.0, true)
 	var o: Rect2 = _o()
 	match m["kieu"]:
 		"chon":

@@ -11,7 +11,7 @@ Mở thư mục bằng Godot 4.7.2 rồi bấm F5. Lần đầu mở mất vài 
 Phím: WASD đi, Shift chạy, M sơ đồ, Esc tạm dừng. Khi làm game: T tăng 1 giờ, `[` `]` nhảy giữa các điểm.
 
 ## Thư mục
-- `scripts/cai_dat.gd`: cài đặt người chơi (autoload `CaiDat`); thêm mục mới trong bảng `MUC`.
+- `scripts/cai_dat.gd`: cài đặt người chơi (autoload `CaiDat`); thêm mục mới trong bảng `MUC`. Chỉnh chỉ là xem trước, bấm Lưu mới ghi lại.
 - `scripts/giao_dien/`: nút, hàng cài đặt, hộp thoại, màn hình Tùy chọn.
 - `tools/blender/ban_do.py`: dựng khu phố, xuất ra `map/`. Đồ vật dựng từ `tools/blender/do/`, xuất ra `models/do/`.
 - `logic/`: tình huống ngày 1 đến 3 giữ lại từ bản cũ, chưa nối vào game.
