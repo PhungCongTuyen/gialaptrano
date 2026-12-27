@@ -44,6 +44,7 @@ func _ready() -> void:
 	_den()
 	nguoi = preload("res://scripts/nguoi_choi.gd").new()
 	add_child(nguoi)
+	_dan()
 	_giao_dien()
 	toi("Phòng trọ - giữa phòng")
 	dat_gio(gio)
@@ -124,6 +125,8 @@ func _do_vat() -> void:
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/do_vat.json"))
 	var loai: Dictionary = {}
 	for d in j["do_vat"]:
+		if _cua_quan(d):
+			continue
 		var goc: String = VD.BIEN[d[0]][0] if VD.BIEN.has(d[0]) else d[0]
 		if VD.CHI_TIET.has(goc) or d.size() > 6:
 			_dat_rieng(d, goc)
@@ -178,6 +181,28 @@ func _do_vat() -> void:
 		c.distance_fade_begin = 45.0
 		c.distance_fade_length = 8.0
 		add_child(c)
+
+
+## Quán trà đá có bà bán nước: đồ đạc rời, do scripts/quan_tra.gd giữ
+var quan_tra: QuanTra
+var khach_choi: CanvasLayer
+var dan: Dictionary = {}
+const DO_QUAN: PackedStringArray = ["ban_tra_da", "ban_nhua_1", "ban_nhua_2", "ghe_thap_do", "ghe_thap_xanh", "o_che"]
+
+
+func _dan() -> void:
+	quan_tra = QuanTra.new()
+	quan_tra.name = "QuanTra"
+	add_child(quan_tra)
+	quan_tra.dung(self)
+	dan["ba_tra"] = quan_tra.ba
+	khach_choi = preload("res://scripts/ngoi_quan.gd").new()
+	add_child(khach_choi)
+	khach_choi.dung(self)
+
+
+func _cua_quan(d: Array) -> bool:          ## món thuộc quán trà đá (đã làm rời)
+	return d[0] in DO_QUAN and d[1] > -21.6 and d[1] < -16.4 and d[3] > -14.3 and d[3] < -11.6
 
 
 const VD: GDScript = preload("res://scripts/vat_lieu_do.gd")
@@ -374,6 +399,8 @@ func dat_gio(h: float) -> void:
 		(h2 as OmniLight3D).light_energy = 0.22 * ngay
 	kho.dat_toi(toi, gio)
 	cua.dat_gio(gio, toi, absf(gio - _gio_truoc) > 1.6)
+	if quan_tra != null:
+		quan_tra.dat_gio(gio, absf(gio - _gio_truoc) > 1.6)
 	_gio_truoc = gio
 	den_dan.dat(toi, gio)
 

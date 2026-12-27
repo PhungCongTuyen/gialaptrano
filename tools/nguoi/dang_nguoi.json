@@ -1,0 +1,192 @@
+[
+ {
+  "ten": "BaTra",
+  "ghi": "Bà bán trà đá, 62 tuổi: thấp, đậm người, vai xuôi, bụng mềm",
+  "goc": "Aera",
+  "gioi": "nu",
+  "tuoi": 62,
+  "so_do": {
+   "Height": 150,
+   "Fat": 0.75,
+   "Muscularity": -1.3,
+   "Masculine/Feminine": 1.3,
+   "Waist": 86,
+   "Hip": 102,
+   "Across Shoulder": 29,
+   "Bicep": 29
+  },
+  "mat": [
+   [
+    "ma tren",
+    [
+     66,
+     23
+    ],
+    0.2,
+    0.35,
+    -0.1
+   ],
+   [
+    "ma duoi",
+    [
+     55,
+     21
+    ],
+    0.35,
+    0.45,
+    -0.15
+   ],
+   [
+    "goc ham",
+    [
+     2,
+     29,
+     1,
+     28
+    ],
+    0.1,
+    0.2,
+    -0.2
+   ],
+   [
+    "vien ham",
+    [
+     63,
+     43
+    ],
+    0.3,
+    0.2,
+    -0.25
+   ],
+   [
+    "nong cam",
+    [
+     8
+    ],
+    0,
+    0.3,
+    -0.3
+   ],
+   [
+    "khoe mieng",
+    [
+     48,
+     32
+    ],
+    0.05,
+    0.05,
+    0.15
+   ],
+   [
+    "duoi may",
+    [
+     78,
+     25
+    ],
+    0.05,
+    0,
+    -0.15
+   ]
+  ],
+  "toc": "WI_Hair_S_Updo",
+  "may": "WI_Eyebrows_M_Thin",
+  "goc_gia": "Sook-ja",
+  "pha_gia": 0.35,
+  "tron": {
+   "Sook-ja": 0.65,
+   "Bo": 0.35
+  },
+  "da": {
+   "face_texture_index": 47,
+   "body_texture_index": 8,
+   "u": 0.33,
+   "v": 0.27
+  },
+  "nen": {
+   "mouthCornerPull": 0.14,
+   "browRaiseIn": 0.08,
+   "eyeCheekRaise": 0.1,
+   "mouthCornerUp": 0.1
+  },
+  "toc_nhom": [
+   0
+  ],
+  "bui_quay": 58,
+  "toc_lod": 0,
+  "keo_tran": 17,
+  "do": "WI_OA_Casual_F_Outfit"
+ },
+ {
+  "ten": "XeOm",
+  "ghi": "Chú xe ôm, 52 tuổi: gầy gân guốc, da nắng, vai xương",
+  "goc": "Aoi",
+  "gioi": "nam",
+  "tuoi": 52,
+  "so_do": {
+   "Height": 167,
+   "Fat": -1.4,
+   "Muscularity": -0.25,
+   "Waist": 74,
+   "Across Shoulder": 33
+  }
+ },
+ {
+  "ten": "ChuCom",
+  "ghi": "Chủ quán cơm, 47 tuổi: to ngang, bụng bia, cổ ngắn",
+  "goc": "Bo",
+  "gioi": "nam",
+  "tuoi": 47,
+  "so_do": {
+   "Height": 165,
+   "Fat": 1.6,
+   "Muscularity": 0.2,
+   "Waist": 108
+  }
+ },
+ {
+  "ten": "CoGai",
+  "ghi": "Cô nhân viên, 24 tuổi: mảnh, chân dài, lưng thẳng",
+  "goc": "Aera",
+  "gioi": "nu",
+  "tuoi": 24,
+  "so_do": {
+   "Height": 163,
+   "Fat": -1.0,
+   "Muscularity": -0.5,
+   "Waist": 63,
+   "Hip": 87
+  }
+ },
+ {
+  "ten": "GiaoHang",
+  "ghi": "Cậu giao hàng, 23 tuổi: cao, gọn, vai rộng hơn hông",
+  "goc": "Bo",
+  "gioi": "nam",
+  "tuoi": 23,
+  "so_do": {
+   "Height": 177,
+   "Fat": -0.9,
+   "Muscularity": 0.0,
+   "Across Shoulder": 37,
+   "Chest": 94,
+   "Waist": 76,
+   "Hip": 93,
+   "Neck": 36,
+   "Thigh": 52,
+   "Bicep": 28.5
+  }
+ },
+ {
+  "ten": "OngGia",
+  "ghi": "Ông cụ, 76 tuổi: nhỏ, gầy teo cơ, lưng hơi còng",
+  "goc": "Aoi",
+  "gioi": "nam",
+  "tuoi": 76,
+  "so_do": {
+   "Height": 159,
+   "Fat": -0.9,
+   "Muscularity": -1.6,
+   "Waist": 78
+  }
+ }
+]

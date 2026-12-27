@@ -1,6 +1,7 @@
 extends RefCounted
 ## Vật liệu cho đồ dựng tay (tools/blender/do): tên -> [màu, độ nhám, kim loại, lớp bóng, bẩn, bụi mặt trên, vân sần]
 const DO: Dictionary = {
+	"vien_am": [Color(0.05, 0.10, 0.34), 0.22, 0.00, 0.60, 0.10, 0.00, 0.00],
 	"tra": [Color(0.72, 0.47, 0.17), 0.16, 0.00, 0.00, 0.05, 0.00, 0.00],
 	"bat_kem": [Color(0.80, 0.75, 0.62), 0.88, 0.00, 0.00, 0.50, 0.12, 0.70, 0.00, 0.35],
 	"bat_do": [Color(0.60, 0.12, 0.10), 0.88, 0.00, 0.00, 0.45, 0.10, 0.70, 0.00, 0.30],

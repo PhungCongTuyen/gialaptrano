@@ -1,113 +1,140 @@
-# nội thất nhà dân: gốc = giữa đáy, lưng ở -d (sát tường), mặt trước +d.
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from xuong import *
-GO, SON = "go_nt", "son_nt"
-XEM.update({GO: ((.30, .14, .06), .45, 0, .3), SON: ((.75, .72, .65), .4, 0, .2), "vai_nt": ((.20, .28, .34), .95, 0, 0), "vai_goi": ((.75, .60, .30), .95, 0, 0), "da_bep": ((.06, .06, .065), .25, 0, .3), "gach_op": ((.8, .82, .8), .3, 0, .2), "inox": ((.62, .62, .62), .3, 1, 0), "nhua_trang": ((.82, .82, .80), .4, 0, 0), "nhua_den_bong": ((.02, .02, .022), .15, 0, .5), "su_men": ((.85, .86, .86), .15, 0, .4), "su_xanh": ((.12, .22, .45), .2, 0, .4), "dong_tho": ((.55, .36, .10), .35, 1, 0), "do_tho": ((.50, .02, .02), .4, 0, .2), "qua_vang": ((.80, .55, .08), .5, 0, 0), "qua_do": ((.55, .06, .04), .4, 0, .2), "hoa_cuc": ((.85, .65, .05), .8, 0, 0), "la_xanh": ((.06, .22, .05), .7, 0, 0), "giay_ngk": ((.85, .80, .62), .7, 0, 0), "anh_tho": ((.30, .29, .28), .5, 0, .3), "sach_1": ((.45, .08, .07), .7, 0, 0), "sach_2": ((.08, .20, .38), .7, 0, 0), "sach_3": ((.70, .55, .20), .7, 0, 0), "nuoc_tra": ((.35, .20, .06), .1, 0, .3), "ga_nt": ((.62, .52, .50), .95, 0, 0), "guong_soi": ((.75, .78, .78), .03, 1, 0)})
-def h_(m, d0, d1, n0, n1, c0, c1, r=0., s=1): hop(m, ((d0 + d1) / 2, (n0 + n1) / 2, (c0 + c1) / 2), (d1 - d0, n1 - n0, c1 - c0), r, s)
-def tay(n, c, d, L=.12, doc=True): ong("tay_nam", [(d, n, c - L / 2), (d + .025, n, c - L / 2 + .008), (d + .025, n, c + L / 2 - .008), (d, n, c + L / 2)] if doc else [(d, n - L / 2, c), (d + .025, n - L / 2 + .008, c), (d + .025, n + L / 2 - .008, c), (d, n + L / 2, c)], .005, 6, 2)
-def canh_tu(m, n0, n1, c0, c1, d, guong=False):
-    g = .003; h_(m, d, d + .020, n0 + g, n1 - g, c0 + g, c1 - g, .002)
-    if guong: h_("guong_soi", d + .020, d + .022, n0 + .05, n1 - .05, c0 + .06, c1 - .06)
-    else: [h_(m, d + .020, d + .027, a, b, p, q, .002) for a, b, p, q in ((n0 + .05, n1 - .05, c0 + .05, c0 + .085), (n0 + .05, n1 - .05, c1 - .085, c1 - .05), (n0 + .05, n0 + .085, c0 + .085, c1 - .085), (n1 - .085, n1 - .05, c0 + .085, c1 - .085))]
-def tu_ao():
-    W, D, H = 1.20, .56, 2.10; h_(GO, -D / 2, D / 2 - .022, -W / 2, W / 2, .07, H - .05); h_(GO, -D / 2 + .02, D / 2 - .05, -W / 2 + .03, W / 2 - .03, 0, .07); h_(GO, -D / 2, D / 2 + .02, -W / 2 - .02, W / 2 + .02, H - .05, H, .008, 2); w = W / 3
-    for i in range(3): canh_tu(GO, -W / 2 + w * i, -W / 2 + w * (i + 1), .36 if i == 1 else .09, H - .07, D / 2 - .022, i == 1); tay(-W / 2 + w * i + (w - .035 if i == 0 else .035), 1.05, D / 2 + .002)
-    canh_tu(GO, -W / 2 + w, -W / 2 + 2 * w, .09, .35, D / 2 - .022); tay(0, .22, D / 2 + .002, .12, False); hop("bia_carton", (-.05, -.30, H + .13), (.38, .45, .26), .004); hop("vai_goi", (.0, .28, H + .10), (.40, .48, .20), .05, 3)
-def ke_tv():
-    W, D = 1.50, .40; h_(GO, -D / 2, D / 2 - .02, -W / 2, W / 2, .10, .45); h_(GO, -D / 2, D / 2 + .01, -W / 2 - .01, W / 2 + .01, .45, .475, .006, 2); [h_("nhua_den_bong", a - .02, a + .02, b - .02, b + .02, 0, .10) for a in (-.14, .13) for b in (-.68, .68)]
-    for i in (0, 2): canh_tu(GO, -W / 2 + .5 * i, -W / 2 + .5 * (i + 1), .11, .44, D / 2 - .02); tay(-W / 2 + .5 * i + .25, .40, D / 2 + .004, .10, False)
-    h_("nhua_den_bong", D / 2 - .022, D / 2 - .018, -.24, .24, .12, .43); h_("nhua_den_bong", -.10, .12, -.16, .16, .285, .33, .004)       # đầu thu
-    h_("nhua_den_bong", -.03, .005, -.52, .52, .55, 1.15, .006, 2); h_("man_hinh", .005, .007, -.505, .505, .568, 1.138); h_("nhua_den_bong", -.10, .10, -.20, .20, .475, .487, .004); h_("nhua_den_bong", -.03, -.005, -.05, .05, .48, .58)
-    tron("su_xanh", [(0, 0), (.035, 0), (.055, .05), (.048, .12), (.022, .17), (.030, .20)], (0, .64, .475), n=20); [ong("la_xanh", [(0, .64, .66), (.02 * math.cos(a), .64 + .02 * math.sin(a), .78), (.09 * math.cos(a), .64 + .08 * math.sin(a), .90)], .003, 5, 3) or tron("hoa_cuc", [(0, .012), (.022, .008), (.026, 0), (0, -.01)], (.09 * math.cos(a), .64 + .08 * math.sin(a), .90), n=10) for a in (.3, 1.6, 2.8, 4.2, 5.4)]
-    h_(GO, -.02, 0, -.70, -.56, .48, .66, .003); h_("anh_tho", 0, .002, -.685, -.575, .495, .645)
-def tu_bep():
-    W, D = 2.10, .60; h_(SON, -D / 2, D / 2 - .022, -W / 2, W / 2, .10, .78); h_("da_bep", -D / 2, D / 2 - .06, -W / 2, W / 2, 0, .10); h_("da_bep", -D / 2, D / 2 + .015, -W / 2, W / 2, .78, .82, .006, 2); h_("gach_op", -D / 2, -D / 2 + .012, -W / 2, W / 2, .82, 1.48)
-    [h_("da_bep", -D / 2 + .012, -D / 2 + .0128, -W / 2, W / 2, c - .0015, c + .0015) for c in (.93, 1.04, 1.15, 1.26, 1.37)]; [h_("da_bep", -D / 2 + .012, -D / 2 + .0128, n - .0015, n + .0015, .82, 1.48) for n in [-W / 2 + .30 * i for i in range(1, 7)]]
-    for i in range(4): w = W / 4; canh_tu(SON, -W / 2 + w * i, -W / 2 + w * (i + 1), .11, .77, D / 2 - .022); tay(-W / 2 + w * i + (w - .05 if i % 2 == 0 else .05), .62, D / 2 + .004)
-    # tủ trên, máy hút mùi
-    for a, b in ((-W / 2, -.10), (.60, W / 2)):
-        h_(SON, -D / 2, -D / 2 + .30, a, b, 1.48, 2.12); k = max(1, round((b - a) / .48)); w = (b - a) / k
-        for i in range(k): canh_tu(SON, a + w * i, a + w * (i + 1), 1.49, 2.11, -D / 2 + .30); tay(a + w * i + (w - .05 if i % 2 == 0 else .05), 1.62, -D / 2 + .325)
-    h_("inox", -D / 2, -D / 2 + .44, -.10, .60, 1.50, 1.56, .004); luoi("inox", [[V((-D / 2, -.08, 1.56)), V((.10, -.08, 1.56)), V((.10, .58, 1.56)), V((-D / 2, .58, 1.56))], [V((-D / 2, .12, 1.76)), V((-.08, .12, 1.76)), V((-.08, .38, 1.76)), V((-D / 2, .38, 1.76))]], True); h_("inox", -D / 2, -.10, .14, .36, 1.76, 2.12)
-    # bếp ga đôi
-    h_("nhua_den_bong", -.20, .22, -.08, .58, .82, .885, .008, 2)
-    for n in (.09, .41): tron("inox", [(0, .888), (.045, .888), (.05, .900), (.03, .905), (0, .903)], (.0, n, 0), n=20); [h_("cao_su", -.004 + .0, .004, n - .10, n + .10, .905, .915) if k == 0 else h_("cao_su", -.10, .10, n - .004, n + .004, .905, .915) for k in (0, 1)]; tron("nhua_trang", [(0, .02), (.018, .018), (.020, 0)], (.222, n, .85), "d", 14)
-    tron("inox", [(0, .918), (.105, .918), (.112, .93), (.112, 1.04), (.116, 1.045)], (.0, .41, 0), n=28); tron("inox", [(.116, 1.045), (.09, 1.065), (.012, 1.075), (.012, 1.095), (0, 1.097)], (0, .41, 0), n=28); [ong("cao_su", [(0, .41 + s * .11, 1.015), (0, .41 + s * .145, 1.025), (0, .41 + s * .11, 1.035)], .006, 6, 3) for s in (1, -1)]
-    # chậu rửa, vòi, giá úp bát, thớt, chai lọ
-    luoi("inox", [[V((.20, -.86, .822)), V((.20, -.40, .822)), V((-.20, -.40, .822)), V((-.20, -.86, .822))], [V((.18, -.84, .824)), V((.18, -.42, .824)), V((-.18, -.42, .824)), V((-.18, -.84, .824))], [V((.17, -.83, .8245)), V((.17, -.43, .8245)), V((-.17, -.43, .8245)), V((-.17, -.83, .8245))]], True); h_("nhua_den_bong", -.17, .17, -.83, -.43, .8205, .8225); ong("inox", [(-.23, -.63, .82), (-.23, -.63, 1.06), (-.16, -.63, 1.13), (-.06, -.63, 1.08), (-.06, -.63, 1.03)], .010, 10, 5)
-    for i in range(6): tron("su_men", [(0, 0), (.03, 0), (.055, .03), (.062, .05), (.058, .05), (.03, .008), (0, .006)], (-.16 + .018 * i, -.26, .86 + .012 * i), (.35, 0, .94), 18)
-    h_("inox", -.22, .06, -.36, -.16, .822, .830); h_(GO, -.27, -.25, -1.0, -.86, .84, 1.10, .006, 2); q = random.Random(4)
-    for i, m in enumerate(("nuoc_tra", "qua_do", "su_men", "nhua_trang", "sach_3")): tron(m, [(0, 0), (.026, 0), (.028, .02), (.028, .12), (.012, .155), (.012, .185), (0, .186)], (-.20, .68 + i * .075, .82), n=14)
-    hop("nhua_trang", (-.08, .88, .95), (.26, .27, .25), .05, 4); tron("nhua_trang", [(0, 0), (.05, 0), (.045, .02), (0, .025)], (-.08, .88, 1.075), n=16)       # nồi cơm điện
-def ghe_an(x, y, g):
-    with dat(dich(x, y, 0) @ quay(g)): h_(GO, -.20, .20, -.20, .20, .43, .455, .008, 2); [h_(GO, a - .018, a + .018, b - .018, b + .018, 0, .43 if a > 0 else .92, .004) for a in (-.18, .18) for b in (-.18, .18)]; [h_(GO, -.19, -.172, -.165, .165, c, c + .055, .004) for c in (.58, .70, .84)]; [h_(GO, -.17, .17, b - .010, b + .010, .20, .225) for b in (-.18, .18)]
-def ban_an():
-    h_(GO, -.35, .35, -.55, .55, .715, .75, .010, 2); [h_(GO, a - .025, a + .025, b - .025, b + .025, 0, .715, .005) for a in (-.29, .29) for b in (-.49, .49)]; [h_(GO, a - .009, a + .009, -.47, .47, .64, .715) for a in (-.29, .29)]; [h_(GO, -.27, .27, b - .009, b + .009, .64, .715) for b in (-.49, .49)]
-    [ghe_an(s * .42, y, 180 if s > 0 else 0) for s in (1, -1) for y in (-.26, .26)]
-    G = []       # lồng bàn nhựa
-    for i in range(7): t = i / 6 * pi / 2; G.append([V((.24 * math.cos(t) * math.cos(a), .10 + .24 * math.cos(t) * math.sin(a), .755 + .17 * math.sin(t))) for a in [2 * pi * j / 24 for j in range(24)]])
-    luoi("vai_goi", G, True); tron("inox", [(0, 0), (.05, 0), (.052, .20), (.040, .235), (.030, .26), (0, .265)], (.10, -.30, .75), n=20); ong("nhua_den_bong", [(.10, -.35, .93), (.10, -.39, .91), (.10, -.39, .81), (.10, -.35, .79)], .007, 8, 4); [tron("su_men", [(0, 0), (.022, 0), (.030, .06), (.028, .06), (.020, .006), (0, .006)], (-.08 + k * .075, -.38, .75), n=16) for k in range(3)]
-def ban_tho():
-    W, D = 1.27, .48; h_(GO, -D / 2, D / 2 - .02, -W / 2 + .03, W / 2 - .03, .10, .98); h_(GO, -D / 2, D / 2 + .03, -W / 2, W / 2, .98, 1.03, .010, 2); h_(GO, -D / 2, D / 2 + .01, -W / 2 + .01, W / 2 - .01, .06, .10, .004); [h_(GO, a - .035, a + .035, b - .035, b + .035, 0, .06, .01, 2) for a in (-.18, .18) for b in (-.56, .56)]
-    for i in range(3): w = (W - .06) / 3; a = -W / 2 + .03 + w * i; canh_tu(GO, a, a + w, .12, .66, D / 2 - .02); canh_tu(GO, a, a + w, .68, .96, D / 2 - .02); tay(a + w / 2, .82, D / 2 + .004, .08, False)
-    h_(GO, -D / 2, -D / 2 + .20, -.52, .52, 1.03, 1.17, .006, 2); z = 1.17; [h_(GO, -.17, -.15, n - .11, n + .11, z, z + .32, .005) or h_("anh_tho", -.15, -.148, n - .085, n + .085, z + .03, z + .29) for n in (-.17, .17)]
-    tron("su_xanh", [(0, 0), (.045, 0), (.075, .035), (.082, .09), (.074, .115), (.066, .115), (.066, .10), (0, .10)], (.05, 0, 1.03), n=28); q = random.Random(2); [ong("do_tho", [(.05 + q.uniform(-.03, .03), q.uniform(-.03, .03), 1.13), (.05 + q.uniform(-.045, .045), q.uniform(-.045, .045), 1.13 + q.uniform(.12, .26))], .0016, 5, 1) for _ in range(9)]
-    for s in (1, -1):
-        tron("su_xanh", [(0, 0), (.04, 0), (.06, .06), (.05, .15), (.024, .20), (.036, .235)], (-.02, s * .46, 1.03), n=22); [ong("la_xanh", [(-.02, s * .46, 1.24), (-.02 + .03 * math.cos(a), s * .46 + .03 * math.sin(a), 1.36), (-.02 + .09 * math.cos(a), s * .46 + .09 * math.sin(a), 1.46)], .0025, 5, 3) or tron("hoa_cuc", [(0, .016), (.026, .010), (.030, 0), (0, -.012)], (-.02 + .09 * math.cos(a), s * .46 + .09 * math.sin(a), 1.46), n=10) for a in [k * 1.05 + s for k in range(6)]]
-        tron("dong_tho", [(0, 0), (.035, 0), (.030, .015), (.010, .03), (.014, .10), (.008, .17), (.026, .19), (.026, .20), (0, .20)], (.10, s * .26, 1.03), n=18); tron("den_do", [(0, .02), (.012, .02), (.014, .05), (.006, .08), (0, .085)], (.10, s * .26, 1.21), n=12)
-    tron("su_men", [(0, 0), (.05, 0), (.06, .03), (.13, .05), (.13, .056), (.05, .038), (0, .036)], (.13, .0, 1.03) if False else (.12, -.02, 1.03), n=24) if False else None
-    tron("su_men", [(0, 0), (.05, 0), (.06, .025), (.11, .04), (.11, .046), (.05, .032), (0, .030)], (.14, .12, 1.03), n=24); [tron("qua_do" if k % 2 else "qua_vang", [(0, -.036), (.028, -.024), (.038, 0), (.028, .026), (0, .032)], (.14 + .045 * math.cos(k * 2.1), .12 + .045 * math.sin(k * 2.1), 1.105 if k < 3 else 1.16), n=14) for k in range(4)]
-def ban_hoc():
-    h_(GO, -.27, .28, -.55, .55, .72, .745, .006, 2); [h_(GO, -.26, .24, b, b + .02, 0, .72) for b in (-.54, .52)]; h_(GO, -.26, -.245, -.52, .52, .30, .72); h_(GO, -.24, .22, .16, .52, .30, .72); [canh_tu(GO, .165, .515, c, c + .205, .22) or tay(.34, c + .12, .245, .09, False) for c in (.31, .515)]
-    h_(GO, -.27, -.05, -.55, .55, 1.12, 1.14); h_(GO, -.27, -.05, -.55, .55, 1.42, 1.44); [h_(GO, -.27, -.05, b, b + .018, .745, 1.44) for b in (-.55, .532)]; q = random.Random(6)
-    for c in (1.14, .745):
-        n = -.52
-        while n < (.45 if c > 1 else -.15): w = q.uniform(.018, .045); H = q.uniform(.18, .26); h_("sach_%d" % q.randint(1, 3), -.24, -.24 + q.uniform(.13, .17), n, n + w - .002, c, c + H); n += w
-    h_("nhom", -.02, .22, -.16, .18, .745, .760, .004); hop("nhom", (-.075, .01, .865), (.010, .34, .22), .003, 1, quay(-14, "n")); hop("man_hinh", (-.068, .01, .867), (.002, .32, .195), 0, 1, quay(-14, "n"))
-    tron("vai_goi", [(0, 0), (.06, 0), (.062, .012), (0, .018)], (-.02, .42, .745), n=20); ong("nhom", [(-.02, .42, .76), (-.06, .42, .95), (-.02, .42, 1.08), (.05, .40, 1.06)], .006, 8, 4); tron("vai_goi", [(.014, .05), (.05, -.02), (.054, -.03)], (.06, .39, 1.05), n=18)
-    ghe_an(.52, -.02, 180)
-def giuong_doi():
-    W, D = 1.60, 2.05; h_(GO, -D / 2, D / 2, -W / 2, W / 2, .12, .30, .010, 2); [h_(GO, a - .04, a + .04, b - .04, b + .04, 0, .12) for a in (-.95, .95) for b in (-.72, .72)]; h_(GO, -D / 2 - .0, -D / 2 + .05, -W / 2, W / 2, .30, 1.0, .015, 3); [h_(GO, -D / 2 + .05, -D / 2 + .06, a, a + .46, .52, .92, .006, 2) for a in (-.74, -.23, .28)]; h_(GO, D / 2 - .04, D / 2, -W / 2, W / 2, .30, .42, .012, 2)
-    hop("ga_nt", (.01, 0, .40), (1.94, 1.52, .20), .05, 4); [hop("vai_goi" if s < 0 else "ga_nt", (-.76, s * .37, .565), (.40, .62, .14), .065, 5, quay(-6, "n") @ quay(s * 4)) for s in (1, -1)]
-    q = random.Random(5); G = []       # chăn vắt nửa giường
-    for i in range(15):
-        x = .10 + .86 * i / 14; r = []
-        for j in range(25): y = -.84 + 1.68 * j / 24; mep = max(0, abs(y) - .74); z = .556 + .012 * math.sin(y * 9 + i * .5) + .009 * math.sin(x * 14 + y * 5) - max(0, mep - .02) * 2.6 - max(0, x - .93) * 3; r.append(V((x + .02 * math.sin(y * 6), y - (mep * .72 if y > 0 else -mep * .72), z)))
-        G.append(r)
-    vo("vai_nt", G, .022)
-def may_giat():
-    hop("nhua_trang", (0, 0, .47), (.56, .55, .90), .03, 3); hop("nhua_trang", (-.18, 0, .955), (.18, .54, .09), .02, 3, quay(12, "n")); h_("nhua_den_bong", -.08, .24, -.22, .22, .919, .926, .004); [tron("vien_kim", [(0, .012), (.012, .010), (.014, 0)], (-.09, n, .965), (.25, 0, 1), 12) for n in (-.16, 0, .16)]; [h_("cao_su", a - .03, a + .03, b - .03, b + .03, 0, .02) for a in (-.22, .22) for b in (-.22, .22)]; ong("cao_su", [(-.28, .18, .80), (-.33, .18, .80), (-.33, .18, .1), (-.33, .30, .03)], .014, 8, 3)
-def ke_giay():
-    [h_(GO, -.14, .14, -.40, .40, c, c + .018) for c in (.06, .27, .48)]; [h_(GO, -.14, .14, b, b + .018, 0, .50) for b in (-.40, .382)]; q = random.Random(3)
-    for c in (.078, .288, .498):
-        for i in range(4):
-            y = -.30 + i * .195; m = q.choice(["nhua_den_bong", "sach_2", "nhua_trang", "sach_1", "cao_su"])
-            for s in (-.042, .042):
-                G = []
-                for (x, w, z, h) in ((-.115, .025, .0, .055), (-.10, .034, 0, .085), (-.04, .034, 0, .075), (.03, .038, 0, .055), (.09, .037, 0, .040), (.118, .020, 0, .022)): G.append([V((x, y + s + w * math.cos(a), c + max(0, h * math.sin(a)))) for a in [2 * pi * k / 12 for k in range(12)]])
-                luoi(m, G, True, nap=True)
-def sofa_ni():
-    W, D = 1.85, .82; h_("vai_nt", -D / 2, D / 2 - .02, -W / 2, W / 2, .08, .26, .03, 3); [hop("vai_nt", (.06, s * .42, .35), (.66, .82, .18), .055, 4) for s in (1, -1)]; [hop("vai_nt", (-.27, s * .42, .60), (.20, .80, .42), .07, 4, quay(-10, "n")) for s in (1, -1)]; [hop("vai_nt", (0, s * (W / 2 - .06), .36), (D - .02, .16, .52), .05, 4) for s in (1, -1)]; h_("vai_nt", -D / 2, -D / 2 + .12, -W / 2, W / 2, .08, .74, .04, 3); [h_(GO, a - .025, a + .025, b - .025, b + .025, 0, .08) for a in (-.35, .35) for b in (-.85, .85)]; [hop("vai_goi", (-.10, y, .56), (.13, .38, .36), .06, 4, quay(g) @ quay(-16, "n")) for y, g in ((-.62, -10), (.60, 14))]
-def ban_nuoc():
-    h_(GO, -.25, .25, -.50, .50, .39, .42, .008, 2); h_(GO, -.20, .20, -.44, .44, .14, .16); [h_(GO, a - .022, a + .022, b - .022, b + .022, 0, .39, .004) for a in (-.21, .21) for b in (-.46, .46)]; h_(GO, -.16, .16, -.24, .20, .42, .435, .006, 2)
-    tron("su_xanh", [(0, 0), (.035, 0), (.055, .03), (.052, .065), (.028, .085), (.010, .092), (.010, .105), (0, .107)], (-.03, -.12, .435), n=24); ong("su_xanh", [(-.03, -.07, .48), (-.03, -.035, .50), (-.03, -.015, .53)], .007, 8, 3); ong("su_xanh", [(-.03, -.165, .50), (-.03, -.20, .49), (-.03, -.19, .455), (-.03, -.165, .455)], .005, 8, 4); [tron("su_men", [(0, 0), (.016, 0), (.026, .035), (.024, .035), (.015, .004), (0, .004)], (x, y, .435), n=16) for x, y in ((.07, -.15), (.09, -.07), (.08, .02), (-.08, .06), (0, .08), (-.09, .14))]; [h_("sach_%d" % (k + 1), -.12 + k * .01, .10, .28, .44, .42 + k * .012, .432 + k * .012) for k in range(3)]
-def giay_khen():
-    """mảng tường: giấy khen, ảnh gia đình, lịch"""
-    for n, c, w, h, m in ((-.42, .28, .42, .30, "giay_ngk"), (.05, .28, .42, .30, "giay_ngk"), (-.42, -.08, .42, .30, "giay_ngk"), (.02, -.10, .32, .24, "anh_tho")): h_(GO, 0, .015, n - w / 2, n + w / 2, c - h / 2, c + h / 2, .003); h_(m, .015, .0165, n - w / 2 + .02, n + w / 2 - .02, c - h / 2 + .02, c + h / 2 - .02); m == "giay_ngk" and (h_("do_tho", .0165, .0172, n - .10, n + .10, c + .055, c + .08), [h_("cao_su", .0165, .0170, n - .12, n + .12, c - e, c - e + .005) for e in (.0, .025, .05)], h_("do_tho", .0165, .0172, n + .07, n + .11, c - .10, c - .065))
-    h_("giay_trang", 0, .012, .36, .64, -.18, .40); h_("sach_1", .012, .013, .36, .64, .22, .40); [h_("cao_su", .012, .0126, .385 + i * .034, .405 + i * .034, -.14 + j * .06, -.12 + j * .06) for i in range(7) for j in range(5)]
-def den_tran():
-    """đèn ốp trần tròn, gốc sát trần"""
-    tron("nhua_trang", [(0, 0), (.17, 0), (.175, -.012), (.17, -.03)], n=32); tron("den_nha", [(.168, -.022), (.160, -.052), (.11, -.075), (0, -.082)], n=32)
-def den_tuyp(): h_("nhua_trang", -.03, .03, -.62, .62, -.035, 0, .004); ong("den_nha", [(0, -.59, -.058), (0, .59, -.058)], .014, 10, 1); [h_("nhua_trang", -.02, .02, s * .60 - .012, s * .60 + .012, -.078, -.03) for s in (1, -1)]
-BANG = {f.__name__: f for f in (tu_ao, ke_tv, tu_bep, ban_an, ban_tho, ban_hoc, giuong_doi, may_giat, ke_giay, sofa_ni, ban_nuoc, giay_khen, den_tran, den_tuyp)}
+# đồ quán trà đá, từng món RỜI để bà bán nước cầm, bưng, rót, rửa, thu dọn (quan_tra.gd). Gốc = đáy, giữa món (ô: chân cán).
+import sys, os; sys.path.insert(0, os.path.dirname(__file__))
+from do_3 import *
+from do_3 import _vo_ghe
+from do_2 import coc, dia
+q = random.Random(8)
+def qt_ban():
+    W, D, z = 1.05, .60, .46; m = "go"; [hop(m, (-D / 2 + .049 + i * .100, 0, z - .011), (.096, W, .022), .005, 3) for i in range(6)]; [hop(m, (a * (D / 2 - .05), b * (W / 2 - .06), z / 2 - .012), (.040, .040, z - .022), .005) for a in (1, -1) for b in (1, -1)]; [hop(m, (a * (D / 2 - .05), 0, z - .045), (.022, W - .16, .040), .004) for a in (1, -1)]; [hop(m, (0, b * (W / 2 - .06), z - .045), (D - .14, .022, .040), .004) for b in (1, -1)]
+def qt_hang():
+    """khay nhôm: lọ kẹo, lạc, hướng dương + thuốc lá, bật lửa, đĩa bánh"""
+    P = bo([(-.13, -.31), (.13, -.31), (.13, .31), (-.13, .31)], .03); dun("nhom", P, 0, .003, .001, "dn"); ong("nhom", [(a, b, .012) for a, b in P + [P[0]]], .005, 8, 1, kin=True); z = .003
+    for k, mk in enumerate(("keo_lac", "keo_xanh", "huong_duong", "keo_hong")):
+        c = V((-.062, -.226 + k * .150, z)); r = .062; h = .170; tron("kinh_xe", [(0, .003), (r * .9, 0), (r, .010), (r, h * .78), (r * .80, h * .90), (r * .78, h), (r * .74, h), (r * .75, h * .90), (r * .95, h * .77), (r * .95, .012), (0, .008)], c, "c", 32); tron("nhua_ghe", [(r * .84, h - .012), (r * .86, h - .010), (r * .86, h + .014), (r * .80, h + .020), (.016, h + .021), (.014, h + .034), (0, h + .035)], c, "c", 32); lv = h * q.uniform(.5, .72)
+        for _ in range(110 if k != 2 else 190):
+            a = q.uniform(0, 6.28); b = r * .86 * math.sqrt(q.random()); p = c + V((b * math.cos(a), b * math.sin(a), q.uniform(.012, lv))); X = quay(q.uniform(0, 360)) @ quay(q.uniform(0, 180), "d")
+            if b > r * .55 or p.z - z > lv * .8: hop(mk, p, (.026, .013, .009) if k != 2 else (.013, .006, .004), .003, 1, X) if k in (0, 2) else (tron(mk, [(0, -.007), (.007, -.004), (.008, 0), (.007, .004), (0, .007)], p, X.to_3x3() @ V((0, 0, 1)), 8), ong("nhua_trong", [p - X.to_3x3() @ V((.012, 0, 0)), p + X.to_3x3() @ V((.012, 0, 0))], .0022, 4, 1))
+    [hop_nhan(39, (.072, -.262 + (k % 4) * .058, z + .012 + (k // 4) * .0225), (.088, .056, .022)) for k in range(8)]; [hop("nhua_ghe" if k % 2 else "nhua_nap", (.072, -.022 + k * .028, z + .006), (.075, .022, .011), .004) for k in range(2)]
+    dia((.055, .180, z), .070); [goi(36, (.055 + q.uniform(-.015, .015), .180 + q.uniform(-.015, .015), z + .014 + k * .011), .05, .072, .012, quay(q.uniform(0, 360)) @ quay(90, "n") @ dich(0, 0, -.036), 5) for k in range(4)]
+def qt_gio():
+    """giỏ mây ủ ấm, hai quai bên, cổ lót vải đỏ; lòng rỗng"""
+    r = .110; H_ = .165; R_ = lambda t: r + .012 * math.sin(pi * t)
+    [ong("may", [V(((R_(t) + .003 * math.sin(a * 14 + k * pi)) * math.cos(a), (R_(t) + .003 * math.sin(a * 14 + k * pi)) * math.sin(a), .006 + t * H_)) for a in [2 * pi * i / 84 for i in range(85)]], .0046, 6, 1, kin=True) for k, t in enumerate([i / 19 for i in range(20)])]; [ong("may", [V(((R_(t) + .002) * math.cos(a), (R_(t) + .002) * math.sin(a), t * (H_ + .008))) for t in (0, .33, .66, 1)], .0036, 6, 3) for a in [2 * pi * i / 28 for i in range(28)]]
+    tru("may", (0, 0, 0), r - .002, .010); tron("vai_do", [(r + .008, .155), (r + .011, .172), (r + .002, .184), (r - .014, .180), (r - .020, .150), (r - .020, .030), (0, .020)], n=44)
+    for s in (1, -1): ong("may", [(-.035, s * (r + .006), .125), (-.030, s * (r + .030), .160), (0, s * (r + .038), .172), (.030, s * (r + .030), .160), (.035, s * (r + .006), .125)], .0060, 9, 8)
+def qt_am():
+    """ấm tích sứ trắng: vòi quay về trước (d), quai dây đồng vòng trên nắp"""
+    B = [(0, .003), (.052, 0), (.055, .004), (.066, .020), (.080, .060), (.083, .095), (.076, .130), (.058, .152), (.044, .160), (.044, .166), (.050, .168), (.049, .173), (.030, .184), (.012, .188), (.009, .194), (.013, .203), (.009, .211), (0, .212)]; tron("su", B, n=52); [tron("vien_am", [(a, b), (a + .0008, b + .001), (a, b + .002)], n=52) for a, b in ((.0592, .1505), (.0505, .1690))]
+    ong("su", [(.066, 0, .085), (.094, 0, .098), (.112, 0, .128), (.122, 0, .158), (.134, 0, .170)], [.019, .015, .011, .0085, .0075], 18, 7); ong("vien_am", [(.1335, 0, .1692), (.1352, 0, .1712)], .0079, 16, 1)
+    for s in (1, -1): ong("su", [(s * .060, 0, .148), (s * .070, 0, .160), (s * .066, 0, .170), (s * .056, 0, .163)], .0045, 8, 5)
+    ong("dong_tho", [(.066, 0, .158), (.072, 0, .195), (.066, 0, .250), (.046, 0, .284), (0, 0, .290), (-.046, 0, .284), (-.066, 0, .250), (-.072, 0, .195), (-.066, 0, .158)], .0032, 10, 8); ong("may", [(.046, 0, .284), (0, 0, .290), (-.046, 0, .284)], .0085, 12, 8)
+def qt_khay():
+    hop("inox", (0, 0, .002), (.24, .36, .004), .001); P = bo([(-.12, -.18), (.12, -.18), (.12, .18), (-.12, .18)], .02); ong("inox", [(a, b, .012) for a, b in P + [P[0]]], .004, 8, 1, kin=True)
+def qt_coc(): coc((0, 0, 0))
+def qt_da():
+    for i, (a, b, c) in enumerate(((.009, .008, .010), (-.010, .007, .012), (.002, -.011, .009), (.004, .004, .027), (-.007, -.004, .030))): hop("da_lanh", (a, b, c), (.017, .016, .017), .003, 2, quay(i * 37) @ quay(i * 53, "d"))
+def _chai(i): 
+    h = .225; r = .031; tron("nhua_trong", [(0, .002), (r * .8, 0), (r, .008), (r, h * .16), (r * .96, h * .18), (r * .96, h * .54), (r, h * .56), (r * .92, h * .64), (r * .55, h * .88), (r * .40, h * .92), (r * .40, h * .985), (r * .33, h * .985)], n=26); nhan_tru(i, (0, 0, h * .18), r * .975, h * .36, 26); tron("nhua_trong", [(r * .40, h * .905), (r * .52, h * .910), (r * .40, h * .915)], n=20)
+def qt_chai_1(): _chai(31)
+def qt_chai_2(): _chai(27)
+def qt_chai_3(): _chai(30)
+def qt_nap():
+    r = .031; tron("nhua_nap", [(r * .30, .001), (r * .44, 0), (r * .46, .002), (r * .46, .015), (r * .40, .018), (0, .018)], n=24); [hop("nhua_nap", (r * .465 * math.cos(g), r * .465 * math.sin(g), .008), (.0012, .0012, .012), 0, 1, quay(math.degrees(g))) for g in [2 * pi * i / 24 for i in range(24)]]
+def qt_ket():
+    """két nhựa 3 x 4 ngăn"""
+    W, D, H_ = .345, .265, .110; m = "nhua_ban"
+    for s in (1, -1): dun(m, bo([(-W / 2, 0), (W / 2, 0), (W / 2, H_), (-W / 2, H_)], .012), s * (D / 2) - .003, s * (D / 2) + .003, .0015, "nc"); dun(m, bo([(-D / 2, 0), (D / 2, 0), (D / 2, H_), (-D / 2, H_)], .012), s * (W / 2) - .003, s * (W / 2) + .003, .0015, "dc")
+    hop(m, (0, 0, .004), (D, W, .006), .002); [hop(m, (0, -W / 2 + W * i / 4, .040), (D - .004, .003, .066), 0) for i in (1, 2, 3)]; [hop(m, (-D / 2 + D * i / 3, 0, .040), (.003, W - .004, .066), 0) for i in (1, 2)]; P = [(-D / 2, -W / 2), (D / 2, -W / 2), (D / 2, W / 2), (-D / 2, W / 2)]; ong(m, [(a, b, H_) for a, b in bo(P, .014) + [bo(P, .014)[0]]], .0062, 8, 1, kin=True)
+def qt_xo():
+    tron("ro_nhua", [(0, .004), (.095, 0), (.108, .008), (.124, .150), (.134, .158), (.134, .164), (.121, .164), (.103, .012), (0, .009)], n=48)
+def qt_thau():
+    tron("nhom", [(0, .003), (.130, 0), (.140, .006), (.186, .105), (.200, .110), (.204, .114), (.200, .118), (.182, .113), (.134, .012), (0, .008)], n=64); [tron("nhom", [(.1505, .034 + k * .03), (.1525 + k * .013, .036 + k * .03), (.1520 + k * .013, .038 + k * .03)], n=64) for k in range(2)]
+def qt_xo_da():
+    """thùng đá nhựa, miệng loe, đá viên đầy"""
+    tron("nhua_ghe", [(0, .004), (.105, 0), (.114, .008), (.135, .210), (.146, .216), (.146, .224), (.130, .224), (.108, .014), (0, .010)], n=52); [ong("nhua_ghe", [(-.03, s * .139, .195), (-.028, s * .160, .190), (.028, s * .160, .190), (.03, s * .139, .195)], .006, 8, 6) for s in (1, -1)]
+    for i in range(170):
+        a = q.uniform(0, 6.28); b = .118 * math.sqrt(q.random()); z = .165 + .030 * (1 - (b / .118) ** 2) + q.uniform(-.012, .006); hop("da_lanh", (b * math.cos(a), b * math.sin(a), z), (.021, .020, .021), .003, 2, quay(q.uniform(0, 360)) @ quay(q.uniform(0, 90), "d"))
+def qt_muoi():
+    """muôi xúc đá: gốc = giữa cán, lòng muôi về trước"""
+    ong("inox", [(-.075, 0, 0), (0, 0, .002), (.055, 0, 0), (.080, 0, -.010)], [.0065, .0060, .0052, .0050], 10, 6); G = []
+    for i in range(9):
+        t = i / 8; w = .031 * math.sin(pi * (.16 + .62 * t)) ** .6; G.append([V((.078 + .072 * t, w * math.cos(g), -.012 - .020 * math.sin(pi * min(1, .15 + t * .75)) * math.sin(g) + .004 * t)) for g in [pi * j / 14 for j in range(15)]])
+    vo("inox", G, .0012)
+def _khan(k):
+    """0 trải trên bàn, 1 gấp lót dưới bàn tay để lau, 2 vo trong nắm tay (trục nắm = ngang n, đuôi khăn rủ về -n)"""
+    G = []
+    for i in range(25):
+        u = -1 + i / 12; h = []
+        for j in range(33):
+            v = -1 + j / 16
+            if k == 0: h.append(V((u * .085 + .004 * nh((u, v, 1), 2), v * .068 + .004 * nh((u, v, 5), 2), .0035 + .0035 * (1 + nh((u * 1.4, v * 1.4, 0), 1.7)) * .7)))
+            elif k == 1: e = max(abs(u) ** 3, abs(v) ** 3); h.append(V((u * .074 + .004 * nh((u, v, 1), 2.4), v * .060 + .005 * nh((v, u, 5), 2.4), .0025 + .0095 * (1 - e) + .0022 * nh((u * 2, v * 2, 3), 2) * (.3 + e))))
+            else:
+                x = v * (.150 if v < 0 else .058); g = pi * u * 1.12; e = max(0, abs(x) - .040) / (.110 if v < 0 else .018); loe = min(1, e) ** .8; r = .0150 + (.017 if v < 0 else .010) * loe + (.0006 * u); r *= 1 + (.05 + .30 * loe) * math.cos(4 * g + 1.3 + x * 14) + .10 * loe * nh((g, x * 20, 2), 1.5); h.append(V((r * math.sin(g) * 1.05, x + .006 * loe * nh((g * .8, 1, x * 9), 1.3), r * math.cos(g) - .005 + (-.006 * loe if v < 0 else 0))))
+        G.append(h)
+    vo("vai_do", G, .0022)
+def qt_khan(): _khan(0)
+def _khay_nho(k):
+    tron("ro_nhua" if k else "nhom", [(0, .002), (.086, 0), (.098, .010), (.101, .010), (.088, -.0005 + .003), (0, .004)], n=48); z = .004
+    if k: [goi(36, (.030 + q.uniform(-.012, .012), .02 + q.uniform(-.012, .012), z + .010 + j * .010), .044, .064, .010, quay(q.uniform(0, 360)) @ quay(90, "n") @ dich(0, 0, -.032), 5) for j in range(3)]
+    else: [hop("huong_duong", (.034 + q.gauss(0, .017), .018 + q.gauss(0, .017), z + .004 + q.uniform(0, .010)), (.0115, .0050, .0024), .0010, 1, quay(q.uniform(0, 360)) @ quay(q.uniform(-35, 35), "n")) for _ in range(150)]
+    x, y = -.048, -.028; tron("nhom", [(0, .003), (.030, .001), (.034, .004), (.038, .022), (.041, .022), (.037, .020), (.032, .006), (0, .006)], (x, y, z), "c", 32); tron("tro_tan", [(0, .008), (.018, .0075), (.030, .006)], (x, y, z), "c", 20)
+    for g in ((.4, 3.4) if k else (1.2, 2.6, 5.0)): a, b = math.cos(g), math.sin(g); ong("giay_trang", [(x + .010 * a, y + .010 * b, z + .010), (x + .025 * a, y + .025 * b, z + .015)], .0038, 9, 1); ong("dau_loc", [(x + .025 * a, y + .025 * b, z + .015), (x + .037 * a, y + .037 * b, z + .019)], .0039, 9, 1)
+def qt_khay_1(): _khay_nho(0)
+def qt_khay_2(): _khay_nho(1)
+def qt_ban_nhua():
+    m = "nhua_ban"; h = .398; _vo_ghe(m, .262, .236, h, .040, .040, (.310, .335), 0, .80, 0, .0034); E_ = lambda a, r, c: [V((x, y, c)) for x, y, *_ in vuong(a, a, r)]; z = h + .021
+    luoi(m, [E_(.236, .040, h - .004), E_(.250, .046, h), E_(.255, .048, h + .008), E_(.254, .048, h + .018), E_(.249, .046, h + .0245), E_(.243, .044, h + .0250), E_(.238, .042, h + .0225), E_(.236, .042, z), E_(.10, .02, z), E_(.004, .002, z)], True)
+    for i in range(-8, 9): [ong(m, [(i * .0265, -.225, z), (i * .0265, .225, z)] if k else [(-.225, i * .0265, z), (.225, i * .0265, z)], .0010, 5, 1) for k in (0, 1)]
+    for k in range(4):
+        with dat(quay(90 * k)): [hop(m, (.2475, -.17 + i * .0425, .366), (.004, .005, .052), .0015, 1) for i in range(9)]; [dun(m, [(s * .182, .311), (s * .112, .311), (s * .186, .235)], .2505, .2540, .0006, "nc", 1) for s in (1, -1)]
+def qt_o_de():
+    tron("be_tong_do", [(0, 0), (.20, 0), (.215, .015), (.215, .075), (.20, .090), (.040, .095)], n=48); tron("son_ke", [(.0225, .09), (.0225, .36), (.0195, .37), (.0195, .10)], n=22); bulong("crom", (.0225, 0, .28), "d", .008, .020)
+# ---- ô: cán + tán, 5 nấc từ mở (0) tới cụp (1); gốc = chân cán, cắm vào đế ở độ cao .10
+def _o(t):
+    n = 8; R_, zt, zm = 1.28, 2.36, 1.92; tron("son_ke", [(.0170, 0), (.0170, 1.25)], n=22); tron("son_ke", [(.0140, 1.20), (.0140, zt + .02)], n=20); tron("nhua_nham", [(.0175, 1.23), (.0245, 1.235), (.0245, 1.29), (.0145, 1.30)], n=24); bulong("crom", (.0245, 0, 1.26), "d", .009, .022); tron("nhua_nham", [(0, zt + .02), (.030, zt + .02), (.024, zt + .045), (.008, zt + .075), (0, zt + .08)], n=24)
+    L_ = math.hypot(R_, zt - zm); a0 = math.atan2(zt - zm, R_); al = a0 + (math.radians(87.6) - a0) * t; ca, sa = math.cos(al), math.sin(al)          # gọng gập quanh chóp
+    m0 = L_ * .52; tay = .585          # thanh chống: từ con chạy tới giữa gọng
+    x1, z1 = m0 * ca, zt - m0 * sa; zc = z1 - math.sqrt(max(.0004, tay * tay - (x1 - .030) ** 2)); tron("nhua_nham", [(.0155, zc - .035), (.032, zc - .030), (.032, zc + .015), (.0155, zc + .018)], n=24)
+    def g_(s, g, ra=0.): cong = .035 * math.sin(pi * s) * (1 - t); r = s * L_ * ca + .012 + ra; return V((r * math.cos(g), r * math.sin(g), zt - s * L_ * sa + cong))
+    def mat(s, g):          # vải: mở thì võng giữa hai gọng, cụp thì gấp vào trong giữa hai gọng
+        k = (g / (2 * pi / n)) % 1; v = 1 - abs(2 * k - 1); g0 = math.floor(g / (2 * pi / n) + 1e-9) * 2 * pi / n; A, B = g_(s, g0), g_(s, g0 + 2 * pi / n); p = A.lerp(B, k); r = math.hypot(p.x, p.y); e = V((math.cos(g), math.sin(g), 0)); nep = math.sin(k * pi) ; p = e * max(.018, r * (1 - .45 * t * nep) + .050 * t * s * nep * math.sin(k * 6 * pi + s * 3) ** 2) + V((0, 0, p.z)); p.z -= .050 * (1 - t) * v ** 1.3 * math.sin(pi * min(1, s * .80)); return p + V((0, 0, -.006 * nh((p.x, p.y, 0), 5) * (1 - t)))
+    for k in range(n):
+        mk = "bat_do" if k % 2 else "bat_kem"; G = [[mat(s, 2 * pi * (k + u) / n) for u in [j / 12 for j in range(13)]] for s in [.015 + .985 * i / 16 for i in range(17)]]; luoi(mk, G); luoi(mk, [h[::-1] for h in G]); E = V((0, 0, -1))
+        D_ = [[p + E * (.055 * i + (.022 * abs(math.sin(j * pi / 4)) if i == 3 else 0)) + V((p.x, p.y, 0)) * .010 * i * (1 - t) for j, p in enumerate(G[-1])] for i in range(4)]; luoi(mk, D_); luoi(mk, [h[::-1] for h in D_]); g = 2 * pi * k / n; Q = [g_(s, g, -.006) - V((0, 0, .008 * (1 - t))) for s in (.03, .35, .7, .99)]; e = V((math.cos(g), math.sin(g), 0)); f = V((-math.sin(g), math.cos(g), 0)); up = V((0, 0, 1))
+        def que(a, b, r): d_ = (b - a).normalized(); s1 = f; s2 = d_.cross(f).normalized(); luoi("son_ke", [[p + s1 * r * math.cos(j * pi / 3) + s2 * r * math.sin(j * pi / 3) for j in range(6)] for p in (a, b)], True)
+        [que(a, b, .0045) for a, b in zip(Q[:-1], Q[1:])]; que(V((0, 0, zc)) + e * .030, g_(.52, g, -.012), .0042)
+def _canh(ben):          # một cánh cửa nhà bà (kiểu cc_kinh, dài 0,55), gốc = bản lề; tay kéo đứng ở CẢ HAI mặt
+    import do_6; giu = []; cu = do_6.hai; tg = do_6.tay_gat; do_6.hai = lambda f: giu.append(f)
+    def tay(w):
+        x = w - .060
+        for a, b in ((.038, .080), (.002, -.040)): ong("tay_nam", [(a, x, .940), (b, x, .945), (b, x, .965), (b, x, 1.135), (b, x, 1.155), (a, x, 1.160)], .0080, 12, 4); [tron("tay_nam", [(0, 0), (.013, 0), (.012, .003 if b > a else -.003), (0, .003 if b > a else -.003)], (a + (.002 if b > a else -.002), x, z), "d", 14) for z in (.940, 1.160)]
+        hop("tay_nam", (.041, x, .86), (.004, .034, .060), .001, 2); hop("tay_nam", (-.001, x, .86), (.004, .034, .060), .001, 2)
+    do_6.tay_gat = tay; do_6.cc_kinh(); do_6.hai = cu; do_6.tay_gat = tg; KHO.clear(); UV.clear()
+    do_6.tay_gat = tay
+    with dat(co(1, ben, 1)): giu[0](.548, 2.25)
+    do_6.tay_gat = tg
+def qt_canh_l(): _canh(1)
+def qt_canh_r(): _canh(-1)
+BANG = {f.__name__: f for f in (qt_canh_l, qt_canh_r, qt_ban, qt_hang, qt_gio, qt_am, qt_khay, qt_coc, qt_da, qt_chai_1, qt_chai_2, qt_chai_3, qt_nap, qt_ket, qt_xo, qt_thau, qt_xo_da, qt_muoi, qt_khan, qt_khay_1, qt_khay_2, qt_ban_nhua, qt_o_de)}
+def xuat_bien(ten_, ds, nac):
+    """lưới ds[0] + các hình biến dạng cùng số đỉnh"""
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    Ks = []
+    for f in ds: KHO.clear(); UV.clear(); f(); Ks.append({m: ([tuple(p) for p in P], list(F)) for m, (P, F) in KHO.items()})
+    KHO.clear(); UV.clear(); M = Matrix(((0, 1, 0), (-1, 0, 0), (0, 0, 1))); V0 = [[] for _ in ds]; F0 = []; mi = []; ten = list(Ks[0])
+    for a, m in enumerate(ten):
+        k = len(V0[0]); [V0[i].extend(tuple(M @ V(p)) for p in Ks[i][m][0]) for i in range(len(ds))]; F0 += [tuple(x + k for x in f) for f in Ks[0][m][1]]; mi += [a] * len(Ks[0][m][1])
+    assert len({len(v) for v in V0}) == 1
+    me = bpy.data.meshes.new(ten_); me.from_pydata(V0[0], [], F0); [me.materials.append(vl(m)) for m in ten]; me.polygons.foreach_set("material_index", mi); me.polygons.foreach_set("use_smooth", [True] * len(F0)); uv = me.uv_layers.new(name="UVMap")
+    for l in me.loops: c = me.vertices[l.vertex_index].co; uv.data[l.index].uv = (c.x, c.y)
+    o = bpy.data.objects.new(ten_, me); bpy.context.scene.collection.objects.link(o); o.shape_key_add(name="Goc")
+    for i in range(1, len(ds)): s = o.shape_key_add(name=nac[i - 1], from_mix=False); s.data.foreach_set("co", [x for p in V0[i] for x in p])
+    o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.export_scene.gltf(filepath=R + "models/do/%s.glb" % ten_, export_format="GLB", use_selection=True, export_animations=False, export_image_format="NONE", export_morph=True, export_morph_normal=True); print("DO", ten_, len(V0[0]), ten)
+def xuat_o(): xuat_bien("qt_o", [lambda i=i: _o(i / 4) for i in range(5)], ["nac_%d" % i for i in range(1, 5)])
+def xuat_khan(): xuat_bien("qt_khan", [lambda i=i: _khan(i) for i in range(3)], ["lot", "nam"])
 if __name__ == "__main__":
-    A = sys.argv[sys.argv.index("--") + 2:]
-    if A[0] == "xem":
-        for i, k in enumerate(("tu_ao", "ke_tv", "tu_bep", "ban_an", "ban_tho", "ban_hoc")):
-            with dat(dich(0, (0, 1.6, 3.7, 5.7, 7.3, 8.8)[i], 0)): BANG[k]()
-        for i, k in enumerate(("giuong_doi", "may_giat", "ke_giay", "sofa_ni", "ban_nuoc", "giay_khen")):
-            with dat(dich(2.6 if k != "giay_khen" else 2.2, (0, 1.6, 2.6, 4.4, 6.3, 7.8)[i], 0 if k != "giay_khen" else .5)): BANG[k]()
-        xuat("_xem_nt"); chup("_xem_nt", ((-90, 30),), 1900, 900, xa=.55); os.remove(R + "models/do/_xem_nt.glb")
-    else:
-        for t in (list(BANG) if A[0] == "tat_ca" else A): BANG[t](); xuat(t)
+    for t in sys.argv[sys.argv.index("--") + 2:] or list(BANG) + ["qt_o"]:
+        if t == "qt_o": xuat_o()
+        elif t == "qt_khan": xuat_khan()
+        else: BANG[t](); xuat(t)
